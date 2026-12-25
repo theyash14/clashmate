@@ -48,7 +48,7 @@ Under a day, Android itself counts down. Above, the text is "3d 4h". One alarm d
 
 | When | Why |
 |---|---|
-| The next timer ends | Ready, and a builder is free. In the very second with On-time reminders, else within a minute of someone looking |
+| The next timer ends | Ready, and a builder is free. In the very second; without exact alarms, within a minute of someone looking |
 | A long timer loses an hour or drops below a day | The text, or the change to a countdown |
 | 30 minutes passed | The bars |
 

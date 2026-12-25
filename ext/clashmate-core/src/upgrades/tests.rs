@@ -606,13 +606,7 @@ fn a_reminder_is_off_until_turned_on_and_each_deadline_has_one_alert() {
     assert_eq!(plan(&dir), [builder(-30), builder(120)]);
     assert_eq!(Reminders::set_switch(dir.d(), "builder_free".into(), false), "");
     assert_eq!(plan(&dir), [""; 0]);
-    // On time is off until the player wants it.
-    assert_eq!(Reminders::switches(dir.d()), r#"{"timerFinished":false,"builderFree":false,"onTime":false}"#);
-    for on in [true, false] {
-        assert_eq!(Reminders::set_switch(dir.d(), "on_time".into(), on), "");
-        let switches: Value = serde_json::from_str(&Reminders::switches(dir.d())).unwrap();
-        assert_eq!(switches["onTime"], on);
-    }
+    assert_eq!(Reminders::switches(dir.d()), r#"{"timerFinished":false,"builderFree":false}"#);
 }
 
 #[test]

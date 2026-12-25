@@ -5,6 +5,9 @@ import { dir, fresh, now, offline, online, save } from "./testing";
 
 const android = { platform: "android", colorScheme: "dark" } as const;
 
+/** A phone that shows the app's notifications. */
+const notified = { nsh: { "Notifications.requestPermission": () => "granted" }, "nsh-alarms": { "Alarms.notificationsEnabled": true } };
+
 /** A profile that is there already: without one the app shows the first run. */
 const OTHER = { tag: "#28PYLQGRJ", buildings: [{ data: 1000001, lvl: 13 }] };
 
@@ -95,9 +98,7 @@ test("reviews, saves and shows an import with its hall, locks and timers", async
   await app.press("label:More options");
   await app.press("Notifications");
   await app.waitFor("Timer finished");
-  await app.press("label:Builder free");
-  await app.press("label:Builder free");
-  await app.waitFor("Allow them in Android settings to get reminders");
+  expect(app.shows("Turn on notifications")).toBe(true);
   await app.back();
 
   await app.press("label:More options");
@@ -107,49 +108,55 @@ test("reviews, saves and shows an import with its hall, locks and timers", async
   expect(app.shows("Add profile")).toBe(false);
 });
 
-test("on-time reminders are off until turned on, and say that Android's access is missing", async () => {
+test("the settings ask for what Android does not allow yet, and only for that", async () => {
   await save({ buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3, timer: 90000 }] });
   const synced: [plan: string, exact: boolean][] = [];
-  let opened = 0;
-  const app = await open("../App.tsx", {
-    ...android,
-    network: offline,
-    // On this clock `waitUntil` looks at each frame, so it also sees what only the stand-ins heard.
-    clock: { time: Date.now() },
-    // Headless there is never the access itself.
-    modules: {
-      "nsh-alarms": {
-        "Alarms.openExactSettings": () => void opened++,
-        "Alarms.sync": (plan: string, exact: boolean) => void synced.push([plan, exact]),
+  let permission = "default";
+  let [asked, settings, access] = [0, 0, 0];
+  const start = async (notifications: boolean, exact: boolean) => {
+    const app = await open("../App.tsx", {
+      ...android,
+      network: offline,
+      modules: {
+        nsh: { "Notifications.permission": () => permission, "Notifications.requestPermission": () => (asked++, "denied") },
+        "nsh/mobile": { "AppSettings.open": () => void settings++ },
+        "nsh-alarms": {
+          "Alarms.notificationsEnabled": notifications,
+          "Alarms.canScheduleExact": exact,
+          "Alarms.openExactSettings": () => void access++,
+          "Alarms.sync": (plan: string, exact: boolean) => void synced.push([plan, exact]),
+        },
       },
-    },
-  });
-  await app.waitFor("Town Hall 14");
-  const last = async (exact: boolean) => {
-    await app.waitUntil(() => synced.at(-1)?.[1] === exact);
-    return synced.at(-1);
+    });
+    await app.press("label:Settings");
+    await app.waitFor("Timer finished");
+    const builderFree = app.accessibility("label:Builder free");
+    return { app, builderFree: [builderFree?.checked, builderFree?.disabled ?? false] };
   };
-  const [plan] = (await last(false)) ?? [];
-  expect(JSON.parse(plan ?? "").length > 0).toBe(true);
-  await app.press("label:Settings");
-  expect(app.shows("Allow Alarms & reminders")).toBe(false);
 
-  // The same reminders are scheduled again, each way.
-  await app.press("label:On-time reminders");
-  await app.waitFor("Allow Alarms & reminders");
-  expect(await last(true)).toEqual([plan, true]);
-  await app.press("Allow Alarms & reminders");
-  await app.waitUntil(() => opened === 1);
+  // Without notifications nothing else counts: the switches wait, and nothing is said about the time.
+  const blocked = await start(false, false);
+  expect(blocked.builderFree).toEqual(["false", true]);
+  expect(blocked.app.shows("Allow Alarms & reminders")).toBe(false);
+  // Refused, the row stays, and once Android has no prompt any more it opens the settings.
+  await blocked.app.press("Turn on notifications");
+  await blocked.app.waitUntil(() => asked === 1);
+  permission = "denied";
+  await blocked.app.press("Turn on notifications");
+  await blocked.app.waitUntil(() => settings === 1);
+  expect(asked).toBe(1);
+  expect(blocked.app.shows("Turn on notifications")).toBe(true);
 
-  // Each return to the app looks at the access again and schedules.
-  const before = synced.length;
-  await app.setLifecycle("background");
-  await app.setLifecycle("active");
-  await app.waitUntil(() => synced.length > before);
+  const late = await start(true, false);
+  expect(late.builderFree).toEqual(["true", false]);
+  expect(late.app.shows("Turn on notifications")).toBe(false);
+  await late.app.press("Allow Alarms & reminders");
+  await late.app.waitUntil(() => access === 1);
 
-  await app.press("label:On-time reminders");
-  expect(await last(false)).toEqual([plan, false]);
-  expect(app.shows("Allow Alarms & reminders")).toBe(false);
+  const { app } = await start(true, true);
+  expect(app.shows("Turn on notifications") || app.shows("Allow Alarms & reminders")).toBe(false);
+  // Every plan asked for the exact time.
+  expect(synced.length > 0 && synced.every(([plan, exact]) => exact && JSON.parse(plan).length > 0)).toBe(true);
 });
 
 test("shows heroes as cards and equipment with its ores, for each village", async () => {
@@ -380,7 +387,7 @@ test("settings keep the appearance, retry the game data and show every license",
   expect(chosen("System")).toBe("false");
   expect(Settings.theme(dir)).toBe("light");
   // It is still chosen the next time the app opens.
-  const again = await open("../App.tsx", { ...android, network: online });
+  const again = await open("../App.tsx", { ...android, network: online, modules: notified });
   await again.press("label:Settings");
   expect(again.accessibility("label:Light")?.checked).toBe("true");
   await again.press("System");

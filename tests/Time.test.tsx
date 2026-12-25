@@ -93,10 +93,10 @@ test("a reminder opens the timers of its village, and another link opens nothing
   const [{ id }] = JSON.parse(plans.at(-1)!);
   await app.press("label:Settings");
   await app.openWithUrl("clashmate://heroes");
-  expect(app.shows("On-time reminders")).toBe(true);
+  expect(app.shows("Builder free")).toBe(true);
   await app.openWithUrl(`clashmate://timers/${id}`);
   await app.waitFor("Double Cannon");
-  expect(app.shows("On-time reminders")).toBe(false);
+  expect(app.shows("Builder free")).toBe(false);
   expect(app.shows("In progress")).toBe(true);
   // One that is gone still opens the page.
   await app.press("label:Heroes page");

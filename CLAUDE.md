@@ -51,6 +51,7 @@ in the background, push notifications, a planner, a paid version, iOS.
   their numbers mean nothing to a player and are not shown.
 - **Timers** end at the export's time plus their seconds. Only the end is stored, in UTC.
 - **Reminders** are opt-in, and there is at most one for each deadline. Permission is asked when a reminder is turned on.
+  They come at the exact time; there is no setting for that.
 - **The widget** shows the open profile's builders and timers and saves nothing. Its paste button leads to the same review as
   every import; the clipboard is read only with the button's one-use token, never for a link alone.
 - **App updates** come from the newest release on GitHub. The app looks at most once a day and downloads only when the
@@ -134,7 +135,7 @@ libraries for the workflows: after an upgrade or a change in dependencies, copy 
 
 - Released for 64-bit ARM phones only.
 - No tests run on a device automatically, and there are no reference pictures of the screens.
-- Not tried: TalkBack, a real tablet, reminders in Android's deep sleep with On-time reminders on.
+- Not tried: TalkBack, a real tablet, exact reminders in a real phone's deep sleep.
 - Game data is not updated in the background, only when the app is open.
 - Later: the Kotlin app's old files are still on the phone. A future version has to delete them first; only then can the
   code that moves them go (`legacy.rs`, `MoveScreen.tsx`, `OldAlarms.java`).

@@ -19,8 +19,8 @@ A finished timer shows as Ready until the next import.
 | Otherwise | none |
 
 A timer's own reminder is off until the player turns it on, when starting the timer or later. Laboratory and Pet House upgrades take no builder, so they need
-it. Both switches in Settings are on from the start, but nothing shows until Android allows notifications, which the app
-asks for when a reminder is turned on.
+it. Both switches in Settings are on from the start, but nothing shows until Android allows notifications. The app asks for that
+when a reminder is turned on. Until then the settings show "Turn on notifications" first, and the switches wait, shown as off.
 
 A press on a notification opens the app with the link `clashmate://timers/<timer>`, which shows Timers in that timer's
 profile and village (`follow` in `src/place.ts`). Any app can send such a link, so it only ever shows a page. A review of
@@ -37,13 +37,17 @@ module sets the alarms again after a restart, an update of the app, and a change
 Each reminder has two alarms, one with a window of ten minutes and one that also works while the phone sleeps. The first
 to come shows the notification and removes the other.
 
-| On-time reminders | Seen on Yash's phone |
+| Android's exact alarms | Seen on Yash's phone |
 |---|---|
-| Off, as at first | 2 seconds to 14 minutes late; Android can hold one for up to an hour to save battery |
-| On | In the very second, with the phone awake |
+| Not allowed | 2 seconds to 14 minutes late; Android can hold one for up to an hour to save battery |
+| Allowed | In the very second, with the phone awake |
 
-On-time reminders needs Android's "Alarms & reminders" access, which only the player can give. Without it, or once it is
-taken back, reminders come as if the option were off.
+Every reminder asks for the exact time. From Android 13 the app has that from its installation, with `USE_EXACT_ALARM`. Android
+12 has the "Alarms & reminders" access for it (`SCHEDULE_EXACT_ALARM`), on until the player takes it back; then reminders still
+come, but late, and the settings show a row that leads there.
+
+Google Play takes `USE_EXACT_ALARM` only from alarm clocks and calendars. A version for it would need `SCHEDULE_EXACT_ALARM`
+for all versions of Android, which is off at first from Android 14: the row then shows there too.
 
 ## After an update from the Kotlin app
 

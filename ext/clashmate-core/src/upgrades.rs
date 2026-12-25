@@ -403,12 +403,12 @@ impl Reminders {
         json(db::with(&dir, |o| reminders::place(&o.conn, timer)).map(|place| to_json(&place)))
     }
 
-    /// `{timerFinished, builderFree, onTime}`.
+    /// `{timerFinished, builderFree}`.
     pub fn switches(dir: String) -> String {
         json(db::with(&dir, |o| reminders::switches(&o.conn)).map(|s| to_json(&s)))
     }
 
-    /// Turns one of them, "timer_finished", "builder_free" or "on_time", on or off; "" on success, else the error.
+    /// Turns one of them, "timer_finished" or "builder_free", on or off; "" on success, else the error.
     pub fn set_switch(dir: String, key: String, on: bool) -> String {
         db::with(&dir, |o| set(&o.conn, &key, &on.to_string())).err().unwrap_or_default()
     }

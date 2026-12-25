@@ -36,7 +36,7 @@ impl Alarms {
         platform::flag("notificationsEnabled").unwrap_or(false)
     }
 
-    /// Whether exact alarms are allowed; Android 12 and later leave that to the user.
+    /// Whether exact alarms are allowed; on Android 12 the user can take that back.
     pub fn can_schedule_exact() -> bool {
         platform::flag("canScheduleExact").unwrap_or(false)
     }
