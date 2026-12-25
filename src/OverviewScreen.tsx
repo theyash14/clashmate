@@ -4,10 +4,10 @@ import { catalogPhase, syncCatalog } from "./catalog";
 import { BuilderStrip, Outdated } from "./BuilderStrip";
 import { FocusCard } from "./FocusCard";
 import { Action, IconButton, Note, VillageSwitch } from "./controls";
-import { amount, artUrl, changed, dayTitle, duration, moment, overview, spokenDuration, updated, village, type Overview, type Tab } from "./data";
+import { amount, artUrl, changed, dayTitle, duration, moment, overview, spokenDuration, updated, village, type Overview, type Profile, type Tab } from "./data";
 import { Artwork, createArtwork, Icon } from "./Icon";
 import { failureText, officialState, refreshOfficial } from "./player";
-import { SwitchProfileSheet } from "./ProfileSheets";
+import { DeleteProfileDialog, ProfilesSheet } from "./ProfileSheets";
 import { ProgressChart } from "./ProgressChart";
 import { PULL, RefreshIndicator } from "./RefreshIndicator";
 import { colors, radius, ripple, type } from "./theme";
@@ -32,6 +32,7 @@ export function OverviewScreen(props: {
   const builderBase = computed(() => props.builderBase() && hasBuilderBase());
   const data = computed(() => overview(builderBase()));
   const switching = signal(false);
+  const deleting = signal<Profile | null>(null);
   let scroll: ScrollRef | undefined;
   // The other village starts at its top.
   effect(() => {
@@ -72,7 +73,7 @@ export function OverviewScreen(props: {
       <View style={{ minHeight: 64, flexDirection: "row", alignItems: "center", paddingHorizontal: pageGutter(1040) - 12 }}>
         <View
           role="button"
-          accessibilityLabel={`Switch profile, ${village()?.name ?? "none yet"}`}
+          accessibilityLabel={`Profiles, ${village()?.name ?? "none yet"}`}
           onPress={() => switching.set(true)}
           android={ripple()}
           style={{ flexShrink: 1, minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12, borderRadius: radius.lg }}
@@ -154,14 +155,20 @@ export function OverviewScreen(props: {
         </Scroll>
         <RefreshIndicator pull={pull} refreshing={pulled()} />
       </View>
-      <SwitchProfileSheet
+      <ProfilesSheet
         open={switching()}
+        now={now()}
         onClose={() => switching.set(false)}
-        onAdd={() => {
+        onImport={() => {
           switching.set(false);
           props.onImport();
         }}
+        onDelete={(profile) => {
+          switching.set(false);
+          deleting.set(profile);
+        }}
       />
+      <DeleteProfileDialog profile={deleting()} onClose={() => deleting.set(null)} />
     </View>
   );
 }

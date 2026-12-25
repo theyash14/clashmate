@@ -68,15 +68,15 @@ export function IconButton(props: { icon: string; label: string; active?: boolea
   );
 }
 
-/** What a top bar has no room for. */
-export function MoreMenu(props: { items: { icon: string; label: string; onSelect: () => void }[] }) {
+/** What a top bar, or a row, has no room for. */
+export function MoreMenu(props: { label?: string; items: { icon: string; label: string; danger?: boolean; onSelect: () => void }[] }) {
   return (
     <Menu
       presentation="popover"
       align="end"
       popupStyle={{ minWidth: 208, paddingVertical: 8, borderRadius: radius.lg, backgroundColor: colors().surface2 }}
       trigger={
-        <View accessible role="button" accessibilityLabel="More options" android={{ ripple: { color: colors().surface3, borderless: true, radius: 24 } }} style={{ width: 48, height: 48, alignItems: "center", justifyContent: "center" }}>
+        <View accessible role="button" accessibilityLabel={props.label ?? "More options"} android={{ ripple: { color: colors().surface3, borderless: true, radius: 24 } }} style={{ width: 48, height: 48, alignItems: "center", justifyContent: "center" }}>
           <Icon icon={EllipsisVertical} tone="high" />
         </View>
       }
@@ -88,8 +88,8 @@ export function MoreMenu(props: { items: { icon: string; label: string; onSelect
             class="active:bg-surface-3"
             style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16 }}
           >
-            <Icon icon={i().icon} size={20} tone="medium" />
-            <Text style={[type.bodyMedium, { color: colors().textHigh }]}>{i().label}</Text>
+            <Icon icon={i().icon} size={20} tone={i().danger ? "error" : "medium"} />
+            <Text style={[type.bodyMedium, { color: i().danger ? colors().error : colors().textHigh }]}>{i().label}</Text>
           </MenuItem>
         )}
       </Each>

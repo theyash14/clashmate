@@ -49,7 +49,7 @@ test("opens Settings above its page, and goes back to it", async () => {
 
 test("starts on the Overview after half an hour, or when what was kept makes no sense", async () => {
   const kept = { page: "timers", tab: "walls", builderBase: false, above: null };
-  for (const place of [JSON.stringify({ ...kept, at: Date.now() - 31 * 60_000 }), JSON.stringify({ ...kept, page: "planner", at: Date.now() }), "{", "null", "7"]) {
+  for (const place of [JSON.stringify({ ...kept, at: Date.now() - 31 * 60_000 }), JSON.stringify({ ...kept, page: "planner", at: Date.now() }), JSON.stringify({ ...kept, page: "profiles", at: Date.now() }), "{", "null", "7"]) {
     Settings.setPlace(dir, place);
     const app = await start();
     await app.waitFor("Player stats");

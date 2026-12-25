@@ -6,7 +6,7 @@ import { dataDir, parse, selectProfile, village, type Tab } from "./data";
 /** How long the app opens where it was left; Android, too, starts an app anew after about half an hour. */
 const KEPT = 30 * 60 * 1000;
 
-const PAGES = ["overview", "upgrades", "heroes", "timers", "profiles"] as const;
+const PAGES = ["overview", "upgrades", "heroes", "timers"] as const;
 const TABS: Tab[] = ["defenses", "resources", "army", "traps", "walls"];
 /** The pages above those that open again. An import does not: its text is private and is not kept. */
 const ABOVE = ["history", "settings", "reminders"] as const;

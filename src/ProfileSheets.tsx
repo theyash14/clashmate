@@ -1,100 +1,73 @@
 import { computed, Text, View } from "nsh";
-import { Check, ClipboardPaste, Trash2, UserPlus } from "nsh-icon-lucide";
-import { Action, RadioMark } from "./controls";
-import { artUrl, deleteProfile, profiles, selectProfile, type Profile } from "./data";
+import { ClipboardPaste, Trash2, UserPlus } from "nsh-icon-lucide";
+import { Action, MoreMenu, RadioMark } from "./controls";
+import { age, artUrl, deleteProfile, profiles, selectProfile, type Profile } from "./data";
 import { DeleteDialog } from "./DeleteDialog";
 import { Artwork } from "./Icon";
-import { Panel, PanelContent, PanelOption } from "./Panel";
+import { Panel, PanelContent } from "./Panel";
 import { colors, divider, pressRow, radius, ripple, type } from "./theme";
 
 /** Every profile on the device, the one that is shown selected; opened from the Overview. */
-export function SwitchProfileSheet(props: { open: boolean; onClose: () => void; onAdd: () => void }) {
+export function ProfilesSheet(props: { open: boolean; now: number; onClose: () => void; onImport: () => void; onDelete: (profile: Profile) => void }) {
   return (
-    <Panel open={props.open} label="Switch profile" onClose={props.onClose}>
+    <Panel open={props.open} label="Profiles" onClose={props.onClose}>
       <PanelContent>
-        <Text role="header" style={[type.headlineSmall, { color: colors().textHigh }]}>Switch profile</Text>
+        <Text role="header" style={[type.headlineSmall, { color: colors().textHigh }]}>Profiles</Text>
         <View role="radiogroup">
           <Each of={profiles()} key={(p) => p.tag}>
             {(p, i) => (
-              <View style={divider(i() > 0)}>
-                <View
-                  role="radio"
-                  accessibilityLabel={`${p().name}, ${p().tag}`}
-                  accessibilityState={{ checked: p().active }}
+              <View style={[divider(i() > 0), { flexDirection: "row", alignItems: "center" }]}>
+                <Row
+                  profile={p()}
+                  now={props.now}
                   onPress={() => {
                     if (!p().active) selectProfile(p().tag);
                     props.onClose();
                   }}
-                  android={ripple()}
-                  style={[pressRow, { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8 }]}
-                >
-                  <Who profile={p()} />
-                  <RadioMark checked={p().active} />
+                />
+                <View style={{ marginRight: -12 }}>
+                  <MoreMenu
+                    label={`Options for ${p().name}`}
+                    items={[
+                      { icon: ClipboardPaste, label: "Import player data", onSelect: props.onImport },
+                      { icon: Trash2, label: "Delete profile", danger: true, onSelect: () => props.onDelete(p()) },
+                    ]}
+                  />
                 </View>
               </View>
             )}
           </Each>
         </View>
-        <Action icon={UserPlus} label="Add profile" onPress={props.onAdd} />
+        <Action icon={UserPlus} label="Add profile" onPress={props.onImport} />
       </PanelContent>
     </Panel>
   );
 }
 
-/** Artwork, name, tag and hall in one line. */
-function Who(props: { profile: Profile }) {
+function Row(props: { profile: Profile; now: number; onPress: () => void }) {
+  const updated = computed(() => {
+    const at = props.profile.exportedAt;
+    return at === null ? "" : `Updated ${age(at, Math.max(props.now, at))}`;
+  });
   return (
-    <>
-      <Artwork url={props.profile.hallArt && artUrl(props.profile.hallArt)} size={44} corner={radius.md} bare />
-      <View style={{ flex: 1 }}>
-        <Text style={[type.titleMedium, { color: colors().textHigh }]}>{props.profile.name}</Text>
-        <Text style={[type.numeralSmall, { color: colors().textLow }]}>
-          {props.profile.townHall === null ? props.profile.tag : `${props.profile.tag} · TH${props.profile.townHall}`}
+    <View
+      role="radio"
+      accessibilityLabel={[`${props.profile.name}, ${props.profile.tag}`, updated()].filter(Boolean).join(". ")}
+      accessibilityState={{ checked: props.profile.active }}
+      onPress={props.onPress}
+      android={ripple()}
+      style={[pressRow, { flex: 1, marginRight: 0, minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12 }]}
+    >
+      <Artwork url={props.profile.hallArt && artUrl(props.profile.hallArt)} size={56} corner={radius.lg} bare />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={[type.titleMedium, { color: colors().textHigh, numberOfLines: 1 }]}>{props.profile.name}</Text>
+        <Text style={[type.numeralSmall, { color: colors().textMedium }]}>
+          {props.profile.townHall === null ? props.profile.tag : `Town Hall ${props.profile.townHall} · ${props.profile.tag}`}
         </Text>
+        <If when={updated()}>{(text) => <Text style={[type.bodySmall, { color: colors().textLow }]}>{text()}</Text>}</If>
       </View>
-    </>
-  );
-}
-
-/** Switch to this profile, import and delete, for the profile with `tag`; `null` closes it. */
-export function ProfileOptions(props: { tag: string | null; onClose: () => void; onImport: () => void; onDelete: (profile: Profile) => void }) {
-  const found = computed(() => profiles().find((p) => p.tag === props.tag) ?? null);
-  // It stays in the sheet while that closes.
-  let last: Profile | null = null;
-  const profile = computed(() => (last = found() ?? last));
-  return (
-    <Panel open={found() !== null} label={`Options for ${profile()?.name ?? "this profile"}`} onClose={props.onClose}>
-      <PanelContent>
-        <If when={profile()}>
-          {(p) => (
-            <View>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingBottom: 8 }}>
-                <Who profile={p()} />
-              </View>
-              <If when={!p().active}>
-                <PanelOption
-                  icon={Check}
-                  title="Switch to this profile"
-                  line
-                  onPress={() => {
-                    selectProfile(p().tag);
-                    props.onClose();
-                  }}
-                />
-              </If>
-              <PanelOption icon={ClipboardPaste} title="Import player data" line onPress={props.onImport} />
-              <PanelOption
-                icon={Trash2}
-                title="Delete profile"
-                danger
-                line
-                onPress={() => props.onDelete(p())}
-              />
-            </View>
-          )}
-        </If>
-      </PanelContent>
-    </Panel>
+      <RadioMark checked={props.profile.active} />
+    </View>
   );
 }
 
