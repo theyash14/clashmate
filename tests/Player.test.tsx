@@ -1,6 +1,6 @@
 // The official player data, always from a stand-in of the backend and about a made-up player.
 import { beforeEach, expect, open, test } from "nsh/test";
-import { Official, PlayerData } from "clashmate-nsh-native";
+import { Official, PlayerData } from "clashmate-core";
 import { dir, fresh, now, offline, online as game, save } from "./testing";
 
 const PLAYER = "https://clashmate.theyash.xyz/v1/players/%23P0Y8";

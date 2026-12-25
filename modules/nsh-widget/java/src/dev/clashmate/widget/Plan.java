@@ -4,7 +4,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** What Rust worked out ({@code WidgetPlan} in clashmate-nsh-native), so that nothing here knows the game's rules. */
+/** What Rust worked out ({@code WidgetPlan} in clashmate-core), so that nothing here knows the game's rules. */
 final class Plan {
     static final long DAY_MS = 24 * 60 * 60 * 1000L;
     static final long HOUR_MS = 60 * 60 * 1000L;

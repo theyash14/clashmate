@@ -1,5 +1,5 @@
 import { computed, safeArea, Scroll, setColorScheme, signal, Text, View } from "nsh";
-import { Move } from "clashmate-nsh-native";
+import { Move } from "clashmate-core";
 import { ClipboardList, ClipboardPaste, Database, Info, Trash2 } from "nsh-icon-lucide";
 import manifest from "../nsh.json";
 import { catalogPhase, catalogStatus, syncCatalog } from "./catalog";

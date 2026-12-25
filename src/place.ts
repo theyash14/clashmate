@@ -1,5 +1,5 @@
 import { batch, effect, lifecycle, signal, untracked } from "nsh";
-import { Reminders, Settings } from "clashmate-nsh-native";
+import { Reminders, Settings } from "clashmate-core";
 import { arrangement, timerArrangement, TIMER_CHOICES, UPGRADE_CHOICES } from "./arrange";
 import { dataDir, parse, selectProfile, village, type Tab } from "./data";
 

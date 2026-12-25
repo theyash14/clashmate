@@ -8,7 +8,7 @@ nsh test --filter "name"                        # tests with this in their name
 nsh test --coverage                             # and which lines of the screens they run
 ```
 
-The rules alone run faster with `cargo test` in `ext/clashmate-nsh-native`.
+The rules alone run faster with `cargo test` in `ext/clashmate-core`.
 
 ## On GitHub
 
@@ -28,7 +28,7 @@ builds everything again and takes much longer than other changes.
 
 ## Data for tests
 
-Use made-up players, or the redacted fixtures in `ext/clashmate-nsh-native/tests/fixtures`. `room/` there has the Kotlin
+Use made-up players, or the redacted fixtures in `ext/clashmate-core/tests/fixtures`. `room/` there has the Kotlin
 app's database versions 7 to 10, for the move. Never use a real export or a real tag, not even in a comment.
 
 ## On a device

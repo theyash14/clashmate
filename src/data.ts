@@ -1,5 +1,5 @@
 import { computed, signal } from "nsh";
-import { History, Licenses, Overview as Overviews, PlayerData, Profiles, Reminders, Settings, Upgrades } from "clashmate-nsh-native";
+import { History, Licenses, Overview as Overviews, PlayerData, Profiles, Reminders, Settings, Upgrades } from "clashmate-core";
 import process from "process";
 
 /** The app's private directory, where Rust keeps the SQLite files. */

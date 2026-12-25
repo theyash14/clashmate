@@ -21,7 +21,7 @@ impl Dir {
 
     /// A second one in a test that has one.
     pub fn new_unlocked(name: &str) -> Dir {
-        let dir = std::env::temp_dir().join(format!("clashmate-nsh-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("clashmate-core-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         Dir(dir, None)
     }

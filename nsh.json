@@ -44,8 +44,8 @@
     }
   },
   "dependencies": {
-    "clashmate-nsh-native": {
-      "path": "ext/clashmate-nsh-native"
+    "clashmate-core": {
+      "path": "ext/clashmate-core"
     },
     "nsh-alarms": {
       "path": "modules/nsh-alarms"

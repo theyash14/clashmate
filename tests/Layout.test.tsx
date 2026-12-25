@@ -1,7 +1,7 @@
 // The pages at the widths of Android's window classes and with the largest text, with made-up data.
 import { beforeEach, expect, open, test } from "nsh/test";
 import type { App } from "nsh/test";
-import { Overview } from "clashmate-nsh-native";
+import { Overview } from "clashmate-core";
 import { dir, fresh, online, save } from "./testing";
 
 const PAGES = ["Overview", "Upgrades", "Heroes", "Timers", "Profiles"];

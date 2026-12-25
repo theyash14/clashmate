@@ -2,10 +2,10 @@
   "version": 2,
   "packages": [
     {
-      "name": "clashmate-nsh-native",
+      "name": "clashmate-core",
       "version": "0.1.0",
-      "path": "ext/clashmate-nsh-native",
-      "module": "clashmate-nsh-native"
+      "path": "ext/clashmate-core",
+      "module": "clashmate-core"
     },
     {
       "name": "nsh-alarms",

@@ -2,7 +2,7 @@
 // each test starts at the present and moves little.
 import { beforeEach, expect, open, test } from "nsh/test";
 import { dir, fresh, now, offline, save } from "./testing";
-import { Reminders } from "clashmate-nsh-native";
+import { Reminders } from "clashmate-core";
 
 const start = (modules = {}) => open("../App.tsx", { platform: "android", network: offline, clock: { time: Date.now() }, modules });
 

@@ -1,5 +1,5 @@
 import { effect, lifecycle, signal, untracked } from "nsh";
-import { Overview } from "clashmate-nsh-native";
+import { Overview } from "clashmate-core";
 import { Widget } from "nsh-widget";
 import { artUrl, dataDir, revision } from "./data";
 import { switches } from "./reminders";

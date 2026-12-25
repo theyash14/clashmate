@@ -37,7 +37,7 @@ jobs:
             ~/.cargo/registry
             .nsh
             target
-            ext/clashmate-nsh-native/target
+            ext/clashmate-core/target
             modules/nsh-alarms/target
             modules/nsh-widget/target
           key: test-0.11.0-${{ hashFiles('nsh.lock', 'rust.lock', 'ext/*/Cargo.lock', 'modules/*/Cargo.lock') }}

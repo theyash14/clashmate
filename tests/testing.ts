@@ -1,8 +1,8 @@
 // What the screen tests share. Each test file has one database in memory, which `open` does not empty,
 // so every test starts from `fresh` and saves what it needs: any of them runs alone (`nsh test --filter`).
-import { Catalog, PlayerData, Profiles, Reminders, Settings } from "clashmate-nsh-native";
+import { Catalog, PlayerData, Profiles, Reminders, Settings } from "clashmate-core";
 import process from "process";
-import catalog from "../ext/clashmate-nsh-native/tests/fixtures/catalog.json";
+import catalog from "../ext/clashmate-core/tests/fixtures/catalog.json";
 
 export const dir = process.dataDir ?? "";
 export const CATALOG = "https://clashmate.theyash.xyz/v1/catalog";
