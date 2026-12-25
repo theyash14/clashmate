@@ -5,7 +5,7 @@
 ```text
 App.tsx                      the entry: moves the Kotlin app's data first, then opens the pages
 src/                         the screens, their rows and sheets, and access to data
-  HomeScreen.tsx             the navigation bar, or rail, with Overview, Upgrades, Heroes, Timers and Profiles
+  HomeScreen.tsx             the navigation bar, or rail, with Overview, Upgrades, Heroes and Timers
   data.ts                    reads from Rust, with types and text formats; changed() makes the screens read again
   catalog.ts, player.ts      the network: game data and official data
   update.ts, UpdateCard.tsx  new versions of the app, with NSH's updater; the card for them on the Overview
@@ -21,7 +21,7 @@ src/                         the screens, their rows and sheets, and access to d
   theme.ts, layout.ts        colours, and widths for larger screens
 theme.json                   the design's colours, light and dark
 assets/                      the Geist fonts and the launcher icon
-ext/clashmate-core/    Rust: data and rules
+ext/clashmate-core/          Rust: data and rules
   src/upgrades.rs            what TSX can call
   src/import.rs, player.rs   checks an export; saves it
   src/catalog.rs, official.rs  check and save the game data and the official data

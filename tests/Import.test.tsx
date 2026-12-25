@@ -267,45 +267,46 @@ test("profiles are listed, switched and deleted after a question", async () => {
     clipboard: text,
     modules: { "nsh-alarms": { "Alarms.sync": (plan: string) => void synced.push(plan) } },
   });
-  await app.press("label:Profiles page");
+  await app.press("label:Profiles, #P0Y8");
   await app.press("Add profile");
   await app.press("Paste from clipboard");
   await app.press("Add profile");
   await app.press("Go to overview");
   await app.waitFor("Vega");
 
-  // The switcher shows another one.
-  await app.press("label:Switch profile, Vega");
-  await app.press("label:#P0Y8, #P0Y8");
-  await app.waitFor("#P0Y8");
-  expect(app.shows("Vega")).toBe(false);
+  // The sheet behind the name shows another one.
+  await app.press("label:Profiles, Vega");
+  await app.waitFor("Updated 1 min ago");
+  expect(app.accessibility("label:Vega, #P0YL. Updated 2 hours ago")?.checked).toBe("true");
+  await app.press("label:#P0Y8, #P0Y8. Updated 1 min ago");
+  await app.waitFor("label:Profiles, #P0Y8");
+  await app.waitUntil(() => !app.shows("Vega"));
+  await app.press("label:Profiles, #P0Y8");
+  await app.press("label:Vega, #P0YL. Updated 2 hours ago");
+  await app.waitFor("label:Profiles, Vega");
 
-  await app.press("label:Profiles page");
-  await app.waitFor("Active · updated 1 min ago");
-  expect(app.shows("Updated 2 hours ago")).toBe(true);
-  await app.press("Vega");
-  await app.press("Switch to this profile");
-  await app.waitFor("Active · updated 2 hours ago");
-
-  // Its options no longer offer that; Cancel keeps it.
-  await app.press("Vega");
-  await app.waitFor("Import player data");
-  expect(app.shows("Switch to this profile")).toBe(false);
+  // A row's options lead to the import and to deleting; Cancel keeps the profile.
+  await app.press("label:Profiles, Vega");
+  await app.press("label:Options for Vega");
+  await app.press("Import player data");
+  await app.waitFor("Paste from clipboard");
+  await app.back();
+  await app.press("label:Profiles, Vega");
+  await app.press("label:Options for Vega");
   await app.press("Delete profile");
   await app.waitFor("This removes Vega (#P0YL), its timers and its history from this device. It can’t be undone.");
   await app.press("Cancel");
-  expect(app.shows("Town Hall 13 · #P0YL")).toBe(true);
+  expect(app.shows("label:Profiles, Vega")).toBe(true);
 
   const alerts = () => JSON.parse(synced.at(-1) ?? "[]").length;
   const before = alerts();
-  await app.press("Vega");
+  await app.press("label:Profiles, Vega");
+  await app.press("label:Options for Vega");
   await app.press("Delete profile");
   await app.press("confirm-delete");
-  await app.waitUntil(() => !app.shows("#P0YL"));
-  expect(alerts()).toBe(before - 1);
   // The one shown before it is back.
-  await app.press("label:Overview page");
-  await app.waitFor("#P0Y8");
+  await app.waitFor("label:Profiles, #P0Y8");
+  expect(alerts()).toBe(before - 1);
 });
 
 test("History lists imports and finished upgrades, compares, and deletes an older copy", async () => {
@@ -394,9 +395,8 @@ test("settings keep the appearance, retry the game data and show every license",
   await again.press("Notifications");
   expect(again.accessibility("label:Builder free")?.checked).toBe("false");
   await again.back();
-  await again.press("label:Profiles page");
-  await again.press("label:More options");
-  await again.press("Settings");
+  await again.press("label:Overview page");
+  await again.press("label:Settings");
   await again.waitFor("Appearance");
 
   await again.press("Open-source licenses");
@@ -470,11 +470,12 @@ test("Delete all data asks first, leaves the settings and starts over", async ()
   expect(Reminders.switches(dir)).toContain('"timerFinished":false');
 
   // The next import has no first run, and without the last profile there is one again.
-  await app.press("label:Profiles page");
+  await app.press("label:Profiles, Lyra");
   await app.press("Add profile");
   await app.waitFor("Paste from clipboard");
   await app.back();
-  await app.press("Lyra");
+  await app.press("label:Profiles, Lyra");
+  await app.press("label:Options for Lyra");
   await app.press("Delete profile");
   await app.press("confirm-delete");
   await app.waitFor("Get started");

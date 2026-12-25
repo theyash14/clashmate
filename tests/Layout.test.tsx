@@ -4,7 +4,7 @@ import type { App } from "nsh/test";
 import { Overview } from "clashmate-core";
 import { dir, fresh, online, save } from "./testing";
 
-const PAGES = ["Overview", "Upgrades", "Heroes", "Timers", "Profiles"];
+const PAGES = ["Overview", "Upgrades", "Heroes", "Timers"];
 
 async function start(options: { width: number; height?: number; fontScale?: number }): Promise<App> {
   const app = await open("../App.tsx", { platform: "android", network: online, height: 900, ...options });
@@ -53,7 +53,7 @@ beforeEach(async () => {
 
 test("the navigation is a bar below 600dp and a rail from there", async () => {
   const phone = await start({ width: 599 });
-  const last = phone.layout("label:Profiles page")!;
+  const last = phone.layout("label:Timers page")!;
   expect(last.y > 800 && last.y === phone.layout("label:Overview page")!.y).toBe(true);
   const tablet = await start({ width: 600 });
   const [first, second] = ["Overview", "Upgrades"].map((p) => tablet.layout(`label:${p} page`)!);
@@ -76,11 +76,11 @@ test("the bars on Timers have one length, whatever the time beside them", async 
 
 test("a phone on its side has room for the whole rail, and a lower window scrolls it", async () => {
   const phone = await start({ width: 800, height: 360 });
-  const last = phone.layout("label:Profiles page")!;
+  const last = phone.layout("label:Timers page")!;
   expect(last.y + last.height <= 360).toBe(true);
-  const app = await start({ width: 800, height: 280 });
-  await app.press("label:Profiles page");
-  expect(app.shows("Add profile")).toBe(true);
+  const app = await start({ width: 800, height: 230 });
+  await app.press("label:Timers page");
+  expect(app.shows("role:header[Timers]")).toBe(true);
 });
 
 test("the pages of a phone on its side have one width, title included", async () => {
@@ -123,11 +123,11 @@ test("the Overview has two columns once there is room, and a page keeps its widt
   expect(beside(await start({ width: 900 }))).toBe(false);
   const wide = await start({ width: 1100 });
   expect(beside(wide)).toBe(true);
-  await wide.press("label:Profiles page");
-  const card = wide.layout("role:button[Add profile]")!;
-  // In the middle of what the rail leaves.
-  expect(card.width).toBe(592);
-  expect(card.x + card.width / 2).toBe(80 + 1020 / 2);
+  await wide.press("label:Timers page");
+  const title = wide.layout("role:header[Timers]")!;
+  const more = wide.layout("label:More options")!;
+  // 592 in the middle of what the rail leaves; the button's own margin stands out.
+  expect([title.x, more.x + more.width]).toEqual([80 + 1020 / 2 - 296, 80 + 1020 / 2 + 296 + 12]);
 });
 
 test("sheets stay in the middle of a wide window", async () => {
@@ -164,6 +164,11 @@ for (const [width, fontScale] of [[360, 1], [360, 2], [412, 2], [700, 2], [1100,
     await app.back();
     await app.waitUntil(() => !app.shows("SORT BY"));
     await app.press("label:Overview page");
+    await app.press("label:Profiles, #P0Y8");
+    await app.waitFor("Add profile");
+    check("Profiles");
+    await app.back();
+    await app.waitUntil(() => !app.shows("Add profile"));
     for (const [page, shows] of [["Settings", "System"], ["History", "Imported player data"]]) {
       await app.press(`label:${page}`);
       await app.waitFor(`text:${shows}`);

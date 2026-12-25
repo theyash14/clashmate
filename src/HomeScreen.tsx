@@ -1,13 +1,12 @@
 import { computed, createAnimatedValue, effect, reduceMotion, safeArea, Scroll, Text, untracked, View, type JSX } from "nsh";
 import { BackHandler } from "nsh/mobile";
-import { Crown, Hammer, House, Timer, Users } from "nsh-icon-lucide";
+import { Crown, Hammer, House, Timer } from "nsh-icon-lucide";
 import { village } from "./data";
 import { HeroesScreen } from "./HeroesScreen";
 import { Icon } from "./Icon";
 import { OverviewScreen } from "./OverviewScreen";
 import { builderBase, page, tab, type Page } from "./place";
 import { officialState, refreshOfficial, type Failure } from "./player";
-import { ProfilesScreen } from "./ProfilesScreen";
 import { refreshFailed, Snackbar } from "./Snackbar";
 import { colors, motion, radius, type } from "./theme";
 import { RAIL, railed } from "./layout";
@@ -29,7 +28,6 @@ export function HomeScreen(props: {
   const upgrades = computed(() => visited.add(page()).has("upgrades"));
   const heroes = computed(() => visited.add(page()).has("heroes"));
   const timers = computed(() => visited.add(page()).has("timers"));
-  const profiles = computed(() => visited.add(page()).has("profiles"));
   // Each failure is said once, on the page that shows the stats.
   let said: Failure | null = null;
   effect(() => {
@@ -82,11 +80,6 @@ export function HomeScreen(props: {
             <TimersScreen builderBase={builderBase} onImport={props.onImport} onReminders={props.onReminders} />
           </PageView>
         </If>
-        <If when={profiles()}>
-          <PageView id="profiles" still={first === "profiles"}>
-            <ProfilesScreen onImport={props.onImport} onSettings={props.onSettings} />
-          </PageView>
-        </If>
         <Snackbar />
       </View>
       <If when={railed()} else={<Bar />}>
@@ -111,7 +104,7 @@ function PageView(props: { id: Page; still: boolean; children: JSX.Element }) {
   return <View style={{ flex: 1, display: shown() ? "flex" : "none", opacity }}>{props.children}</View>;
 }
 
-/** Five labels fit side by side up to this text size, as in Android's own bars; a screen reader has them in full. */
+/** The labels fit side by side up to this text size, as in Android's own bars; a screen reader has them in full. */
 const BAR_TEXT = 1.3;
 
 const DESTINATIONS: { id: Page; icon: string; title: string }[] = [
@@ -119,7 +112,6 @@ const DESTINATIONS: { id: Page; icon: string; title: string }[] = [
   { id: "upgrades", icon: Hammer, title: "Upgrades" },
   { id: "heroes", icon: Crown, title: "Heroes" },
   { id: "timers", icon: Timer, title: "Timers" },
-  { id: "profiles", icon: Users, title: "Profiles" },
 ];
 
 function Destinations() {
