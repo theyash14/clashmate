@@ -69,14 +69,14 @@ export function IconButton(props: { icon: string; label: string; active?: boolea
 }
 
 /** What a top bar, or a row, has no room for. */
-export function MoreMenu(props: { label?: string; items: { icon: string; label: string; danger?: boolean; onSelect: () => void }[] }) {
+export function MoreMenu(props: { label?: string; end?: boolean; items: { icon: string; label: string; danger?: boolean; onSelect: () => void }[] }) {
   return (
     <Menu
       presentation="popover"
       align="end"
       popupStyle={{ minWidth: 208, paddingVertical: 8, borderRadius: radius.lg, backgroundColor: colors().surface2 }}
       trigger={
-        <View accessible role="button" accessibilityLabel={props.label ?? "More options"} android={{ ripple: { color: colors().surface3, borderless: true, radius: 24 } }} style={{ width: 48, height: 48, alignItems: "center", justifyContent: "center" }}>
+        <View accessible role="button" accessibilityLabel={props.label ?? "More options"} android={{ ripple: { color: colors().surface3, borderless: true, radius: 24 } }} style={{ width: 48, height: 48, alignItems: props.end ? "flex-end" : "center", justifyContent: "center" }}>
           <Icon icon={EllipsisVertical} tone="high" />
         </View>
       }
@@ -121,7 +121,7 @@ export function SwitchRow(props: { icon?: string; label: string; detail?: string
       checked={props.checked}
       disabled={props.disabled ?? false}
       onChange={(e) => props.onChange(e.checked)}
-      accessibilityLabel={props.label}
+      accessibilityLabel={[props.label, props.detail].filter(Boolean).join(", ")}
       style={[divider(), { flexDirection: "row-reverse", alignItems: "center", gap: 16, minHeight: 64, paddingVertical: 8, opacity: props.disabled ? 0.5 : 1 }]}
       trackStyle={{
         width: 52,

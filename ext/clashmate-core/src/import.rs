@@ -20,7 +20,7 @@ pub const TOWN_HALL: i64 = 1_000_001;
 pub const BUILDER_HALL: i64 = 1_000_034;
 
 /// Section, item type, and whether it is in the Builder Base.
-const SECTIONS: [(&str, &str, bool); 14] = [
+const SECTIONS: [(&str, &str, bool); 15] = [
     ("helpers", "helper", false),
     ("buildings", "building", false),
     ("traps", "trap", false),
@@ -29,6 +29,7 @@ const SECTIONS: [(&str, &str, bool); 14] = [
     ("heroes", "hero", false),
     ("siege_machines", "siege_machine", false),
     ("pets", "pet", false),
+    ("guardians", "guardian", false),
     ("equipment", "equipment", false),
     ("obstacles", "obstacle", false),
     ("buildings2", "building", true),

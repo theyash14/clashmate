@@ -326,10 +326,10 @@ const PATH_LEVELS: usize = 5;
 const HEROES: &str = "heroes";
 const EQUIPMENT: &str = "equipment";
 
-const ARMY: [&str; 17] = [
+const ARMY: [&str; 18] = [
     "army_camp", "barracks", "dark_barracks", "spell_factory", "dark_spell_factory", "workshop", "laboratory",
     "pet_house", "blacksmith", "hero_hall", "clan_castle", "builder_barracks", "star_laboratory", "reinforcement_camp",
-    "battle_machine_altar", "battle_copter_altar", "healing_hut",
+    "battle_machine_altar", "battle_copter_altar", "healing_hut", "squad_barracks",
 ];
 const RESOURCES: [&str; 18] = [
     "town_hall", "gold_mine", "elixir_collector", "dark_elixir_drill", "gold_storage", "elixir_storage",
@@ -375,6 +375,8 @@ fn tab(item: &Item) -> Option<&'static str> {
         },
         "helper" => "resources",
         "troop" | "spell" | "siege" | "siege_machine" | "pet" => "army",
+        // They defend the village, one at a time.
+        "guardian" => "defenses",
         "trap" => "traps",
         "hero" => HEROES,
         "equipment" => EQUIPMENT,
@@ -386,6 +388,7 @@ fn tab(item: &Item) -> Option<&'static str> {
 fn section(item: &Item, tab: &'static str, levels: &[Level]) -> &'static str {
     match (tab, item.kind.as_str()) {
         ("resources", "helper") => "helpers",
+        ("defenses", "guardian") => "guardians",
         ("army", "pet") => "pets",
         ("army", "building") => "armyBuildings",
         ("army", "spell") => "spells",
@@ -398,7 +401,7 @@ fn section(item: &Item, tab: &'static str, levels: &[Level]) -> &'static str {
 }
 
 /// The order of the parts of a tab.
-const SECTIONS: [&str; 8] = ["troops", "darkTroops", "spells", "sieges", "pets", "armyBuildings", "resources", "helpers"];
+const SECTIONS: [&str; 9] = ["guardians", "troops", "darkTroops", "spells", "sieges", "pets", "armyBuildings", "resources", "helpers"];
 
 /// The queues that hold one upgrade at a time.
 #[derive(PartialEq, Eq, Hash, Clone, Copy)]

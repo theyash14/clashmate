@@ -1,7 +1,8 @@
-import { effect, reduceMotion, signal, Text, untracked, View } from "nsh";
+import { effect, reduceMotion, safeArea, signal, Text, untracked, View } from "nsh";
 import { Toast } from "nsh/base";
 import { Alarms } from "nsh-alarms";
 import { removeTimer, startTimer, type Upgrade } from "./data";
+import { railed } from "./layout";
 import { colors, radius, type } from "./theme";
 
 const SECONDS = 8;
@@ -64,7 +65,8 @@ export function Snackbar() {
   return (
     <If when={message()}>
       {(m) => (
-        <View style={{ position: "absolute", left: 16, right: 16, bottom: 12, alignItems: "center" }}>
+        // Beside the rail the view goes down to the edge of the screen; otherwise the bar is below it.
+        <View style={{ position: "absolute", left: 16, right: 16, bottom: 12 + (railed() ? safeArea().bottom : 0), alignItems: "center" }}>
           <Toast
             role="status"
             accessibilityLabel={[m().text, m().action].filter(Boolean).join(" ")}

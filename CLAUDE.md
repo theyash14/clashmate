@@ -120,6 +120,8 @@ libraries for the workflows: after an upgrade or a change in dependencies, copy 
 - Run `nsh check` and `nsh test` before each commit; CI runs them again and builds for Android on every pull request. After changing Java, run `modules/nsh-alarms/build-java.ps1` or, for the widget and
   its layouts, `modules/nsh-widget/build-aar.ps1`; after
   changing dependencies, `python tools/licenses.py`.
+- The code is under GPL-3.0 (`LICENSE`). Take in only code and libraries whose license allows that, and name the source
+  and license of copied code in its file.
 - Commit locally in small steps. Releases follow [docs/releasing.md](docs/releasing.md).
 
 ## On this PC
@@ -135,7 +137,7 @@ libraries for the workflows: after an upgrade or a change in dependencies, copy 
 
 - Released for 64-bit ARM phones only.
 - No tests run on a device automatically, and there are no reference pictures of the screens.
-- Not tried: TalkBack, a real tablet, exact reminders in a real phone's deep sleep.
+- Tried on an emulator only: a tablet's screen, and TalkBack. Not tried: other launchers for the widget.
 - Game data is not updated in the background, only when the app is open.
 - Later: the Kotlin app's old files are still on the phone. A future version has to delete them first; only then can the
   code that moves them go (`legacy.rs`, `MoveScreen.tsx`, `OldAlarms.java`).

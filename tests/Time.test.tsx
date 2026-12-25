@@ -51,9 +51,9 @@ test("with the permission, a timer's reminder is scheduled and taken back", asyn
   await planned(0);
   await app.press("label:Timers page");
   await app.press("text:Cannon");
-  await app.press("label:Remind me when it’s done");
+  await app.press("text:Remind me when it’s done");
   await planned(1);
-  await app.press("label:Remind me when it’s done");
+  await app.press("text:Remind me when it’s done");
   await planned(0);
 });
 
@@ -74,7 +74,7 @@ test("a timer can start with its reminder on, and takes its notification along w
   await app.press("label:Timers page");
   await app.press("Start a timer");
   await app.press("label:Cannon, level 3");
-  await app.press("label:Remind me when it’s done");
+  await app.press("text:Remind me when it’s done");
   await app.press("start-timer");
   await app.waitUntil(() => plans.length > 0 && JSON.parse(plans.at(-1)!).length === 1);
   const [{ id }] = JSON.parse(plans.at(-1)!);

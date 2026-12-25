@@ -53,7 +53,7 @@ export function HistoryScreen(props: { onBack: () => void; onImport: () => void 
   const deleting = signal<HistoryEntry | null>(null);
 
   return (
-    <SubPage title="History" onBack={props.onBack}>
+    <SubPage title="History" most={640} onBack={props.onBack}>
       <If when={failed()}>
         <View style={{ paddingHorizontal: gutter(640), paddingVertical: 8 }}>
           <Note icon={Info} text="Your history couldn’t be read. Nothing was changed." />
@@ -168,8 +168,8 @@ function HistoryRow(props: { row: Row; name: string; onOpen: (entry: HistoryEntr
       <If when={day()}>
         {(d) => (
           <View style={{ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 8 }}>
-            <Text role="header" style={[type.titleMedium, { color: colors().textHigh }]}>{d().day}</Text>
-            <Text style={[type.numeralSmall, { color: colors().textLow }]}>{`${d().count}`}</Text>
+            <Text role="header" accessibilityLabel={`${d().day}, ${d().count}`} style={[type.titleMedium, { color: colors().textHigh }]}>{d().day}</Text>
+            <Text importantForAccessibility="no" style={[type.numeralSmall, { color: colors().textLow }]}>{`${d().count}`}</Text>
           </View>
         )}
       </If>

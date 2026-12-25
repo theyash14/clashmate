@@ -25,15 +25,14 @@ export function ProfilesSheet(props: { open: boolean; now: number; onClose: () =
                     props.onClose();
                   }}
                 />
-                <View style={{ marginRight: -12 }}>
-                  <MoreMenu
-                    label={`Options for ${p().name}`}
-                    items={[
-                      { icon: ClipboardPaste, label: "Import player data", onSelect: props.onImport },
-                      { icon: Trash2, label: "Delete profile", danger: true, onSelect: () => props.onDelete(p()) },
-                    ]}
-                  />
-                </View>
+                <MoreMenu
+                  end
+                  label={`Options for ${p().name}`}
+                  items={[
+                    { icon: ClipboardPaste, label: "Import player data", onSelect: props.onImport },
+                    { icon: Trash2, label: "Delete profile", danger: true, onSelect: () => props.onDelete(p()) },
+                  ]}
+                />
               </View>
             )}
           </Each>

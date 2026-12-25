@@ -54,7 +54,7 @@ export interface Upgrade {
   section: Section;
 }
 
-export type Section = Tab | "troops" | "darkTroops" | "spells" | "sieges" | "pets" | "armyBuildings" | "helpers" | "heroes" | "equipment" | "results";
+export type Section = Tab | "guardians" | "troops" | "darkTroops" | "spells" | "sieges" | "pets" | "armyBuildings" | "helpers" | "heroes" | "equipment" | "results";
 
 /** A tab of the Upgrades screen, or the matches of a search. */
 export interface UpgradePage {
