@@ -111,7 +111,8 @@ pub fn review(conn: &Connection, p: &Pending) -> rusqlite::Result<Review> {
     let mut name_of = |id: i64| item.query_row([id], |r| r.get::<_, String>(0)).optional();
     let mut unknown: Vec<UnknownItem> = Vec::new();
     for e in &import.entities {
-        if !unknown.iter().any(|u| u.data_id == e.data_id) && name_of(e.data_id)?.is_none() {
+        // No page shows obstacles, so one that is missing makes no difference.
+        if e.kind != "obstacle" && !unknown.iter().any(|u| u.data_id == e.data_id) && name_of(e.data_id)?.is_none() {
             unknown.push(UnknownItem { kind: e.kind, data_id: e.data_id });
         }
     }

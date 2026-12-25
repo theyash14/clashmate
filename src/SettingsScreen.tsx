@@ -9,6 +9,7 @@ import { DeleteDialog } from "./DeleteDialog";
 import { ReminderSettings } from "./ReminderSettings";
 import { SubPage } from "./SubPage";
 import { colors, divider, pressRow, ripple, type } from "./theme";
+import { checkUpdate, installUpdate, updateStatus, updates } from "./update";
 import { gutter } from "./layout";
 
 const THEMES: { id: Theme; title: string }[] = [
@@ -38,6 +39,15 @@ export function SettingsScreen(props: { onBack: () => void; onImport: () => void
     if (catalogPhase() === "failed") return { value, detail: "Couldn’t check for updates" };
     if (found() === "new") return { value, detail: "Updated just now" };
     return { value, detail: found() === "same" ? "Up to date" : "Updated daily" };
+  });
+  const app = computed(() => {
+    const { step, version, percent, failure } = updateStatus();
+    const own = `Version ${manifest.version}`;
+    if (step === "checking") return { detail: own, value: "Checking…" };
+    if (step === "downloading") return { detail: `Downloading ${version}`, value: `${percent}%` };
+    if (failure) return { detail: failure, value: "Retry" };
+    if (version) return { detail: `${own} · ${version} is available`, value: step === "downloaded" ? "Install" : "Update" };
+    return { detail: step === "current" ? `${own} · Up to date` : own, value: step === "current" ? "" : "Check now" };
   });
   return (
     <SubPage title="Settings" onBack={props.onBack}>
@@ -84,7 +94,16 @@ export function SettingsScreen(props: { onBack: () => void; onImport: () => void
           />
         </Group>
         <Group title="About" note={FAN_CONTENT}>
-          <SettingRow icon={Info} title="ClashMate" value={manifest.version} />
+          <If when={updates} else={<SettingRow icon={Info} title="ClashMate" value={manifest.version} />}>
+            <SettingRow
+              icon={Info}
+              title="ClashMate"
+              detail={app().detail}
+              value={app().value}
+              live
+              onPress={() => void (updateStatus().version ? installUpdate() : checkUpdate())}
+            />
+          </If>
           <SettingRow
             icon={Database}
             title="Game data"

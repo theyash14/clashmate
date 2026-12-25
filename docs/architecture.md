@@ -7,7 +7,8 @@ App.tsx                      the entry: moves the Kotlin app's data first, then 
 src/                         the screens, their rows and sheets, and access to data
   HomeScreen.tsx             the navigation bar, or rail, with Overview, Upgrades, Heroes, Timers and Profiles
   data.ts                    reads from Rust, with types and text formats; changed() makes the screens read again
-  catalog.ts, player.ts      the only network access: game data and official data
+  catalog.ts, player.ts      the network: game data and official data
+  update.ts, UpdateCard.tsx  new versions of the app, with NSH's updater; the card for them on the Overview
   reminders.ts               schedules what the timers ask for
   place.ts                   the page and filters shown, to reopen them after Android closed the app
   arrange.tsx                sorting and filtering

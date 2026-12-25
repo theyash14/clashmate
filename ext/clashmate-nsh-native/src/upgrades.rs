@@ -303,6 +303,19 @@ impl Settings {
     pub fn set_place(dir: String, place: String) -> String {
         db::with(&dir, |o| set(&o.conn, "place", &place)).err().unwrap_or_default()
     }
+
+    /// The app version whose update the player put off; "" without one.
+    pub fn later(dir: String) -> String {
+        db::with(&dir, |o| {
+            o.conn.query_row("SELECT coalesce((SELECT value FROM settings WHERE key = 'later'), '')", [], |r| r.get(0))
+        })
+        .unwrap_or_default()
+    }
+
+    /// Keeps that version; "" on success, else the error.
+    pub fn set_later(dir: String, version: String) -> String {
+        db::with(&dir, |o| set(&o.conn, "later", &version)).err().unwrap_or_default()
+    }
 }
 
 /// The official player data of the app's own backend.

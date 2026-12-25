@@ -36,12 +36,13 @@ your village is. It works offline and without an account.
 ## Your data
 
 What you import stays on your phone. ClashMate's server gets only the player tag, to look up the official stats. Pictures
-come from ClashKing, and league icons from Supercell.
+come from ClashKing, and league icons from Supercell. New versions of the app come from GitHub.
 
 ## Install
 
 ClashMate needs a 64-bit ARM phone with Android 8 or newer. Download `clashmate-arm64-v8a.apk` from the
-[releases](https://github.com/theyash14/clashmate/releases) and open it on the phone.
+[releases](https://github.com/theyash14/clashmate/releases) and open it on the phone. From 1.1.1 on, the app
+tells you when there is a new version and installs it once you agree.
 
 ## Development
 

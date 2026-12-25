@@ -1,6 +1,7 @@
 name: Release
 
 # Builds and signs the real app. Pushing a tag such as v1.0.1 starts it and makes a draft release, to publish by hand.
+# Installed apps read latest.json of the newest published release, and offer its APK.
 # Started by hand, it only keeps the signed app with the run, to try it out.
 on:
   push:
@@ -77,6 +78,18 @@ jobs:
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$tools/aapt2" dump badging "release/clashmate-arm64-v8a.apk" | grep "^package: name='com.theyash.clashmate' "
           "$tools/apksigner" verify --print-certs "release/clashmate-arm64-v8a.apk" | grep "SHA-256 digest: $CERTIFICATE"
+      # The updater in the app needs the version, size and SHA-256. The APK keeps its name without a version.
+      - name: Describe the update for installed apps
+        env:
+          DOWNLOADS: https://github.com/${{ github.repository }}/releases/download
+        run: |
+          version=$(jq -r .version nsh.json)
+          nsh update-manifest ".nsh/release/ClashMate-$version-android-aarch64.apk" --base-url "$DOWNLOADS/v$version" -o .nsh/release/manifest
+          jq --arg url "$DOWNLOADS/v$version/clashmate-arm64-v8a.apk" \
+            '.id = "com.theyash.clashmate" | .platforms["android-aarch64"].url = $url' \
+            .nsh/release/manifest/latest.json > release/latest.json
+          jq -e --arg sha "$(sha256sum release/clashmate-arm64-v8a.apk | cut -d' ' -f1)" \
+            '.platforms["android-aarch64"].sha256 == $sha' release/latest.json
       - name: Keep the signed app
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4

@@ -51,6 +51,8 @@ in the background, push notifications, a planner, a paid version, a widget, iOS.
   their numbers mean nothing to a player and are not shown.
 - **Timers** end at the export's time plus their seconds. Only the end is stored, in UTC.
 - **Reminders** are opt-in, and there is at most one for each deadline. Permission is asked when a reminder is turned on.
+- **App updates** come from the newest release on GitHub. The app looks at most once a day and downloads only when the
+  player presses Update; Android installs it only with the same key and the player's yes. ClashMate Dev never looks.
 - **Offline first.** Screens read the database. A failed refresh keeps what is there and says so.
 
 ## Backend
@@ -59,7 +61,7 @@ in the background, push notifications, a planner, a paid version, a widget, iOS.
 `/ready` are for diagnosis; the app never calls them. Errors are `{ "error": { "code", "message", "requestId" } }` with the
 codes in `src/player.ts`. Only the tag is ever sent. Pictures come from `https://assets.clashk.ing`,
 and the league's icon from Supercell's `https://api-assets.clashofclans.com`, as the official data names it. NSH allows no hosts
-but the ones listed in `nsh.json`.
+but the ones listed in `nsh.json`; only its updater also asks GitHub, about the repository named there.
 
 ## Architecture
 
@@ -69,7 +71,7 @@ TSX screens (src/)  ->  exported Rust functions (upgrades.rs)  ->  rules and SQL
 ```
 
 - Rules, checks and SQL belong in Rust; TSX shows what Rust returns. Don't work out progress, limits or deadlines in TSX.
-- The network is only in `src/catalog.ts` and `src/player.ts`. Rust checks a whole answer before it saves any of it.
+- The network is only in `src/catalog.ts`, `src/player.ts` and, through NSH's updater, `src/update.ts`. Rust checks a whole answer before it saves any of it.
 - After a change, `changed()` in `src/data.ts` makes the screens read again. There is no second store.
 - Colours come from `theme.json` through `src/theme.ts`; screens never name a colour themselves. Shared controls are in
   `src/controls.tsx`. Icons are Lucide, from `nsh-icon-lucide`.

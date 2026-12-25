@@ -568,7 +568,8 @@ impl Village {
             let data_id: i64 = r.get(1)?;
             let source: String = r.get(2)?;
             let Some(catalog_id) = r.get::<_, Option<String>>(5)? else {
-                if unresolved.insert((source.clone(), data_id)) {
+                // No page shows obstacles, so one that is missing makes no difference.
+                if source != "obstacle" && unresolved.insert((source.clone(), data_id)) {
                     info.unresolved.push(Unresolved { kind: source, data_id, builder: r.get(12)? });
                 }
                 continue;

@@ -103,3 +103,17 @@ test("a reminder opens the timers of its village, and another link opens nothing
   await app.openWithUrl("clashmate://timers/999");
   await app.waitFor("In progress");
 });
+
+test("the Overview keeps what has finished apart from what still runs", async () => {
+  // An hour old, so that the short ones are over.
+  const cannon = (timer: number) => ({ data: 1000008, lvl: 3, timer });
+  await save({ timestamp: now() - 3600, buildings: [{ data: 1000001, lvl: 14 }, cannon(600), cannon(1200), cannon(90000), cannon(99000)] });
+  const app = await start();
+  await app.waitFor("Also finished");
+  expect(app.shows("In progress")).toBe(true);
+  expect(app.shows("Also running")).toBe(false);
+  await save({ buildings: [{ data: 1000001, lvl: 14 }, cannon(90000), cannon(99000)] });
+  const later = await start();
+  await later.waitFor("Also running");
+  expect(later.shows("Also finished")).toBe(false);
+});
