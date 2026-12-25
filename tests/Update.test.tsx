@@ -4,14 +4,18 @@ import { beforeEach, expect, open, test } from "nsh/test";
 import manifest from "../nsh.json";
 import { dir, fresh, online, save } from "./testing";
 
-type Fakes = { check?: () => unknown; download?: () => unknown; install?: () => unknown; id?: string };
+const NOTES = "One sentence.\n\n**New**\n- A `first` thing\n- A **second** thing\n";
+const OFFER = "label:Update, ClashMate 9.0.0";
+
+type Fakes = { check?: () => unknown; download?: () => unknown; install?: () => unknown; id?: string; width?: number };
 
 /** The Overview of the real app; `asked` has the calls of the updater. */
-async function start({ check = () => ({ version: "9.0.0", url: "https://example.com", canInstall: true, shell: false }), download, install, id }: Fakes = {}) {
+async function start({ check = () => ({ version: "9.0.0", notes: NOTES, url: "https://example.com", canInstall: true, shell: false }), download, install, id, width = 412 }: Fakes = {}) {
   const asked: string[] = [];
   const app = await open("../App.tsx", {
     platform: "android",
     colorScheme: "dark",
+    width,
     network: online,
     modules: {
       nsh: { appInfo: { id: id ?? "com.theyash.clashmate", name: "ClashMate", version: manifest.version, build: manifest.build, development: false } },
@@ -36,33 +40,43 @@ beforeEach(async () => {
   await save({ buildings: [{ data: 1000001, lvl: 14 }] });
 });
 
-test("the Overview offers a new version, downloads it and opens the installer", async () => {
+test("the Overview's button opens the release notes, and Update there downloads it and opens the installer", async () => {
   const { app, asked } = await start();
-  await app.waitFor("ClashMate 9.0.0 is available");
+  await app.waitFor(OFFER);
+  expect(app.shows("ClashMate 9.0.0")).toBe(false);
+  await app.press(OFFER);
+  // The notes without their Markdown.
+  for (const text of ["ClashMate 9.0.0", "One sentence.", "New", "A first thing", "A second thing"]) await app.waitFor(`text:${text}`);
   expect(asked).toEqual(["check"]);
-  await app.press("Update");
+  await app.press("text:Update >> nth=0");
   await app.waitFor("Install");
   expect(asked).toEqual(["check", "download", "install"]);
   // After a "no" in Android's installer it opens again without another download.
-  await app.press("Install");
+  await app.press("text:Install >> nth=0");
   await app.waitUntil(() => asked.length === 4);
   expect(asked[3]).toBe("install");
 });
 
 test("an update put off stays away after a restart, but not in the settings", async () => {
   const first = await start();
-  await first.app.waitFor("ClashMate 9.0.0 is available");
+  await first.app.waitFor(OFFER);
+  await first.app.press(OFFER);
   await first.app.press("Later");
-  await first.app.waitUntil(() => !first.app.shows("ClashMate 9.0.0 is available"));
+  await first.app.waitUntil(() => !first.app.shows(OFFER) && !first.app.shows("ClashMate 9.0.0"));
   const { app, asked } = await start();
   await app.waitUntil(() => asked.length === 1);
-  expect(app.shows("ClashMate 9.0.0 is available")).toBe(false);
+  expect(app.shows(OFFER)).toBe(false);
   await app.press("label:Settings");
-  await app.press("Update");
+  await app.press("text:Update");
+  await app.waitFor("One sentence.");
+  await app.press("text:Update >> nth=0");
   await app.waitFor("Install");
   // The next version shows again.
   const next = await start({ check: () => ({ version: "9.1.0", url: "https://example.com", canInstall: true, shell: false }) });
-  await next.app.waitFor("ClashMate 9.1.0 is available");
+  await next.app.waitFor("label:Update, ClashMate 9.1.0");
+  // Without notes the sheet still installs it.
+  await next.app.press("label:Update, ClashMate 9.1.0");
+  await next.app.waitFor("ClashMate 9.1.0");
 });
 
 test("a check in the settings says that the app is up to date, or that it failed", async () => {
@@ -90,8 +104,9 @@ test("a download that fails can be tried again, and a missing permission is name
     download: () => (up ? undefined : failing("offline")()),
     install: () => (allowed ? undefined : failing("ERR_NSH_UPDATE_PERMISSION_REQUIRED")()),
   });
-  await app.waitFor("Update");
-  await app.press("Update");
+  await app.waitFor(OFFER);
+  await app.press(OFFER);
+  await app.press("text:Update >> nth=0");
   await app.waitFor("Couldn’t download the update");
   up = true;
   await app.press("Retry >> nth=0");
@@ -107,4 +122,12 @@ test("ClashMate Dev never looks for updates", async () => {
   await app.press("label:Settings");
   expect(app.shows(`label:ClashMate, ${manifest.version}`)).toBe(true);
   expect(asked).toEqual([]);
+});
+
+test("on a narrow phone the button is only an icon, with the same name", async () => {
+  const { app } = await start({ width: 360 });
+  await app.waitFor(OFFER);
+  expect(app.shows("text:Update")).toBe(false);
+  await app.press(OFFER);
+  await app.waitFor("One sentence.");
 });
