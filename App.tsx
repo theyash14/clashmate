@@ -17,6 +17,7 @@ import { keepReminders } from "./src/reminders";
 import { SettingsScreen } from "./src/SettingsScreen";
 import { colors } from "./src/theme";
 import { syncUpdate } from "./src/update";
+import { askPaste, keepWidget, pasteLink } from "./src/widget";
 
 /** The appearance the player chose; without one the app follows the system. */
 function applyTheme() {
@@ -49,10 +50,18 @@ function Main() {
   const stack = createNavStack<Route>(above ? ["home", above] : ["home"]);
   keepPlace(() => stack.routes()[1]);
   keepReminders();
+  keepWidget();
   keepOfficial();
   UrlScheme.on("open", ({ url }) => {
     // An import that is being reviewed stays: its text is not kept.
     const importing = ["import", "first-import"].includes(String(untracked(stack.routes).at(-1)));
+    const paste = pasteLink(url);
+    if (paste) {
+      // Without the widget's token it is only the page, with its own Paste button.
+      if (paste.own) askPaste();
+      if (!importing) stack.push(paste.own && untracked(profiles).length === 0 ? "first-import" : "import");
+      return;
+    }
     if (follow(url) && !importing) stack.popToRoot();
   });
   /** Back to the Overview, or to the first run when no profile is left. */
@@ -93,7 +102,15 @@ function Main() {
           ) : (
             <If
               when={profiles().length > 0}
-              else={<FirstRunScreen top={stack.routes().length === 1} onPaste={() => stack.push("first-import")} />}
+              else={
+                <FirstRunScreen
+                  top={stack.routes().length === 1}
+                  onPaste={() => {
+                    askPaste();
+                    stack.push("first-import");
+                  }}
+                />
+              }
             >
               <HomeScreen
                 top={stack.routes().length === 1}

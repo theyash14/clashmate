@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Timers</string>
+    <string name="widget_description">Your builders and the upgrades that finish next</string>
+    <string name="widget_paste">Paste player data</string>
+    <string name="widget_ready">Ready</string>
+    <string name="widget_none_title">No timers running</string>
+    <string name="widget_none_text">Start an upgrade in the game, then import again.</string>
+    <string name="widget_empty_title">No player data yet</string>
+    <string name="widget_empty_text">Copy it in the game, then tap to paste.</string>
+</resources>

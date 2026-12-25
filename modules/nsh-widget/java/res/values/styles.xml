@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Widgets cannot use the app's font: the system's, with the design's sizes and digits of one width. -->
+    <style name="Widget.Title" parent="">
+        <item name="android:textColor">@color/widget_text_high</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+    <style name="Widget.Detail" parent="">
+        <item name="android:textColor">@color/widget_text_low</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+    <style name="Widget.Time" parent="">
+        <item name="android:textColor">@color/widget_upgrading</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+    <style name="Widget.Time.Ready">
+        <item name="android:textColor">@color/widget_ready</item>
+    </style>
+    <style name="Widget.Time.Large">
+        <item name="android:textColor">@color/widget_text_high</item>
+        <item name="android:textSize">26sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:fontFamily">sans-serif</item>
+    </style>
+    <style name="Widget.Time.Large.Ready">
+        <item name="android:textColor">@color/widget_ready</item>
+    </style>
+</resources>

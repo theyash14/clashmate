@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Those of theme.json, dark; a test in clashmate-nsh-native compares them. -->
+<resources>
+    <color name="widget_surface_1">#161618</color>
+    <color name="widget_surface_2">#202023</color>
+    <color name="widget_surface_3">#2C2C30</color>
+    <color name="widget_text_high">#F5F5F6</color>
+    <color name="widget_text_medium">#A6A6AC</color>
+    <color name="widget_text_low">#8A8A91</color>
+    <color name="widget_outline_subtle">#222225</color>
+    <color name="widget_upgrading">#6FA8FF</color>
+    <color name="widget_ready">#4CC98A</color>
+</resources>

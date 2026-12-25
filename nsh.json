@@ -50,6 +50,9 @@
     "nsh-alarms": {
       "path": "modules/nsh-alarms"
     },
+    "nsh-widget": {
+      "path": "modules/nsh-widget"
+    },
     "nsh-icon": "^0.2.5",
     "nsh-icon-lucide": "^0.2.5"
   }

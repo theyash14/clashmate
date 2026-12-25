@@ -34,6 +34,12 @@
       "dependencies": [
         "nsh-icon"
       ]
+    },
+    {
+      "name": "nsh-widget",
+      "version": "0.1.0",
+      "path": "modules/nsh-widget",
+      "module": "nsh-widget"
     }
   ]
 }
