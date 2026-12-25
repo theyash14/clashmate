@@ -121,7 +121,7 @@ export function SwitchRow(props: { icon?: string; label: string; detail?: string
       checked={props.checked}
       disabled={props.disabled ?? false}
       onChange={(e) => props.onChange(e.checked)}
-      accessibilityLabel={props.label}
+      accessibilityLabel={[props.label, props.detail].filter(Boolean).join(", ")}
       style={[divider(), { flexDirection: "row-reverse", alignItems: "center", gap: 16, minHeight: 64, paddingVertical: 8, opacity: props.disabled ? 0.5 : 1 }]}
       trackStyle={{
         width: 52,

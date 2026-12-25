@@ -76,7 +76,7 @@ test("reviews, saves and shows an import with its hall, locks and timers", async
   await app.waitFor("From your last import. A new import updates or removes it.");
   expect(app.shows("Remove timer")).toBe(false);
   // Without the permission its reminder stays off.
-  await app.press("label:Remind me when it’s done");
+  await app.press("text:Remind me when it’s done");
   await app.waitFor("Notifications are off. Allow them in Android settings to get reminders.");
   await app.back();
   await app.press("Cannon #2");

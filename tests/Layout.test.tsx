@@ -230,3 +230,17 @@ test("on a narrow phone the progress has room for the names of its parts", async
   const { width } = app.layout("text:Defenses")!;
   if (width < 66) throw new Error(`only ${width}`);
 });
+
+test("on a tablet the title of a page over the others stands above its content", async () => {
+  const app = await start({ width: 1280, height: 800 });
+  await app.press("label:Settings");
+  await app.waitFor("Appearance");
+  const [back, content] = [app.layout("label:Back")!, app.layout("text:Appearance")!];
+  expect(back.x + 12).toBe(content.x);
+});
+
+test("a switch says what its second line says", async () => {
+  const app = await start({ width: 412 });
+  await app.press("label:Settings");
+  await app.waitFor("label:Timer finished, For timers with a reminder turned on");
+});

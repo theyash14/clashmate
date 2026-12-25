@@ -97,7 +97,7 @@ export function ImportScreen(props: { first?: boolean; onBack: () => void; onDon
   function Page() {
     return (
       <View style={{ flex: 1, backgroundColor: colors().background, paddingTop: safeArea().top }}>
-        <View style={{ minHeight: 64, flexDirection: "row", alignItems: "center", paddingLeft: 12, gap: 4 }}>
+        <View style={{ minHeight: 64, flexDirection: "row", alignItems: "center", paddingLeft: gutter(640) - 12, paddingRight: gutter(640), gap: 4 }}>
           <IconButton icon={ArrowLeft} label="Back" onPress={props.onBack} />
           <Text role="header" style={[type.headlineSmall, { flex: 1, color: colors().textHigh }]}>Import player data</Text>
         </View>
