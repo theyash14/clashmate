@@ -13,6 +13,7 @@ import { PULL, RefreshIndicator } from "./RefreshIndicator";
 import { colors, radius, ripple, type } from "./theme";
 import { largeText, pageGutter, twoColumns } from "./layout";
 import { TimerRow } from "./TimerRow";
+import { UpdateCard } from "./UpdateCard";
 
 /** The timers that show before "View all". */
 const FIRST_TIMERS = 4;
@@ -103,6 +104,7 @@ export function OverviewScreen(props: {
           refreshIndicator={{ height: PULL }}
         >
           <If when={village()} else={<Welcome onImport={props.onImport} />}>
+            <UpdateCard />
             <Outdated now={now()} />
             <If when={hasBuilderBase()}>
               <VillageSwitch builderBase={builderBase()} onChange={(on) => props.builderBase.set(on)} />
@@ -246,19 +248,42 @@ function Next(props: { timer: Overview["timers"][number]; now: number; onOpen: (
   );
 }
 
-/** The timers after the first. */
+/** The timers after the first: what has finished too, then what still runs. */
 function Timers(props: { timers: Overview["timers"]; now: number; onAll: () => void }) {
+  const finished = (t: Overview["timers"][number]) => t.endsAt <= props.now;
+  const parts = computed(() => {
+    const rest = props.timers.slice(1);
+    const shown = props.timers.slice(1, FIRST_TIMERS);
+    const part = (title: string, of: (t: Overview["timers"][number]) => boolean) => ({
+      title,
+      count: rest.filter(of).length,
+      timers: shown.filter(of),
+    });
+    return [
+      part("Also finished", finished),
+      part(finished(props.timers[0]) ? "In progress" : "Also running", (t) => !finished(t)),
+    ].filter((p) => p.timers.length > 0);
+  });
   return (
-    <View>
-      <SectionHeader title="Also running" detail={`${props.timers.length - 1}`} action={props.timers.length > FIRST_TIMERS ? "View all" : null} onAction={props.onAll} />
-      <Each of={props.timers.slice(1, FIRST_TIMERS)} key={(t) => t.id}>
-        {(t, i) => (
-          <View style={{ borderTopWidth: i() > 0 ? 1 : 0, borderColor: colors().outlineSubtle }}>
-            <TimerRow timer={t()} now={props.now} />
-          </View>
-        )}
-      </Each>
-    </View>
+    <Each of={parts()} key={(p) => p.title}>
+      {(p, at) => (
+        <View>
+          <SectionHeader
+            title={p().title}
+            detail={`${p().count}`}
+            action={at() === 0 && props.timers.length > FIRST_TIMERS ? "View all" : null}
+            onAction={props.onAll}
+          />
+          <Each of={p().timers} key={(t) => t.id}>
+            {(t, i) => (
+              <View style={{ borderTopWidth: i() > 0 ? 1 : 0, borderColor: colors().outlineSubtle }}>
+                <TimerRow timer={t()} now={props.now} />
+              </View>
+            )}
+          </Each>
+        </View>
+      )}
+    </Each>
   );
 }
 

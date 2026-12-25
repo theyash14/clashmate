@@ -16,6 +16,7 @@ import { ReminderScreen } from "./src/ReminderScreen";
 import { keepReminders } from "./src/reminders";
 import { SettingsScreen } from "./src/SettingsScreen";
 import { colors } from "./src/theme";
+import { syncUpdate } from "./src/update";
 
 /** The appearance the player chose; without one the app follows the system. */
 function applyTheme() {
@@ -59,9 +60,13 @@ function Main() {
     page.set("overview");
     stack.popToRoot();
   };
-  // At the start and on each return to the app; it asks the server at most once a day.
+  // At the start and on each return to the app; both ask at most once a day.
   effect(() => {
-    if (lifecycle() === "active") untracked(() => void syncCatalog());
+    if (lifecycle() !== "active") return;
+    untracked(() => {
+      void syncCatalog();
+      void syncUpdate();
+    });
   });
   return (
     <NavStack state={stack} style={{ flex: 1 }}>

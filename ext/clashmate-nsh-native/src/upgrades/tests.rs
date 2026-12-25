@@ -496,6 +496,27 @@ fn without_game_data_an_import_waits_for_it() {
     assert_eq!(dir.rows(false, "defenses", "").len(), 1);
 }
 
+#[test]
+fn only_what_a_page_would_show_counts_as_missing() {
+    let dir = Dir::new("missing");
+    dir.catalog(CATALOG, "\"one\"").unwrap();
+    let read = dir.import(&export(json!({
+        "buildings": [{ "data": 1000001, "lvl": 14 }, { "data": 1999999, "lvl": 1 }],
+        "obstacles": [{ "data": 8999999, "cnt": 2 }],
+    })));
+    assert_eq!(read["unknown"], json!([{ "type": "building", "dataId": 1999999 }]));
+    let village: Value = serde_json::from_str(&PlayerData::village(dir.d())).unwrap();
+    assert_eq!(village["unresolved"], json!([{ "type": "building", "dataId": 1999999, "builder": false }]));
+}
+
+#[test]
+fn an_update_put_off_is_remembered() {
+    let dir = Dir::new("later");
+    assert_eq!(Settings::later(dir.d()), "");
+    assert_eq!(Settings::set_later(dir.d(), "1.2.0".into()), "");
+    assert_eq!(Settings::later(dir.d()), "1.2.0");
+}
+
 /// `CATALOG_JSON=<file> cargo test --release -- --ignored --nocapture times`, with a downloaded catalogue.
 #[test]
 #[ignore = "measures; needs a downloaded catalogue"]

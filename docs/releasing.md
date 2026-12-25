@@ -6,6 +6,11 @@ NSH's own `nsh package`, and drafts a GitHub release with it. `tools/release.ps1
 Android installs an update only with the same key and a higher build number, and otherwise refuses it and changes nothing.
 1.0.0 has build 100; each release after it adds one.
 
+From 1.1.1 on, an installed app finds the next release by itself: it reads `latest.json` of the newest published release,
+which has the version and the APK's size and SHA-256. So **publishing a release offers it to everybody**, and a release
+without `latest.json`, such as one built with `tools/release.ps1`, stops that until the next one with it. A draft or a
+pre-release is not offered. `latest.json` is not signed: Android's check of the app's key is what protects an update.
+
 ## A new version
 
 1. Raise `version` and `build` in `nsh.json`, and the version badge in `README.md`, in a pull request, and merge it when CI passes.
@@ -13,7 +18,7 @@ Android installs an update only with the same key and a higher build number, and
    passed for exactly that commit. CI skips commits that only change guides. To release one, start CI by hand on `main` first.
 2. When Yash asks for the release, tag that commit on `main`: `git tag v1.0.1`, then `git push origin v1.0.1`. The workflow
    also stops if the tag is not the version in `nsh.json`, or the ID or key is wrong. The signed app,
-   `clashmate-arm64-v8a.apk`, is then in a draft on the releases page, for Yash to publish. Its name has no version: the
+   `clashmate-arm64-v8a.apk`, is then in a draft on the releases page, for Yash to publish, with `latest.json` for the updater. The APK's name has no version: the
    release has it, and GitHub shows the file's SHA-256. Started by hand, the workflow makes no release and only keeps the
    signed app with the run for a week. The key and its password are secrets of the GitHub environment `release`.
 
@@ -47,7 +52,7 @@ A change in the database or in `legacy.rs` is first tried on an emulator, with a
 
 ## Reading a native crash
 
-Releases made on GitHub, 1.0.1 included, have only the APK, so their crash logs show addresses instead of function names.
+Releases made on GitHub, 1.0.1 included, have no symbols, so their crash logs show addresses instead of function names.
 Versions built on this PC with `tools/release.ps1` have a `-symbols.so` beside the APK, the library with those names. Copy
 the one of the crashed version to a folder as `libnsh.so`, and run `ndk-stack -sym <folder> -dump <crash log>` from the NDK.
 
