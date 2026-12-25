@@ -2,7 +2,6 @@ import { effect, lifecycle, signal, untracked } from "nsh";
 import { Overview } from "clashmate-core";
 import { Widget } from "nsh-widget";
 import { artUrl, dataDir, revision } from "./data";
-import { switches } from "./reminders";
 
 /** Gives the home screen widget what to show, at the start, on each return to the app and after every change. */
 export function keepWidget() {
@@ -10,7 +9,7 @@ export function keepWidget() {
     revision();
     lifecycle();
     untracked(() => {
-      Widget.update(Overview.widget(dataDir), switches().onTime);
+      Widget.update(Overview.widget(dataDir), true);
       void keepArt();
     });
   });

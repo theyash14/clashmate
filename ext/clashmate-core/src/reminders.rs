@@ -22,21 +22,14 @@ pub struct Alert {
 pub struct Switches {
     pub timer_finished: bool,
     pub builder_free: bool,
-    /// At the exact time, for which Android asks for an access of its own.
-    pub on_time: bool,
 }
 
-/// The first two are on until the player turns them off, as in the Kotlin app; `on_time` is off until turned on.
+/// Both are on until the player turns them off, as in the Kotlin app.
 pub fn switches(conn: &Connection) -> rusqlite::Result<Switches> {
     let on = |key: &str| {
         conn.query_row("SELECT NOT EXISTS (SELECT 1 FROM settings WHERE key = ?1 AND value = 'false')", [key], |r| r.get(0))
     };
-    let on_time = "SELECT EXISTS (SELECT 1 FROM settings WHERE key = 'on_time' AND value = 'true')";
-    Ok(Switches {
-        timer_finished: on("timer_finished")?,
-        builder_free: on("builder_free")?,
-        on_time: conn.query_row(on_time, [], |r| r.get(0))?,
-    })
+    Ok(Switches { timer_finished: on("timer_finished")?, builder_free: on("builder_free")? })
 }
 
 /// Whose timer it is, and in which village.

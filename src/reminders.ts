@@ -1,4 +1,5 @@
 import { effect, lifecycle, Notifications, signal, untracked } from "nsh";
+import { AppSettings } from "nsh/mobile";
 import { Reminders } from "clashmate-core";
 import { Alarms } from "nsh-alarms";
 import { changed, dataDir, parse, revision } from "./data";
@@ -6,16 +7,16 @@ import { attempt } from "./Snackbar";
 
 export type SwitchKey = "timer_finished" | "builder_free";
 
-/** "Timer finished" and "Builder free", on until turned off, and "On-time reminders", off until turned on. */
+/** "Timer finished" and "Builder free", on until turned off. */
 export const switches = () => {
   revision();
-  return parse<{ timerFinished: boolean; builderFree: boolean; onTime: boolean }>(Reminders.switches(dataDir));
+  return parse<{ timerFinished: boolean; builderFree: boolean }>(Reminders.switches(dataDir));
 };
 
 /** Whether Android shows the app's notifications; read again on each return to the app. */
 export const allowed = signal(Alarms.notificationsEnabled());
 
-/** Whether Android lets the app keep to the exact time; read again on each return to the app. */
+/** Whether Android lets the app keep to the exact time, as it does unless the player took that back on Android 12. */
 export const exactAllowed = signal(Alarms.canScheduleExact());
 
 /**
@@ -25,6 +26,12 @@ export const exactAllowed = signal(Alarms.canScheduleExact());
 export async function permitted(on: boolean): Promise<boolean> {
   if (on) allowed.set((await Notifications.requestPermission()) === "granted");
   return !on || allowed();
+}
+
+/** For a press on "Turn on notifications": Android's prompt or, once that was refused, its settings. */
+export async function allowNotifications() {
+  if ((await Notifications.permission()) === "default") await permitted(true);
+  else AppSettings.open();
 }
 
 function check(error: string) {
@@ -45,8 +52,6 @@ export async function setSwitch(key: SwitchKey, on: boolean): Promise<boolean> {
   return true;
 }
 
-/** Works without the access too: reminders stay inexact until Android has it. */
-export const setOnTime = (on: boolean) => check(Reminders.setSwitch(dataDir, "on_time", on));
 export const openExactSettings = () => Alarms.openExactSettings();
 
 /** Schedules what the timers ask for, at the start, on each return to the app and after every change. */
@@ -57,7 +62,7 @@ export function keepReminders() {
     untracked(() => {
       allowed.set(Alarms.notificationsEnabled());
       exactAllowed.set(Alarms.canScheduleExact());
-      Alarms.sync(Reminders.plan(dataDir), switches().onTime);
+      Alarms.sync(Reminders.plan(dataDir), true);
     });
   });
 }

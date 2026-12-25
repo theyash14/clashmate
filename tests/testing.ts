@@ -19,7 +19,7 @@ export function empty() {
   done(Profiles.deleteAll(dir));
   done(Settings.setPlace(dir, ""));
   done(Settings.setTheme(dir, "system"));
-  for (const [key, on] of [["timer_finished", true], ["builder_free", true], ["on_time", false]] as const) done(Reminders.setSwitch(dir, key, on));
+  for (const [key, on] of [["timer_finished", true], ["builder_free", true]] as const) done(Reminders.setSwitch(dir, key, on));
 }
 
 /** The same, with the game data (of `body`, else the fixture) downloaded just now. */

@@ -115,13 +115,14 @@ export function TextAction(props: { label: string; danger?: boolean; disabled?: 
 }
 
 /** A setting that is on or off, with its whole row to press. */
-export function SwitchRow(props: { icon?: string; label: string; detail?: string; checked: boolean; onChange: (on: boolean) => void }) {
+export function SwitchRow(props: { icon?: string; label: string; detail?: string; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
   return (
     <Switch
       checked={props.checked}
+      disabled={props.disabled ?? false}
       onChange={(e) => props.onChange(e.checked)}
       accessibilityLabel={props.label}
-      style={[divider(), { flexDirection: "row-reverse", alignItems: "center", gap: 16, minHeight: 64, paddingVertical: 8 }]}
+      style={[divider(), { flexDirection: "row-reverse", alignItems: "center", gap: 16, minHeight: 64, paddingVertical: 8, opacity: props.disabled ? 0.5 : 1 }]}
       trackStyle={{
         width: 52,
         height: 32,
