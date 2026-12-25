@@ -120,6 +120,8 @@ libraries for the workflows: after an upgrade or a change in dependencies, copy 
 - Run `nsh check` and `nsh test` before each commit; CI runs them again and builds for Android on every pull request. After changing Java, run `modules/nsh-alarms/build-java.ps1` or, for the widget and
   its layouts, `modules/nsh-widget/build-aar.ps1`; after
   changing dependencies, `python tools/licenses.py`.
+- The code is under GPL-3.0 (`LICENSE`). Take in only code and libraries whose license allows that, and name the source
+  and license of copied code in its file.
 - Commit locally in small steps. Releases follow [docs/releasing.md](docs/releasing.md).
 
 ## On this PC

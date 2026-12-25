@@ -109,6 +109,18 @@ Run it once from the version's own folder instead of the link `latest`:
 | [docs/testing.md](docs/testing.md) | Writing and running tests |
 | [docs/releasing.md](docs/releasing.md) | New versions, signing, installing, backups |
 
+## License
+
+Copyright © 2026 Yash ([theyash14](https://github.com/theyash14)). The code is free software under the
+[GNU General Public License, version 3](LICENSE): you may use, study, change and share it, and whoever shares a changed
+version has to share its source under the same license.
+
+The license does not cover:
+
+- the name ClashMate and its logo: give your own version another name and icon
+- the game's art, names and data, which belong to Supercell; they show in the screenshots here, and the app downloads its pictures
+- the [Geist](assets/fonts/GEIST-OFL.txt) font, under the SIL Open Font License, and other people's code, whose files name its license
+
 ---
 
 ClashMate is a fan project. It is not affiliated with or endorsed by Supercell.
