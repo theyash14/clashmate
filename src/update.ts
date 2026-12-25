@@ -16,12 +16,14 @@ export interface UpdateStatus {
   step: "idle" | "checking" | "current" | "downloading" | "downloaded";
   /** The newer version, `null` without one. */
   version: string | null;
+  /** What is new in it, from docs/releases. */
+  notes: string | null;
   percent: number;
   /** What went wrong last, in a sentence. */
   failure: string | null;
 }
 
-const NOTHING: UpdateStatus = { step: "idle", version: null, percent: 0, failure: null };
+const NOTHING: UpdateStatus = { step: "idle", version: null, notes: null, percent: 0, failure: null };
 const status = signal<UpdateStatus>(NOTHING);
 const later = signal(updates ? Settings.later(dataDir) : "");
 let checkedAt = 0;
@@ -39,7 +41,7 @@ export async function checkUpdate() {
   try {
     const found = await checkForUpdate();
     checkedAt = Date.now();
-    status.set(found ? { ...NOTHING, version: found.version } : { ...NOTHING, step: "current" });
+    status.set(found ? { ...NOTHING, version: found.version, notes: found.notes ?? null } : { ...NOTHING, step: "current" });
   } catch (error) {
     console.warn("The check for a new version failed:", String(error));
     status.set({ ...NOTHING, failure: "Couldn’t check for updates" });
@@ -55,24 +57,25 @@ export async function syncUpdate() {
 
 /** Downloads the update, then opens Android's installer. After that, or a "no" there, only the installer opens again. */
 export async function installUpdate() {
-  const { version, step } = status();
+  const { version, notes, step } = status();
   if (!version || busy()) return;
+  const offer = { ...NOTHING, version, notes };
   try {
     if (step !== "downloaded") {
-      status.set({ ...NOTHING, step: "downloading", version });
+      status.set({ ...offer, step: "downloading" });
       await downloadUpdate(({ received, total }) => {
         if (total && status().step === "downloading") status.set({ ...status(), percent: Math.floor((100 * received) / total) });
       });
     }
-    status.set({ ...NOTHING, step: "downloaded", version });
+    status.set({ ...offer, step: "downloaded" });
     await installAndRestart();
   } catch (error) {
     console.warn("The update was not installed:", String(error));
     const reason = `${(error as { code?: string }).code} ${error}`;
     if (reason.includes("ERR_NSH_UPDATE_PERMISSION_REQUIRED"))
       status.set({ ...status(), failure: "Android needs your permission to install it" });
-    else if (status().step === "downloaded") status.set({ ...NOTHING, version, failure: "Couldn’t open the installer" });
-    else status.set({ ...NOTHING, version, failure: "Couldn’t download the update" });
+    else if (status().step === "downloaded") status.set({ ...offer, failure: "Couldn’t open the installer" });
+    else status.set({ ...offer, failure: "Couldn’t download the update" });
   }
 }
 

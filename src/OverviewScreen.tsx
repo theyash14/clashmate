@@ -13,7 +13,7 @@ import { PULL, RefreshIndicator } from "./RefreshIndicator";
 import { colors, radius, ripple, type } from "./theme";
 import { largeText, pageGutter, twoColumns } from "./layout";
 import { TimerRow } from "./TimerRow";
-import { UpdateCard } from "./UpdateCard";
+import { UpdateButton, UpdateSheet } from "./UpdateSheet";
 
 /** The timers that show before "View all". */
 const FIRST_TIMERS = 4;
@@ -33,6 +33,7 @@ export function OverviewScreen(props: {
   const data = computed(() => overview(builderBase()));
   const switching = signal(false);
   const deleting = signal<Profile | null>(null);
+  const updating = signal(false);
   let scroll: ScrollRef | undefined;
   // The other village starts at its top.
   effect(() => {
@@ -90,6 +91,7 @@ export function OverviewScreen(props: {
           <Icon icon={ChevronDown} tone="medium" size={20} />
         </View>
         <View style={{ flex: 1 }} />
+        <UpdateButton onPress={() => updating.set(true)} />
         <IconButton icon={History} label="History" onPress={props.onHistory} />
         <IconButton icon={SettingsIcon} label="Settings" onPress={props.onSettings} />
       </View>
@@ -105,7 +107,6 @@ export function OverviewScreen(props: {
           refreshIndicator={{ height: PULL }}
         >
           <If when={village()} else={<Welcome onImport={props.onImport} />}>
-            <UpdateCard />
             <Outdated now={now()} />
             <If when={hasBuilderBase()}>
               <VillageSwitch builderBase={builderBase()} onChange={(on) => props.builderBase.set(on)} />
@@ -168,6 +169,7 @@ export function OverviewScreen(props: {
           deleting.set(profile);
         }}
       />
+      <UpdateSheet open={updating()} onClose={() => updating.set(false)} />
       <DeleteProfileDialog profile={deleting()} onClose={() => deleting.set(null)} />
     </View>
   );

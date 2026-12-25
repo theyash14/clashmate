@@ -8,7 +8,7 @@ src/                         the screens, their rows and sheets, and access to d
   HomeScreen.tsx             the navigation bar, or rail, with Overview, Upgrades, Heroes and Timers
   data.ts                    reads from Rust, with types and text formats; changed() makes the screens read again
   catalog.ts, player.ts      the network: game data and official data
-  update.ts, UpdateCard.tsx  new versions of the app, with NSH's updater; the card for them on the Overview
+  update.ts, UpdateSheet.tsx  new versions of the app, with NSH's updater; their button on the Overview and the sheet it opens
   reminders.ts               schedules what the timers ask for
   widget.ts                  gives the home screen widget its plan and pictures; its paste link
   place.ts                   the page and filters shown, to reopen them after Android closed the app

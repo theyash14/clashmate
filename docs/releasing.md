@@ -14,6 +14,8 @@ pre-release is not offered. `latest.json` is not signed: Android's check of the 
 ## A new version
 
 1. Raise `version` and `build` in `nsh.json`, and the version badge in `README.md`, in a pull request, and merge it when CI passes.
+   The same pull request adds `docs/releases/<version>.md`: what is new, in words a player understands. The app shows it before
+   the update, and the draft has it with `installing.md` below. It takes sentences, titles in `**bold**` and `- ` items, nothing else.
    Then wait until CI has also passed on `main`: the release workflow doesn't repeat the tests, and stops if CI has not
    passed for exactly that commit. CI skips commits that only change guides. To release one, start CI by hand on `main` first.
 2. When Yash asks for the release, tag that commit on `main`: `git tag v1.0.1`, then `git push origin v1.0.1`. The workflow

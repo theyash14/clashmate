@@ -9,7 +9,8 @@ import { DeleteDialog } from "./DeleteDialog";
 import { ReminderSettings } from "./ReminderSettings";
 import { SubPage } from "./SubPage";
 import { colors, divider, pressRow, ripple, type } from "./theme";
-import { checkUpdate, installUpdate, updateStatus, updates } from "./update";
+import { checkUpdate, updateStatus, updates } from "./update";
+import { UpdateSheet } from "./UpdateSheet";
 import { gutter } from "./layout";
 
 const THEMES: { id: Theme; title: string }[] = [
@@ -24,6 +25,7 @@ const FAN_CONTENT =
 /** Appearance, notifications, data and about. */
 export function SettingsScreen(props: { onBack: () => void; onImport: () => void; onLicenses: () => void; onDeleted: () => void }) {
   const deleting = signal(false);
+  const updating = signal(false);
   const count = computed(() => profiles().length);
   const retry = computed(() => catalogPhase() === "failed" || !catalogStatus());
   // What the last tap found. It syncs by itself each day too.
@@ -101,7 +103,7 @@ export function SettingsScreen(props: { onBack: () => void; onImport: () => void
               detail={app().detail}
               value={app().value}
               live
-              onPress={() => void (updateStatus().version ? installUpdate() : checkUpdate())}
+              onPress={() => (updateStatus().version ? updating.set(true) : void checkUpdate())}
             />
           </If>
           <SettingRow
@@ -115,6 +117,7 @@ export function SettingsScreen(props: { onBack: () => void; onImport: () => void
           <SettingRow icon={ClipboardList} title="Open-source licenses" onPress={props.onLicenses} />
         </Group>
       </Scroll>
+      <UpdateSheet open={updating()} onClose={() => updating.set(false)} />
       <DeleteDialog
         open={deleting()}
         title="Delete all data?"

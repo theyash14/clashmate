@@ -27,6 +27,9 @@ export const low = computed(() => windowSize().height < 480);
 /** Whether the text is so large that what stands side by side needs more than one line. */
 export const largeText = computed(() => fontScale() >= 1.5);
 
+/** Whether a top bar has no room for a word beside its icons and title. */
+export const narrow = computed(() => width() < 400);
+
 /** A sheet is at most this wide, in the middle of the screen. */
 const SHEET = 640;
 export const sheetMargin = computed(() => Math.max(0, (windowSize().width - SHEET) / 2));
