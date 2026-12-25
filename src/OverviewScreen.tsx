@@ -138,10 +138,12 @@ export function OverviewScreen(props: {
                 />
                 <If when={village()?.catalogReady === false}>
                   <If when={catalogPhase() !== "loading"} else={<Placeholder label="Downloading game data" rows={4} art={72} />}>
-                    <Text style={[type.bodyMedium, { color: colors().textMedium }]}>
-                      Your import is saved. Progress shows here once the game data has downloaded.
-                    </Text>
-                    <Action label="Download game data" onPress={() => void syncCatalog(true)} />
+                    <View style={{ gap: 16 }}>
+                      <Text style={[type.bodyMedium, { color: colors().textMedium }]}>
+                        Your import is saved. Progress shows here once the game data has downloaded.
+                      </Text>
+                      <Action label="Download game data" onPress={() => void syncCatalog(true)} />
+                    </View>
                   </If>
                 </If>
                 <If when={data()?.categories.length}>
@@ -217,8 +219,8 @@ function Welcome(props: { onImport: () => void }) {
 function SectionHeader(props: { title: string; detail: string; action?: string | null; onAction?: () => void }) {
   return (
     <View style={{ minHeight: 48, flexDirection: "row", flexWrap: largeText() ? "wrap" : "nowrap", alignItems: "center", gap: 8 }}>
-      <Text role="header" style={[type.titleMedium, { flexShrink: 1, color: colors().textHigh }]}>{props.title}</Text>
-      <Text style={[type.numeralSmall, { flexGrow: 1, flexShrink: 1, color: colors().textLow }]}>{props.detail}</Text>
+      <Text role="header" accessibilityLabel={[props.title, props.detail].filter(Boolean).join(", ")} style={[type.titleMedium, { flexShrink: 1, color: colors().textHigh }]}>{props.title}</Text>
+      <Text importantForAccessibility="no" style={[type.numeralSmall, { flexGrow: 1, flexShrink: 1, color: colors().textLow }]}>{props.detail}</Text>
       <If when={props.action}>
         {(action) => (
           <View role="button" accessibilityLabel={`${action()}, ${props.title}`} onPress={props.onAction} activeStyle={{ opacity: 0.6 }} style={{ minHeight: 48, paddingLeft: 12, justifyContent: "center" }}>

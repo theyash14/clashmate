@@ -6,7 +6,7 @@ import { dir, fresh, online, save } from "./testing";
 
 const PAGES = ["Overview", "Upgrades", "Heroes", "Timers"];
 
-async function start(options: { width: number; height?: number; fontScale?: number }): Promise<App> {
+async function start(options: { width: number; height?: number; fontScale?: number; safeArea?: { bottom: number } }): Promise<App> {
   const app = await open("../App.tsx", { platform: "android", network: online, height: 900, ...options });
   await app.waitFor("Player stats");
   return app;
@@ -243,4 +243,34 @@ test("a switch says what its second line says", async () => {
   const app = await start({ width: 412 });
   await app.press("label:Settings");
   await app.waitFor("label:Timer finished, For timers with a reminder turned on");
+});
+
+test("the buttons at the end of a row are whole, not cut off by the views around them", async () => {
+  const app = await start({ width: 390 });
+  await app.press("label:Upgrades page");
+  const timer = app.layout("label:Start timer for Cannon #2")!;
+  expect([timer.width, timer.x + timer.width]).toEqual([48, 390 - 24]);
+  await app.press("label:Overview page");
+  await app.press("role:button >> text:#P0Y8");
+  await app.waitFor("Add profile");
+  const options = app.layout("label:Options for #P0Y8")!;
+  expect([options.width, options.x + options.width]).toEqual([48, 390 - 24]);
+});
+
+test("a drag on the handle of a sheet closes it", async () => {
+  const app = await start({ width: 390 });
+  await app.press("role:button >> text:#P0Y8");
+  await app.waitFor("Add profile");
+  await app.drag("handle", { y: 400 });
+  await app.waitUntil(() => !app.shows("Add profile"));
+});
+
+test("on a tablet a message stands above Android's gesture bar", async () => {
+  const app = await start({ width: 800, height: 1280, safeArea: { bottom: 24 } });
+  await app.press("label:Upgrades page");
+  await app.press("label:Start timer for Cannon #2");
+  await app.press("start-timer");
+  await app.waitFor("Timer started for Cannon #2");
+  const message = app.layout("role:status >> nth=0")!;
+  expect(message.y + message.height).toBeLessThanOrEqual(1280 - 24 - 12);
 });

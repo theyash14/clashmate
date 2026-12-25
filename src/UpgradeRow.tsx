@@ -86,7 +86,10 @@ export function UpgradeRow(props: { item: Upgrade; now: number; onOpen: () => vo
           <Progress item={props.item} now={props.now} />
         </If>
       </View>
-      {/* The same lane on every row, so that times and costs stand in one line. */}
+      {/*
+        The same lane on every row, so that times and costs stand in one line. The target reaches over the gap before it,
+        not past the row's end: Android cuts it off there.
+      */}
       <Image
         role={props.item.canStart ? "button" : undefined}
         accessibilityLabel={props.item.canStart ? `Start timer for ${props.item.name}` : undefined}
@@ -98,8 +101,7 @@ export function UpgradeRow(props: { item: Upgrade; now: number; onOpen: () => vo
         style={{
           width: TARGET,
           height: TARGET,
-          marginLeft: -8,
-          marginRight: -14,
+          marginLeft: -22,
           objectFit: "contain",
           tintColor: props.item.canStart ? colors().textHigh : colors().textLow,
         }}

@@ -137,7 +137,7 @@ libraries for the workflows: after an upgrade or a change in dependencies, copy 
 
 - Released for 64-bit ARM phones only.
 - No tests run on a device automatically, and there are no reference pictures of the screens.
-- Not tried: TalkBack, a real tablet, exact reminders in a real phone's deep sleep.
+- Tried on an emulator only: a tablet's screen, and TalkBack. Not tried: other launchers for the widget.
 - Game data is not updated in the background, only when the app is open.
 - Later: the Kotlin app's old files are still on the phone. A future version has to delete them first; only then can the
   code that moves them go (`legacy.rs`, `MoveScreen.tsx`, `OldAlarms.java`).

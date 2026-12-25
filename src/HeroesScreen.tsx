@@ -70,7 +70,7 @@ export function HeroesScreen(props: { builderBase: Signal<boolean>; onImport: ()
                   <View style={{ flexDirection: "row", gap: 24 }}>
                     <Each of={line().cells} key={(c) => c.column}>
                       {(cell) => (
-                        <If when={cell().hero} else={<View style={{ flex: 1 }} />}>
+                        <If when={cell().hero} else={<View style={[divider(i() > 0), { flex: 1 }]} />}>
                           {(hero) => <HeroCard item={hero()} first={i() === 0} now={sheet.now()} onOpen={() => sheet.open(hero())} />}
                         </If>
                       )}
@@ -107,8 +107,8 @@ export function HeroesScreen(props: { builderBase: Signal<boolean>; onImport: ()
 function Title(props: { text: string; count: number }) {
   return (
     <View style={{ minHeight: 40, flexDirection: "row", alignItems: "center", gap: 8 }}>
-      <Text role="header" style={[type.titleMedium, { color: colors().textHigh }]}>{props.text}</Text>
-      <Text style={[type.numeralSmall, { color: colors().textLow }]}>{`${props.count}`}</Text>
+      <Text role="header" accessibilityLabel={`${props.text}, ${props.count}`} style={[type.titleMedium, { color: colors().textHigh }]}>{props.text}</Text>
+      <Text importantForAccessibility="no" style={[type.numeralSmall, { color: colors().textLow }]}>{`${props.count}`}</Text>
     </View>
   );
 }

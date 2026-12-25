@@ -13,15 +13,6 @@ export function Panel(props: { open: boolean; label: string; onClose: () => void
         if (!e.open) props.onClose();
       }}
       closeOnSwipe
-      grabber
-      grabberStyle={{
-        alignSelf: "center",
-        width: 32,
-        height: 4,
-        marginVertical: 12,
-        borderRadius: radius.full,
-        backgroundColor: colors().outline,
-      }}
       accessibilityLabel={props.label}
       backdropStyle={{ backgroundColor: colors().scrim }}
       popupStyle={{
@@ -33,6 +24,10 @@ export function Panel(props: { open: boolean; label: string; onClose: () => void
         overflow: "hidden",
       }}
     >
+      {/* Not the sheet's own grabber: that is for sheets with several heights, and TalkBack reads it as a slider. */}
+      <View testID="handle" style={{ alignItems: "center", paddingVertical: 12 }}>
+        <View style={{ width: 32, height: 4, borderRadius: radius.full, backgroundColor: colors().outline }} />
+      </View>
       {props.children}
     </Sheet>
   );

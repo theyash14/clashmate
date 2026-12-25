@@ -23,15 +23,14 @@ export function Icon(props: { icon: string; tone: keyof typeof tones; size?: num
 
 /**
  * The same icon as a picture for `Image`, which a list's rows can swap for artwork without another view. Tint it with
- * `tintColor`. Call it once per icon, outside components. With `box` it stands in the middle of an empty square of that
- * size, for a target larger than what it shows.
+ * `tintColor`. Call it once per icon, outside components. With `box` it stands in an empty square of that size, for a
+ * target larger than what it shows: in the middle from top to bottom, and at the right end.
  */
 export const iconImage = (icon: string, size = 24, box = size) => {
   const side = (24 * box) / size;
-  const edge = 12 - side / 2;
   return icon
     .replace("width='24' height='24'", `width='${box}' height='${box}'`)
-    .replace("viewBox='0 0 24 24'", `viewBox='${edge} ${edge} ${side} ${side}'`)
+    .replace("viewBox='0 0 24 24'", `viewBox='${24 - side} ${12 - side / 2} ${side} ${side}'`)
     .replace("stroke-width='2'", "stroke-width='1.75'")
     .replace("currentColor", "black");
 };

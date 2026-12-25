@@ -282,8 +282,8 @@ export function UpgradesScreen(props: {
                 {(heading) => (
                   <>
                     <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8, paddingTop: 12, paddingBottom: 4 }}>
-                      <Text role="header" style={[type.titleMedium, { color: colors().textHigh }]}>{heading().title}</Text>
-                      <Text style={[type.numeralSmall, { color: colors().textLow }]}>{`${heading().count}`}</Text>
+                      <Text role="header" accessibilityLabel={`${heading().title}, ${heading().count}`} style={[type.titleMedium, { color: colors().textHigh }]}>{heading().title}</Text>
+                      <Text importantForAccessibility="no" style={[type.numeralSmall, { color: colors().textLow }]}>{`${heading().count}`}</Text>
                     </View>
                     <If when={heading().queue}>
                       {(queue) => <QueueStrip icon={PawPrint} name="Pet House" short="Pet House" queue={queue()} now={now()} />}
