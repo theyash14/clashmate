@@ -6,7 +6,7 @@ use std::collections::HashSet;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 
-use super::{Queue, Village, ends_at, queue, tab};
+use super::{Queue, Timer, Village, ends_at, queue, seconds, tab};
 use crate::reminders::uses_builder;
 
 const DAY: i64 = 86_400;
@@ -62,6 +62,42 @@ pub struct TimerRow {
     reminder: bool,
 }
 
+/// What the home screen widget draws, also while the app is closed: so it says what holds when, not only now.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WidgetPlan {
+    builders: WidgetBuilders,
+    /// Of both villages, in the order they end, so that the finished ones are always first.
+    timers: Vec<WidgetTimer>,
+}
+
+/// The Home Village's.
+#[derive(Serialize)]
+struct WidgetBuilders {
+    total: Option<i64>,
+    /// Soonest first; after the last one no builder is busy.
+    busy: Vec<BusyUntil>,
+}
+
+#[derive(Serialize)]
+struct BusyUntil {
+    /// Unix seconds.
+    until: i64,
+    count: i64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WidgetTimer {
+    id: i64,
+    title: String,
+    from: Option<i64>,
+    to: Option<i64>,
+    ends_at: i64,
+    seconds: Option<i64>,
+    art: Option<String>,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Category {
@@ -109,23 +145,65 @@ impl Village {
         })
     }
 
+    pub fn widget(&self, conn: &Connection, now_ms: i64) -> rusqlite::Result<WidgetPlan> {
+        let total = self.total_builders(conn, false)?;
+        let mut ends: Vec<i64> = self.building(false, now_ms).map(|t| t.ends_ms).collect();
+        ends.sort_unstable();
+        ends.dedup();
+        // The number that is busy changes only when one of them ends.
+        let starts = std::iter::once(now_ms).chain(ends.iter().copied());
+        let busy = starts.zip(&ends).map(|(from, &end)| BusyUntil { until: seconds(end), count: self.busy_builders(false, total, from) });
+        let builders = WidgetBuilders { total, busy: busy.collect() };
+        let mut timers: Vec<_> = [false, true].into_iter().flat_map(|builder| self.timer_rows(builder, now_ms)).collect();
+        timers.sort_by_key(|t| (t.ends_at, t.id));
+        let timers = timers.into_iter().map(|t| WidgetTimer {
+            id: t.id,
+            title: t.title,
+            from: t.from,
+            to: t.to,
+            ends_at: t.ends_at,
+            seconds: t.seconds,
+            art: t.art,
+        });
+        Ok(WidgetPlan { builders, timers: timers.collect() })
+    }
+
+    /// The upgrades a village's builders are at.
+    fn building(&self, builder: bool, now_ms: i64) -> impl Iterator<Item = &Timer> {
+        self.timers.iter().filter(move |t| t.builder == builder && t.ends_ms > now_ms && uses_builder(&t.kind))
+    }
+
     /// A timer pinned to a builder takes that one, the others the lowest that are left.
-    fn builders(&self, conn: &Connection, builder: bool, now_ms: i64) -> rusqlite::Result<Builders> {
-        let running = || self.timers.iter().filter(|t| t.builder == builder && t.ends_ms > now_ms && uses_builder(&t.kind));
-        let listed = if builder { None } else { self.listed_builders(conn)? };
-        let total: Option<i64> = if builder || listed.is_some() {
-            listed
-        } else {
-            conn.query_row("SELECT builders FROM profiles WHERE tag = ?1", [&self.info.tag], |r| r.get(0))?
-        };
-        let busy = match total {
+    fn busy_builders(&self, builder: bool, total: Option<i64>, now_ms: i64) -> i64 {
+        let running = || self.building(builder, now_ms);
+        match total {
             Some(total) => {
                 let pinned: HashSet<i64> = running().filter_map(|t| t.slot).filter(|s| (1..=total).contains(s)).collect();
                 (pinned.len() + running().filter(|t| t.slot.is_none()).count()).min(total as usize) as i64
             }
             None => running().count() as i64,
-        };
-        Ok(Builders { busy, total, ask: !builder && listed.is_none(), next_free: running().map(ends_at).min() })
+        }
+    }
+
+    /// Those of the import, or else what the player said; never known in the Builder Base.
+    fn total_builders(&self, conn: &Connection, builder: bool) -> rusqlite::Result<Option<i64>> {
+        if builder {
+            return Ok(None);
+        }
+        match self.listed_builders(conn)? {
+            Some(listed) => Ok(Some(listed)),
+            None => conn.query_row("SELECT builders FROM profiles WHERE tag = ?1", [&self.info.tag], |r| r.get(0)),
+        }
+    }
+
+    fn builders(&self, conn: &Connection, builder: bool, now_ms: i64) -> rusqlite::Result<Builders> {
+        let total = self.total_builders(conn, builder)?;
+        Ok(Builders {
+            busy: self.busy_builders(builder, total, now_ms),
+            total,
+            ask: !builder && self.listed_builders(conn)?.is_none(),
+            next_free: self.building(builder, now_ms).map(ends_at).min(),
+        })
     }
 
     /// The Home Village's builders in the newest import; `None` when it lists no hut.

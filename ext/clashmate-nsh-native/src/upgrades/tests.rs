@@ -716,6 +716,59 @@ fn the_overview_counts_builders_timers_and_the_levels_of_this_hall() {
 }
 
 #[test]
+fn the_widget_knows_ahead_when_builders_are_free() {
+    let dir = Dir::new("widget");
+    let widget = || -> Value { serde_json::from_str(&super::Overview::widget(dir.d())).unwrap() };
+    assert_eq!(widget(), Value::Null);
+    dir.catalog(CATALOG, "\"one\"").unwrap();
+    // An hour old: one cannon was done half an hour ago, two end in one and in two hours, and the Laboratory in between.
+    dir.import(&export(json!({
+        "buildings": [{ "data": 1000001, "lvl": 14 }, { "data": 1000007, "lvl": 3 }, { "data": 1000008, "lvl": 1, "timer": 1800 },
+                      { "data": 1000008, "lvl": 3, "timer": 7200 }, { "data": 1000008, "lvl": 2, "timer": 10800 }],
+        "units": [{ "data": 4000000, "lvl": 2, "timer": 9000 }],
+        "buildings2": [{ "data": 1000034, "lvl": 9 }, { "data": 1000040, "lvl": 1, "timer": 8000 }],
+    })));
+    let plan = widget();
+    let timers = plan["timers"].as_array().unwrap();
+    let titles: Vec<_> = timers.iter().map(|t| t["title"].as_str().unwrap().split(" #").next().unwrap()).collect();
+    assert_eq!(titles, ["Cannon", "Cannon", "Double Cannon", "Lab · Barbarian", "Cannon"]);
+    assert!(timers.iter().all(|t| t["seconds"].is_i64() || t["seconds"].is_null()));
+    assert_eq!((&timers[1]["from"], &timers[1]["to"], timers[1]["art"].is_string()), (&json!(3), &json!(4), true));
+    // Neither the Laboratory nor the Builder Base takes a builder of the Home Village.
+    let busy = |plan: &Value| -> Vec<(i64, i64)> {
+        let steps = plan["builders"]["busy"].as_array().unwrap();
+        steps.iter().map(|s| (s["until"].as_i64().unwrap(), s["count"].as_i64().unwrap())).collect()
+    };
+    let end = |at: usize| timers[at]["endsAt"].as_i64().unwrap();
+    assert_eq!((&plan["builders"]["total"], busy(&plan)), (&Value::Null, vec![(end(1), 2), (end(4), 1)]));
+
+    // Two timers of one builder keep only that one busy, until the later ends.
+    db::with(&dir.d(), |o| o.change(|c| c.execute("UPDATE timers SET builder_slot = 2 WHERE kind = 'building' AND builder = 0", []))).unwrap();
+    assert_eq!(super::Overview::set_builders(dir.d(), 5), "");
+    let plan = widget();
+    assert_eq!((&plan["builders"]["total"], busy(&plan)), (&json!(5), vec![(end(1), 1), (end(4), 1)]));
+
+    assert_eq!(super::Profiles::delete_all(dir.d()), "");
+    assert_eq!(widget(), Value::Null);
+}
+
+/// The widget's colours are Android resources, so they are written down twice.
+#[test]
+fn the_widget_has_the_colours_of_the_theme() {
+    let theme: Value = serde_json::from_str(include_str!("../../../../theme.json")).unwrap();
+    for (mode, colours) in [
+        ("light", include_str!("../../../../modules/nsh-widget/java/res/values/colors.xml")),
+        ("dark", include_str!("../../../../modules/nsh-widget/java/res/values-night/colors.xml")),
+    ] {
+        let named: Vec<_> = colours.lines().filter_map(|l| l.trim().strip_prefix("<color name=\"widget_")?.strip_suffix("</color>")?.split_once("\">")).collect();
+        assert_eq!(named.len(), 9);
+        for (name, colour) in named {
+            assert_eq!(theme["cssVars"][mode][name.replace('_', "-")], colour, "{mode} {name}");
+        }
+    }
+}
+
+#[test]
 fn heroes_have_their_states_and_equipment_its_ores() {
     let dir = Dir::new("heroes");
     let get = |builder| -> Value { serde_json::from_str(&Upgrades::heroes(dir.d(), builder, "upgrading".into(), ALL.into())).unwrap() };

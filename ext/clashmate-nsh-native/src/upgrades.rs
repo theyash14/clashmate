@@ -355,6 +355,15 @@ impl Overview {
         }))
     }
 
+    /// What the home screen widget shows of the player shown, for `Widget.update` of nsh-widget: the Home Village's
+    /// builders and the timers of both villages. "null" before the first import.
+    pub fn widget(dir: String) -> String {
+        json(db::with(&dir, |o| match o.village()? {
+            Some(village) => village.widget(&o.conn, db::now_ms()).map(|v| to_json(&v)),
+            None => Ok("null".into()),
+        }))
+    }
+
     /// How many Home Village builders the player shown has; "" on success, else the error.
     pub fn set_builders(dir: String, total: u32) -> String {
         db::with(&dir, |o| {
