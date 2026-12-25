@@ -1,0 +1,891 @@
+{
+ "version": "test-1",
+ "items": [
+  {
+   "dataId": 1000001,
+   "catalogId": "home:building:town_hall",
+   "type": "building",
+   "name": "Town Hall",
+   "village": "home",
+   "assetPath": null,
+   "heroDataId": null,
+   "levels": [
+    {
+     "level": 13,
+     "cost": 13000,
+     "resource": "Gold",
+     "costs": [
+      {
+       "resource": "Gold",
+       "amount": 13000
+      }
+     ],
+     "durationSeconds": 86400,
+     "requiredHallLevel": 12,
+     "requiredBuildingLevel": null,
+     "assetPath": "town_hall/level_13.webp"
+    },
+    {
+     "level": 14,
+     "cost": 14000,
+     "resource": "Gold",
+     "costs": [
+      {
+       "resource": "Gold",
+       "amount": 14000
+      }
+     ],
+     "durationSeconds": 86400,
+     "requiredHallLevel": 13,
+     "requiredBuildingLevel": null,
+     "assetPath": "town_hall/level_14.webp"
+    },
+    {
+     "level": 15,
+     "cost": 15000,
+     "resource": "Gold",
+     "costs": [
+      {
+       "resource": "Gold",
+       "amount": 15000
+      }
+     ],
+     "durationSeconds": 86400,
+     "requiredHallLevel": 14,
+     "requiredBuildingLevel": null,
+     "assetPath": "town_hall/level_15.webp"
+    }
+   ]
+  },
+  {
+   "dataId": 1000008,
+   "catalogId": "home:building:cannon",
+   "type": "building",
+   "name": "Cannon",
+   "village": "home",
+   "assetPath": null,
+   "heroDataId": null,
+   "levels": [
+    {
+     "level": 1,
+     "cost": 100,
+     "resource": "Gold",
+     "costs": [
+      {
+       "resource": "Gold",
+       "amount": 100
+      }
+     ],
+     "durationSeconds": 3600,
+     "requiredHallLevel": 11,
+     "requiredBuildingLevel": null,
+     "assetPath": "cannon/level_1.webp"
+    },
+    {
+     "level": 2,
+     "cost": 200,
+     "resource": "Gold",
+     "costs": [
+      {
+       "resource": "Gold",
+       "amount": 200
+      }
+     ],
+     "durationSeconds": 7200,
+     "requiredHallLevel": 12,
+     "requiredBuildingLevel": null,
+     "assetPath": "cannon/level_2.webp"
+    },
+    {
+     "level": 3,
+     "cost": 300,
+     "resource": "Gold",
+     "costs": [
+      {
+       "resource": "Gold",
+       "amount": 300
+      }
+     ],
+     "durationSeconds": 10800,
+     "requiredHallLevel": 13,
+     "requiredBuildingLevel": null,
+     "assetPath": "cannon/level_3.webp"
+    },
+    {
+     "level": 4,
+     "cost": 400,
+     "resource": "Gold",
+     "costs": [
+      {
+       "resource": "Gold",
+       "amount": 400
+      }
+     ],
+     "durationSeconds": 14400,
+     "requiredHallLevel": 14,
+     "requiredBuildingLevel": null,
+     "assetPath": "cannon/level_4.webp"
+    },
+    {
+     "level": 5,
+     "cost": 500,
+     "resource": "Gold",
+     "costs": [
+      {
+       "resource": "Gold",
+       "amount": 500
+      }
+     ],
+     "durationSeconds": 18000,
+     "requiredHallLevel": 15,
+     "requiredBuildingLevel": null,
+     "assetPath": "cannon/level_5.webp"
+    }
+   ]
+  },
+  {
+   "dataId": 1000010,
+   "catalogId": "home:building:wall",
+   "type": "building",
+   "name": "Wall",
+   "village": "home",
+   "assetPath": null,
+   "heroDataId": null,
+   "levels": [
+    {
+     "level": 1,
+     "cost": 50,
+     "resource": "Gold",
+     "costs": [
+      {
+       "resource": "Gold",
+       "amount": 50
+      }
+     ],
+     "durationSeconds": null,
+     "requiredHallLevel": 1,
+     "requiredBuildingLevel": null,
+     "assetPath": null
+    },
+    {
+     "level": 2,
+     "cost": 100,
+     "resource": "Gold",
+     "costs": [
+      {
+       "resource": "Gold",
+       "amount": 100
+      }
+     ],
+     "durationSeconds": null,
+     "requiredHallLevel": 1,
+     "requiredBuildingLevel": null,
+     "assetPath": null
+    },
+    {
+     "level": 3,
+     "cost": 150,
+     "resource": "Gold",
+     "costs": [
+      {
+       "resource": "Gold",
+       "amount": 150
+      }
+     ],
+     "durationSeconds": null,
+     "requiredHallLevel": 1,
+     "requiredBuildingLevel": null,
+     "assetPath": null
+    }
+   ]
+  },
+  {
+   "dataId": 1000007,
+   "catalogId": "home:building:laboratory",
+   "type": "building",
+   "name": "Laboratory",
+   "village": "home",
+   "assetPath": null,
+   "heroDataId": null,
+   "levels": [
+    {
+     "level": 1,
+     "cost": 10,
+     "resource": "Elixir",
+     "costs": [
+      {
+       "resource": "Elixir",
+       "amount": 10
+      }
+     ],
+     "durationSeconds": 60,
+     "requiredHallLevel": 3,
+     "requiredBuildingLevel": null,
+     "assetPath": null
+    },
+    {
+     "level": 2,
+     "cost": 20,
+     "resource": "Elixir",
+     "costs": [
+      {
+       "resource": "Elixir",
+       "amount": 20
+      }
+     ],
+     "durationSeconds": 60,
+     "requiredHallLevel": 3,
+     "requiredBuildingLevel": null,
+     "assetPath": null
+    },
+    {
+     "level": 3,
+     "cost": 30,
+     "resource": "Elixir",
+     "costs": [
+      {
+       "resource": "Elixir",
+       "amount": 30
+      }
+     ],
+     "durationSeconds": 60,
+     "requiredHallLevel": 3,
+     "requiredBuildingLevel": null,
+     "assetPath": null
+    }
+   ]
+  },
+  {
+   "dataId": 1000015,
+   "catalogId": "home:building:obsolete",
+   "type": "building",
+   "name": "Obsolete",
+   "village": "home",
+   "assetPath": null,
+   "heroDataId": null,
+   "levels": []
+  },
+  {
+   "dataId": 4000000,
+   "catalogId": "home:troop:barbarian",
+   "type": "troop",
+   "name": "Barbarian",
+   "village": "home",
+   "assetPath": null,
+   "heroDataId": null,
+   "levels": [
+    {
+     "level": 1,
+     "cost": 10,
+     "resource": "Elixir",
+     "costs": [
+      {
+       "resource": "Elixir",
+       "amount": 10
+      }
+     ],
+     "durationSeconds": 600,
+     "requiredHallLevel": 1,
+     "requiredBuildingLevel": {
+      "catalogId": "home:building:laboratory",
+      "level": 1
+     },
+     "assetPath": null
+    },
+    {
+     "level": 2,
+     "cost": 20,
+     "resource": "Elixir",
+     "costs": [
+      {
+       "resource": "Elixir",
+       "amount": 20
+      }
+     ],
+     "durationSeconds": 600,
+     "requiredHallLevel": 1,
+     "requiredBuildingLevel": {
+      "catalogId": "home:building:laboratory",
+      "level": 2
+     },
+     "assetPath": null
+    },
+    {
+     "level": 3,
+     "cost": 30,
+     "resource": "Elixir",
+     "costs": [
+      {
+       "resource": "Elixir",
+       "amount": 30
+      }
+     ],
+     "durationSeconds": 600,
+     "requiredHallLevel": 1,
+     "requiredBuildingLevel": {
+      "catalogId": "home:building:laboratory",
+      "level": 3
+     },
+     "assetPath": null
+    }
+   ]
+  },
+  {
+   "dataId": 4000001,
+   "catalogId": "home:troop:archer",
+   "type": "troop",
+   "name": "Archer",
+   "village": "home",
+   "assetPath": null,
+   "heroDataId": null,
+   "levels": [
+    {
+     "level": 1,
+     "cost": 10,
+     "resource": "Elixir",
+     "costs": [
+      {
+       "resource": "Elixir",
+       "amount": 10
+      }
+     ],
+     "durationSeconds": 600,
+     "requiredHallLevel": 1,
+     "requiredBuildingLevel": {
+      "catalogId": "home:building:laboratory",
+      "level": 1
+     },
+     "assetPath": null
+    },
+    {
+     "level": 2,
+     "cost": 20,
+     "resource": "Elixir",
+     "costs": [
+      {
+       "resource": "Elixir",
+       "amount": 20
+      }
+     ],
+     "durationSeconds": 600,
+     "requiredHallLevel": 1,
+     "requiredBuildingLevel": {
+      "catalogId": "home:building:laboratory",
+      "level": 2
+     },
+     "assetPath": null
+    }
+   ]
+  },
+  {
+   "dataId": 93000000,
+   "catalogId": "home:helper:builder_s_apprentice",
+   "type": "helper",
+   "name": "Builder's Apprentice",
+   "village": "home",
+   "assetPath": null,
+   "heroDataId": null,
+   "levels": [
+    {
+     "level": 1,
+     "cost": null,
+     "resource": null,
+     "costs": [],
+     "durationSeconds": null,
+     "requiredHallLevel": 10,
+     "requiredBuildingLevel": null,
+     "assetPath": null
+    },
+    {
+     "level": 2,
+     "cost": null,
+     "resource": null,
+     "costs": [],
+     "durationSeconds": null,
+     "requiredHallLevel": 10,
+     "requiredBuildingLevel": null,
+     "assetPath": null
+    }
+   ]
+  },
+  {
+   "dataId": 1000034,
+   "catalogId": "builder:building:builder_hall",
+   "type": "building",
+   "name": "Builder Hall",
+   "village": "builder",
+   "assetPath": null,
+   "heroDataId": null,
+   "levels": [
+    {
+     "level": 9,
+     "cost": 90,
+     "resource": "Gold",
+     "costs": [
+      {
+       "resource": "Gold",
+       "amount": 90
+      }
+     ],
+     "durationSeconds": 60,
+     "requiredHallLevel": 8,
+     "requiredBuildingLevel": null,
+     "assetPath": null
+    },
+    {
+     "level": 10,
+     "cost": 100,
+     "resource": "Gold",
+     "costs": [
+      {
+       "resource": "Gold",
+       "amount": 100
+      }
+     ],
+     "durationSeconds": 60,
+     "requiredHallLevel": 9,
+     "requiredBuildingLevel": null,
+     "assetPath": null
+    }
+   ]
+  },
+  {
+   "dataId": 1000040,
+   "catalogId": "builder:building:double_cannon",
+   "type": "building",
+   "name": "Double Cannon",
+   "village": "builder",
+   "assetPath": null,
+   "heroDataId": null,
+   "levels": [
+    {
+     "level": 1,
+     "cost": 10,
+     "resource": "Gold",
+     "costs": [
+      {
+       "resource": "Gold",
+       "amount": 10
+      }
+     ],
+     "durationSeconds": 60,
+     "requiredHallLevel": 2,
+     "requiredBuildingLevel": null,
+     "assetPath": null
+    },
+    {
+     "level": 2,
+     "cost": 20,
+     "resource": "Gold",
+     "costs": [
+      {
+       "resource": "Gold",
+       "amount": 20
+      }
+     ],
+     "durationSeconds": 60,
+     "requiredHallLevel": 2,
+     "requiredBuildingLevel": null,
+     "assetPath": null
+    }
+   ]
+  },
+  {
+   "dataId": 1,
+   "catalogId": "home:resource:gold:1",
+   "type": "resource",
+   "name": "Gold",
+   "village": "home",
+   "assetPath": "resources/gold.webp",
+   "heroDataId": null,
+   "levels": []
+  },
+  {
+   "dataId": 2,
+   "catalogId": "home:resource:elixir:2",
+   "type": "resource",
+   "name": "Elixir",
+   "village": "home",
+   "assetPath": "resources/elixir.webp",
+   "heroDataId": null,
+   "levels": []
+  },
+  {
+   "dataId": 3,
+   "catalogId": "home:resource:builder_gold:3",
+   "type": "resource",
+   "name": "Builder Gold",
+   "village": "home",
+   "assetPath": "resources/builder_gold.webp",
+   "heroDataId": null,
+   "levels": []
+  },
+  {
+   "dataId": 28000000,
+   "catalogId": "home:hero:barbarian_king",
+   "type": "hero",
+   "name": "Barbarian King",
+   "village": "home",
+   "assetPath": "heroes/barbarian_king/icon.webp",
+   "heroDataId": null,
+   "levels": [
+    {
+     "level": 1,
+     "cost": 1000,
+     "resource": "Dark Elixir",
+     "costs": [
+      {
+       "resource": "Dark Elixir",
+       "amount": 1000
+      }
+     ],
+     "durationSeconds": 3600,
+     "requiredHallLevel": 13,
+     "requiredBuildingLevel": {
+      "catalogId": "home:building:hero_hall",
+      "level": 1
+     },
+     "assetPath": null
+    },
+    {
+     "level": 2,
+     "cost": 2000,
+     "resource": "Dark Elixir",
+     "costs": [
+      {
+       "resource": "Dark Elixir",
+       "amount": 2000
+      }
+     ],
+     "durationSeconds": 3600,
+     "requiredHallLevel": 13,
+     "requiredBuildingLevel": {
+      "catalogId": "home:building:hero_hall",
+      "level": 2
+     },
+     "assetPath": null
+    },
+    {
+     "level": 3,
+     "cost": 3000,
+     "resource": "Dark Elixir",
+     "costs": [
+      {
+       "resource": "Dark Elixir",
+       "amount": 3000
+      }
+     ],
+     "durationSeconds": 3600,
+     "requiredHallLevel": 13,
+     "requiredBuildingLevel": {
+      "catalogId": "home:building:hero_hall",
+      "level": 3
+     },
+     "assetPath": null
+    },
+    {
+     "level": 4,
+     "cost": 4000,
+     "resource": "Dark Elixir",
+     "costs": [
+      {
+       "resource": "Dark Elixir",
+       "amount": 4000
+      }
+     ],
+     "durationSeconds": 3600,
+     "requiredHallLevel": 13,
+     "requiredBuildingLevel": {
+      "catalogId": "home:building:hero_hall",
+      "level": 4
+     },
+     "assetPath": null
+    },
+    {
+     "level": 5,
+     "cost": 5000,
+     "resource": "Dark Elixir",
+     "costs": [
+      {
+       "resource": "Dark Elixir",
+       "amount": 5000
+      }
+     ],
+     "durationSeconds": 3600,
+     "requiredHallLevel": 14,
+     "requiredBuildingLevel": {
+      "catalogId": "home:building:hero_hall",
+      "level": 5
+     },
+     "assetPath": null
+    }
+   ]
+  },
+  {
+   "dataId": 28000001,
+   "catalogId": "home:hero:archer_queen",
+   "type": "hero",
+   "name": "Archer Queen",
+   "village": "home",
+   "assetPath": "heroes/archer_queen/icon.webp",
+   "heroDataId": null,
+   "levels": [
+    {
+     "level": 1,
+     "cost": 1000,
+     "resource": "Dark Elixir",
+     "costs": [
+      {
+       "resource": "Dark Elixir",
+       "amount": 1000
+      }
+     ],
+     "durationSeconds": 7200,
+     "requiredHallLevel": 13,
+     "requiredBuildingLevel": null,
+     "assetPath": null
+    },
+    {
+     "level": 2,
+     "cost": 2000,
+     "resource": "Dark Elixir",
+     "costs": [
+      {
+       "resource": "Dark Elixir",
+       "amount": 2000
+      }
+     ],
+     "durationSeconds": 7200,
+     "requiredHallLevel": 13,
+     "requiredBuildingLevel": null,
+     "assetPath": null
+    },
+    {
+     "level": 3,
+     "cost": 3000,
+     "resource": "Dark Elixir",
+     "costs": [
+      {
+       "resource": "Dark Elixir",
+       "amount": 3000
+      }
+     ],
+     "durationSeconds": 7200,
+     "requiredHallLevel": 13,
+     "requiredBuildingLevel": null,
+     "assetPath": null
+    },
+    {
+     "level": 4,
+     "cost": 4000,
+     "resource": "Dark Elixir",
+     "costs": [
+      {
+       "resource": "Dark Elixir",
+       "amount": 4000
+      }
+     ],
+     "durationSeconds": 7200,
+     "requiredHallLevel": 13,
+     "requiredBuildingLevel": null,
+     "assetPath": null
+    },
+    {
+     "level": 5,
+     "cost": 5000,
+     "resource": "Dark Elixir",
+     "costs": [
+      {
+       "resource": "Dark Elixir",
+       "amount": 5000
+      }
+     ],
+     "durationSeconds": 7200,
+     "requiredHallLevel": 15,
+     "requiredBuildingLevel": null,
+     "assetPath": null
+    }
+   ]
+  },
+  {
+   "dataId": 28000003,
+   "catalogId": "builder:hero:battle_machine",
+   "type": "hero",
+   "name": "Battle Machine",
+   "village": "builder",
+   "assetPath": "heroes/battle_machine/icon.webp",
+   "heroDataId": null,
+   "levels": [
+    {
+     "level": 1,
+     "cost": 100,
+     "resource": "Builder Elixir",
+     "costs": [
+      {
+       "resource": "Builder Elixir",
+       "amount": 100
+      }
+     ],
+     "durationSeconds": 3600,
+     "requiredHallLevel": 5,
+     "requiredBuildingLevel": null,
+     "assetPath": null
+    },
+    {
+     "level": 2,
+     "cost": 200,
+     "resource": "Builder Elixir",
+     "costs": [
+      {
+       "resource": "Builder Elixir",
+       "amount": 200
+      }
+     ],
+     "durationSeconds": 3600,
+     "requiredHallLevel": 5,
+     "requiredBuildingLevel": null,
+     "assetPath": null
+    },
+    {
+     "level": 3,
+     "cost": 300,
+     "resource": "Builder Elixir",
+     "costs": [
+      {
+       "resource": "Builder Elixir",
+       "amount": 300
+      }
+     ],
+     "durationSeconds": 3600,
+     "requiredHallLevel": 5,
+     "requiredBuildingLevel": null,
+     "assetPath": null
+    }
+   ]
+  },
+  {
+   "dataId": 90000000,
+   "catalogId": "home:equipment:giant_gauntlet",
+   "type": "equipment",
+   "name": "Giant Gauntlet",
+   "village": "home",
+   "assetPath": "equipment/giant_gauntlet.webp",
+   "heroDataId": 28000000,
+   "levels": [
+    {
+     "level": 1,
+     "cost": null,
+     "resource": null,
+     "costs": [
+      {
+       "resource": "shiny_ore",
+       "amount": 120
+      }
+     ],
+     "durationSeconds": null,
+     "requiredHallLevel": 8,
+     "requiredBuildingLevel": {
+      "catalogId": "home:building:blacksmith",
+      "level": 1
+     },
+     "assetPath": null
+    },
+    {
+     "level": 2,
+     "cost": null,
+     "resource": null,
+     "costs": [
+      {
+       "resource": "shiny_ore",
+       "amount": 240
+      }
+     ],
+     "durationSeconds": null,
+     "requiredHallLevel": 8,
+     "requiredBuildingLevel": {
+      "catalogId": "home:building:blacksmith",
+      "level": 1
+     },
+     "assetPath": null
+    },
+    {
+     "level": 3,
+     "cost": null,
+     "resource": null,
+     "costs": [
+      {
+       "resource": "shiny_ore",
+       "amount": 3000
+      },
+      {
+       "resource": "glowy_ore",
+       "amount": 600
+      },
+      {
+       "resource": "starry_ore",
+       "amount": 100
+      }
+     ],
+     "durationSeconds": null,
+     "requiredHallLevel": 8,
+     "requiredBuildingLevel": null,
+     "assetPath": null
+    }
+   ]
+  },
+  {
+   "dataId": 90000001,
+   "catalogId": "home:equipment:frozen_arrow",
+   "type": "equipment",
+   "name": "Frozen Arrow",
+   "village": "home",
+   "assetPath": null,
+   "heroDataId": 28000001,
+   "levels": [
+    {
+     "level": 1,
+     "cost": null,
+     "resource": null,
+     "costs": [
+      {
+       "resource": "shiny_ore",
+       "amount": 120
+      }
+     ],
+     "durationSeconds": null,
+     "requiredHallLevel": 8,
+     "requiredBuildingLevel": null,
+     "assetPath": null
+    },
+    {
+     "level": 2,
+     "cost": null,
+     "resource": null,
+     "costs": [
+      {
+       "resource": "shiny_ore",
+       "amount": 240
+      }
+     ],
+     "durationSeconds": null,
+     "requiredHallLevel": 8,
+     "requiredBuildingLevel": {
+      "catalogId": "home:building:blacksmith",
+      "level": 3
+     },
+     "assetPath": null
+    }
+   ]
+  },
+  {
+   "dataId": 4,
+   "catalogId": "home:resource:shiny_ore",
+   "type": "resource",
+   "name": "Shiny Ore",
+   "village": "home",
+   "assetPath": "resources/shiny_ore.webp",
+   "heroDataId": null,
+   "levels": []
+  }
+ ]
+}

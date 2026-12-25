@@ -1,0 +1,1195 @@
+use std::{path::PathBuf, sync::MutexGuard};
+
+use serde_json::{Value, json};
+
+use super::*;
+
+const CATALOG: &str = include_str!("../../tests/fixtures/catalog.json");
+
+/// Every state a list can show.
+const ALL: &str = "upgrading,available,maxed";
+
+/// A database of its own for each test. One at a time: the app has one open database.
+pub struct Dir(pub PathBuf, #[expect(dead_code)] Option<MutexGuard<'static, ()>>);
+
+impl Dir {
+    pub fn new(name: &str) -> Dir {
+        static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let guard = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        Dir(Dir::new_unlocked(name).0.clone(), Some(guard))
+    }
+
+    /// A second one in a test that has one.
+    pub fn new_unlocked(name: &str) -> Dir {
+        let dir = std::env::temp_dir().join(format!("clashmate-nsh-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        Dir(dir, None)
+    }
+
+    pub fn d(&self) -> String {
+        self.0.display().to_string()
+    }
+
+    fn catalog(&self, body: &str, etag: &str) -> Result<usize, String> {
+        let catalog = catalog::parse(body)?;
+        db::write(&self.d(), |c| catalog::replace(c, &catalog, Some(etag), db::now_ms()))
+    }
+
+    fn import(&self, export: &Value) -> Value {
+        let read: Value = serde_json::from_str(&review(&self.d(), export.to_string()).unwrap()).unwrap();
+        save(&self.d(), read["token"].as_u64().unwrap() as u32).unwrap();
+        read
+    }
+
+    fn rows(&self, builder: bool, tab: &str, search: &str) -> Vec<Value> {
+        self.page(builder, tab, search, "upgrading", ALL)["rows"].as_array().unwrap().clone()
+    }
+
+    fn page(&self, builder: bool, tab: &str, search: &str, sort: &str, show: &str) -> Value {
+        serde_json::from_str(&Upgrades::list(self.d(), builder, tab.into(), search.into(), sort.into(), show.into())).unwrap()
+    }
+
+    /// Starts a timer of two hours; what takes it back, or `null`.
+    fn start(&self, id: &str) -> Value {
+        serde_json::from_str(&Upgrades::start(self.d(), id.into(), 7200)).unwrap()
+    }
+
+    fn count(&self, table: &str) -> i64 {
+        db::with(&self.d(), |o| o.conn.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))).unwrap()
+    }
+}
+
+impl Drop for Dir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// An export made one hour ago.
+fn export(sections: Value) -> Value {
+    let mut export = json!({ "tag": "#P0Y8", "timestamp": db::now() - 3600 });
+    export.as_object_mut().unwrap().extend(sections.as_object().unwrap().clone());
+    export
+}
+
+fn brief(rows: &[Value]) -> Vec<String> {
+    rows.iter()
+        .map(|r| {
+            format!(
+                "{} {}>{}/{} x{} {} {}",
+                r["name"].as_str().unwrap(),
+                r["level"],
+                r["next"],
+                r["hallMax"],
+                r["copies"],
+                r["state"].as_str().unwrap(),
+                r["reason"].as_str().unwrap_or("-")
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn before_an_import_there_is_nothing_to_show() {
+    let dir = Dir::new("empty");
+    assert!(dir.rows(false, "defenses", "").is_empty() && dir.rows(false, "", "cannon").is_empty());
+    assert_eq!((Upgrades::path(dir.d(), "s1".into()), PlayerData::village(dir.d())), ("[]".into(), "null".into()));
+    assert_eq!((Upgrades::start(dir.d(), "s1".into(), 60), Upgrades::stop(dir.d(), "s1".into())), ("null".into(), String::new()));
+}
+
+#[test]
+fn a_database_of_the_first_version_loses_its_sample() {
+    let dir = Dir::new("migrate");
+    std::fs::create_dir_all(&dir.0).unwrap();
+    let file = rusqlite::Connection::open(dir.0.join("upgrades.sqlite")).unwrap();
+    file.execute_batch(
+        "CREATE TABLE upgrades (id INTEGER); INSERT INTO upgrades VALUES (1); CREATE TABLE levels (level INTEGER);
+         PRAGMA user_version = 1;",
+    ).unwrap();
+    assert_eq!((dir.count("imports"), dir.count("sqlite_master WHERE name IN ('upgrades', 'levels')")), (0, 0));
+}
+
+#[test]
+fn a_database_of_the_second_version_keeps_its_import_and_timers() {
+    let dir = Dir::new("migrate-2");
+    let file = dir.0.join("upgrades.sqlite");
+    std::fs::create_dir_all(&dir.0).unwrap();
+    rusqlite::Connection::open(&file).unwrap().execute_batch(&db::version_2(
+        "INSERT INTO profiles VALUES ('#P0Y8', 'Me', 1, 1, 1);
+         INSERT INTO imports VALUES (4, '#P0Y8', 1000, 1000, '{}', 'h', 1, 0, 15, NULL, NULL, NULL);
+         INSERT INTO imported_entities VALUES (9, 4, 1000008, 'building', 0, 2, 1, 'buildings[0]', NULL, NULL);
+         INSERT INTO timers VALUES (6, '#P0Y8', 4, 9, 1000008, 'building', 0, 2, NULL, 1000, 60, 61000),
+                                   (7, '#P0Y8', NULL, NULL, 1000008, 'building', 0, 2, 3, NULL, NULL, 90000);",
+    )).unwrap();
+    let rows: Vec<(i64, Option<i64>, Option<i64>, bool)> = db::with(&dir.d(), |o| {
+        o.conn
+            .prepare("SELECT id, entity_id, ends_ms, reminder FROM timers ORDER BY id")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+            .collect()
+    })
+    .unwrap();
+    assert_eq!(rows, [(6, Some(9), Some(61000), false), (7, None, Some(90000), false)]);
+    assert_eq!((dir.count("imports"), dir.count("imported_entities"), dir.count("pragma_foreign_key_check")), (1, 1, 0));
+    // Deleting a profile still takes everything of it along.
+    db::with(&dir.d(), |o| o.conn.execute("DELETE FROM profiles", [])).unwrap();
+    assert_eq!((dir.count("imported_entities"), dir.count("timers")), (0, 0));
+}
+
+#[test]
+fn a_bad_catalogue_leaves_the_old_one() {
+    let dir = Dir::new("catalog");
+    assert_eq!(Catalog::status(dir.d()), "null");
+    assert!(!db::write(&dir.d(), |c| catalog::mark_checked(c, 1)).unwrap());
+    assert_eq!(dir.catalog(CATALOG, "\"one\""), Ok(19));
+    let status = || serde_json::from_str::<Value>(&Catalog::status(dir.d())).unwrap();
+    // The ETag keeps its quotes.
+    assert_eq!((status()["items"].clone(), status()["etag"].clone()), (json!(19), json!("\"one\"")));
+    assert!(dir.catalog("{\"version\":\"x\",\"items\":[]}", "\"two\"").is_err());
+    assert_eq!(status()["etag"], "\"one\"");
+    // A failure in the middle of the write leaves everything as it was.
+    db::with(&dir.d(), |o| {
+        o.conn.execute_batch(
+            "CREATE TRIGGER fail BEFORE INSERT ON catalog_items WHEN new.data_id = 3
+             BEGIN SELECT raise(ABORT, 'full'); END;",
+        )
+    })
+    .unwrap();
+    assert!(dir.catalog(CATALOG, "\"three\"").is_err());
+    assert_eq!((status()["items"].clone(), status()["etag"].clone()), (json!(19), json!("\"one\"")));
+    assert_eq!(dir.count("catalog_level_costs"), 43);
+    assert!(db::write(&dir.d(), |c| catalog::mark_checked(c, 5000)).unwrap());
+    assert_eq!((status()["checkedAt"].clone(), status()["items"].clone()), (json!(5), json!(19)));
+}
+
+#[test]
+fn an_import_is_reviewed_then_saved_once() {
+    let dir = Dir::new("import");
+    dir.catalog(CATALOG, "\"one\"").unwrap();
+    let export = export(json!({
+        "buildings": [{ "data": 1000001, "lvl": 14 }, { "data": 1000008, "lvl": 2, "timer": 7200 }, { "data": 1000999, "lvl": 1 }],
+        "units": [{ "data": 4000000, "lvl": 1 }], "new_section": []
+    }));
+    let read: Value = serde_json::from_str(&review(&dir.d(), export.to_string()).unwrap()).unwrap();
+    assert_eq!(dir.count("imports"), 0);
+    assert_eq!((&read["tag"], &read["name"], &read["newProfile"]), (&json!("#P0Y8"), &json!("#P0Y8"), &json!(true)));
+    assert_eq!((&read["townHall"], &read["hallArt"]), (&json!(14), &json!("town_hall/level_14.webp")));
+    assert_eq!((&read["heroes"], &read["others"], &read["timers"][0]["queue"]), (&json!([]), &json!(0), &json!("builder")));
+    assert_eq!(read["timers"][0]["name"], "Cannon");
+    assert_eq!(read["timers"][0]["endsAt"], export["timestamp"].as_i64().unwrap() + 7200);
+    assert_eq!(read["unknown"], json!([{ "type": "building", "dataId": 1000999 }]));
+    assert_eq!(read["warnings"], json!(["1 unknown section was left out"]));
+
+    let token = read["token"].as_u64().unwrap() as u32;
+    save(&dir.d(), token).unwrap();
+    assert_eq!((dir.count("profiles"), dir.count("imports"), dir.count("imported_entities"), dir.count("timers")), (1, 1, 4, 1));
+    // The text is gone from memory, and the export is kept as it was.
+    assert!(save(&dir.d(), token).is_err());
+    let raw: String = db::with(&dir.d(), |o| o.conn.query_row("SELECT raw_json FROM imports", [], |r| r.get(0))).unwrap();
+    assert_eq!(raw, export.to_string());
+
+    let again = dir.import(&export);
+    assert_eq!((&again["alreadySaved"], dir.count("imports"), dir.count("timers")), (&json!(true), 1, 1));
+}
+
+#[test]
+fn a_review_says_which_levels_the_export_raises() {
+    let dir = Dir::new("raises");
+    dir.catalog(CATALOG, "\"one\"").unwrap();
+    let at = |hours: i64, queen: i64, cannon: i64, troop: i64| {
+        let mut e = export(json!({
+            "buildings": [{ "data": 1000001, "lvl": 14 }, { "data": 1000008, "lvl": cannon, "cnt": 2 }],
+            "units": [{ "data": 4000000, "lvl": troop, "timer": 900000 }],
+            "heroes": [{ "data": 28000001, "lvl": queen }],
+        }));
+        e["timestamp"] = json!(db::now() - hours * 3600);
+        e
+    };
+    let review = |e: Value| -> Value { serde_json::from_str(&review(&dir.d(), e.to_string()).unwrap()).unwrap() };
+    dir.import(&at(9, 1, 1, 1));
+    let read = review(at(2, 3, 2, 1));
+    assert_eq!((&read["heroes"], &read["others"]), (&json!([{ "name": "Archer Queen", "from": 1, "to": 3 }]), &json!(1)));
+    assert_eq!(read["timers"][0]["queue"], "lab");
+    // An older one goes into the history and raises nothing on screen, and neither does the same.
+    for e in [at(20, 4, 4, 2), at(9, 1, 1, 1)] {
+        let read = review(e);
+        assert_eq!((&read["heroes"], &read["others"]), (&json!([]), &json!(0)));
+    }
+}
+
+#[test]
+fn a_failed_save_leaves_nothing_and_can_be_repeated() {
+    let dir = Dir::new("atomic");
+    let export = export(json!({ "buildings": [{ "data": 1000001, "lvl": 14 }, { "data": 1000008, "lvl": 2, "timer": 60 }] }));
+    db::with(&dir.d(), |o| {
+        o.conn.execute_batch("CREATE TRIGGER fail BEFORE INSERT ON timers BEGIN SELECT raise(ABORT, 'full'); END;")
+    })
+    .unwrap();
+    let read: Value = serde_json::from_str(&review(&dir.d(), export.to_string()).unwrap()).unwrap();
+    let token = read["token"].as_u64().unwrap() as u32;
+    assert!(save(&dir.d(), token).unwrap_err().contains("Nothing was changed"));
+    for table in ["profiles", "imports", "imported_entities", "timers"] {
+        assert_eq!(dir.count(table), 0, "{table}");
+    }
+    assert_eq!(PlayerData::village(dir.d()), "null");
+    db::with(&dir.d(), |o| o.conn.execute_batch("DROP TRIGGER fail")).unwrap();
+    save(&dir.d(), token).unwrap();
+    assert_eq!(dir.count("timers"), 1);
+    // Discarding forgets a reviewed export.
+    let read: Value = serde_json::from_str(&review(&dir.d(), export.to_string()).unwrap()).unwrap();
+    PlayerData::discard();
+    assert!(save(&dir.d(), read["token"].as_u64().unwrap() as u32).is_err());
+}
+
+#[test]
+fn rows_follow_the_hall_the_facilities_and_the_queues() {
+    let dir = Dir::new("rows");
+    dir.catalog(CATALOG, "\"one\"").unwrap();
+    dir.import(&export(json!({
+        "helpers": [{ "data": 93000000, "lvl": 1 }],
+        "buildings": [
+            { "data": 1000001, "lvl": 14 }, { "data": 1000008, "lvl": 3, "timer": 90000 }, { "data": 1000008, "lvl": 3, "cnt": 2 },
+            { "data": 1000008, "lvl": 2 }, { "data": 1000008, "lvl": 4, "gear_up": 1 }, { "data": 1000008, "lvl": 4 },
+            { "data": 1000007, "lvl": 2 }, { "data": 1000015, "lvl": 1 }, { "data": 1000010, "lvl": 3, "cnt": 5 },
+            { "data": 1000010, "lvl": 1, "cnt": 20 }
+        ],
+        "units": [{ "data": 4000000, "lvl": 2 }, { "data": 4000001, "lvl": 1 }],
+        "buildings2": [{ "data": 1000034, "lvl": 9 }, { "data": 1000040, "lvl": 1 }]
+    })));
+    // The hall allows level 4. Copies of one level share a row, but the running one has its own, and
+    // numbers go from the highest level down.
+    assert_eq!(brief(&dir.rows(false, "defenses", "")), [
+        "Cannon #3 3>4/4 x1 running -",
+        "Cannon 3>4/4 x2 available -",
+        "Cannon #6 2>3/4 x1 available -",
+        "Cannon 4>null/4 x2 max Max for Town Hall 14",
+    ]);
+    let defenses = dir.rows(false, "defenses", "");
+    assert_eq!((&defenses[0]["cost"], &defenses[0]["seconds"], &defenses[0]["imported"]), (&json!(400), &json!(14400), &json!(true)));
+    assert_eq!(defenses[0]["art"], "cannon/level_3.webp");
+    assert_eq!((&defenses[1]["canStart"], &defenses[2]["canStart"]), (&json!(false), &json!(true)));
+    assert!(defenses[1]["note"].as_str().unwrap().starts_with("To time one"));
+    assert_eq!(brief(&dir.rows(false, "resources", "")), [
+        "Town Hall 14>15/15 x1 available -",
+        "Builder's Apprentice 1>null/null x1 helper -",
+    ]);
+    assert_eq!(brief(&dir.rows(false, "army", "")), [
+        "Archer 1>2/2 x1 available -",
+        "Barbarian 2>3/3 x1 locked Needs Laboratory level 3",
+        "Laboratory 2>3/3 x1 available -",
+    ]);
+    assert_eq!(brief(&dir.rows(false, "walls", "")), ["Wall 1>2/3 x20 available -", "Wall 3>null/3 x5 max Max for Town Hall 14"]);
+    assert_eq!(brief(&dir.rows(true, "defenses", "")), ["Double Cannon 1>2/2 x1 available -"]);
+    assert_eq!(dir.rows(true, "defenses", "")[0]["resourceArt"], "resources/builder_gold.webp");
+    assert_eq!(dir.rows(true, "defenses", "")[0]["resource"], "Builder gold");
+
+    // A busy Laboratory holds the other troops back.
+    let archer = dir.rows(false, "army", "archer")[0]["id"].as_str().unwrap().to_owned();
+    assert!(dir.start(&archer).as_str().unwrap().starts_with('t'));
+    let army = dir.rows(false, "army", "");
+    assert_eq!((&army[0]["state"], &army[0]["imported"], &army[0]["next"]), (&json!("running"), &json!(false), &json!(2)));
+    // A second start does nothing, and only the app's own timers can be removed.
+    assert_eq!(dir.start(&archer), Value::Null);
+    assert_eq!(dir.count("timers"), 2);
+    assert_eq!(Upgrades::stop(dir.d(), defenses[0]["id"].as_str().unwrap().into()), "");
+    assert_eq!(dir.count("timers"), 2);
+    assert_eq!(Upgrades::stop(dir.d(), army[0]["id"].as_str().unwrap().into()), "");
+    assert_eq!(dir.count("timers"), 1);
+}
+
+#[test]
+fn a_busy_laboratory_queues_the_other_troops_and_finished_timers_do_not() {
+    let dir = Dir::new("queue");
+    dir.catalog(CATALOG, "\"one\"").unwrap();
+    let army = |timer: i64| {
+        json!({ "buildings": [{ "data": 1000001, "lvl": 14 }, { "data": 1000007, "lvl": 3 }],
+                "units": [{ "data": 4000000, "lvl": 2, "timer": timer }, { "data": 4000001, "lvl": 1 }] })
+    };
+    dir.import(&export(army(7200)));
+    let archer = |rows: Vec<Value>| rows.into_iter().find(|r| r["name"] == "Archer").unwrap();
+    let queued = archer(dir.rows(false, "army", ""));
+    assert_eq!((&queued["state"], &queued["canStart"], &queued["cost"]), (&json!("queued"), &json!(false), &json!(20)));
+    // An hour old with 60 seconds left then: it is over, and the troop is as the export says.
+    let mut later = export(army(60));
+    later["timestamp"] = json!(db::now() - 3000);
+    dir.import(&later);
+    assert_eq!(archer(dir.rows(false, "army", ""))["state"], "available");
+    assert_eq!(dir.rows(false, "army", "barbarian")[0]["state"], "available");
+}
+
+#[test]
+fn a_list_has_its_parts_its_queues_and_the_order_and_states_asked_for() {
+    let dir = Dir::new("page");
+    let mut catalog: Value = serde_json::from_str(CATALOG).unwrap();
+    let levels: Vec<Value> = (1..=3)
+        .map(|n| json!({ "level": n, "cost": n * 5, "resource": "Dark Elixir", "costs": [], "durationSeconds": 900, "requiredHallLevel": 14 }))
+        .collect();
+    catalog["items"].as_array_mut().unwrap().push(json!({
+        "dataId": 73000000, "catalogId": "home:pet:owl", "type": "pet", "name": "Owl", "village": "home", "levels": levels
+    }));
+    dir.catalog(&catalog.to_string(), "\"one\"").unwrap();
+    let village = |barbarian: i64, owl: bool| {
+        export(json!({
+            "helpers": [{ "data": 93000000, "lvl": 1 }],
+            "buildings": [
+                { "data": 1000001, "lvl": 14 }, { "data": 1000007, "lvl": 3 }, { "data": 1000008, "lvl": 3, "timer": 20000 },
+                { "data": 1000008, "lvl": 1 }, { "data": 1000008, "lvl": 2 }, { "data": 1000008, "lvl": 4 },
+                { "data": 1000010, "lvl": 3, "cnt": 5 }, { "data": 1000010, "lvl": 1, "cnt": 20 }
+            ],
+            "units": [{ "data": 4000000, "lvl": 2, "timer": barbarian }, { "data": 4000001, "lvl": 2 }],
+            "pets": if owl { json!([{ "data": 73000000, "lvl": 3 }]) } else { json!([]) }
+        }))
+    };
+    dir.import(&village(7200, true));
+    let levels = |sort: &str, show: &str| -> Vec<i64> {
+        let page = dir.page(false, "defenses", "", sort, show);
+        page["rows"].as_array().unwrap().iter().map(|r| r["level"].as_i64().unwrap()).collect()
+    };
+    assert_eq!(levels("upgrading", ALL), [3, 2, 1, 4]);
+    // Two hours for level 2, three for level 3, over four are left of level 4; the maxed one has no time.
+    assert_eq!(levels("time", ALL), [1, 2, 3, 4]);
+    // The running one is paid for.
+    assert_eq!(levels("cost", ALL), [1, 2, 4, 3]);
+    assert_eq!(levels("name", ALL), [4, 3, 2, 1]);
+    assert_eq!(levels("upgrading", "available"), [2, 1]);
+    assert_eq!(levels("upgrading", "upgrading,maxed"), [3, 4]);
+    assert!(levels("upgrading", "").is_empty());
+
+    let army = dir.page(false, "army", "", "name", ALL);
+    let parts = |page: &Value| -> Vec<String> {
+        page["rows"].as_array().unwrap().iter().map(|r| format!("{} {}", r["section"].as_str().unwrap(), r["name"].as_str().unwrap())).collect()
+    };
+    assert_eq!(parts(&army), ["troops Archer", "troops Barbarian", "pets Owl", "armyBuildings Laboratory"]);
+    let lab = &army["lab"]["timer"];
+    assert_eq!((&lab["name"], &lab["from"], &lab["to"]), (&json!("Barbarian"), &json!(2), &json!(3)));
+    assert_eq!((&army["pets"], &army["walls"]), (&json!({ "timer": null }), &Value::Null));
+    assert_eq!(parts(&dir.page(false, "resources", "", "name", ALL)), ["resources Town Hall", "helpers Builder's Apprentice"]);
+    assert_eq!(dir.page(true, "army", "", "name", ALL)["lab"], json!({ "timer": null }));
+
+    // The walls count whatever shows, and keep their order.
+    let walls = dir.page(false, "walls", "", "name", "maxed");
+    assert_eq!((&walls["walls"], walls["rows"].as_array().unwrap().len()), (&json!({ "maxed": 5, "total": 25 }), 1));
+    assert_eq!(dir.page(false, "walls", "", "name", ALL)["rows"][0]["level"], 1);
+    // A search has neither parts nor queues.
+    let found = dir.page(false, "army", "a", "name", ALL);
+    assert_eq!((&found["lab"], &found["pets"], &found["walls"]), (&Value::Null, &Value::Null, &Value::Null));
+
+    let mut later = village(60, false);
+    later["timestamp"] = json!(db::now() - 3000);
+    dir.import(&later);
+    let army = dir.page(false, "army", "", "name", ALL);
+    assert_eq!((&army["lab"], &army["pets"]), (&json!({ "timer": null }), &Value::Null));
+}
+
+#[test]
+fn the_army_has_a_part_for_each_kind_of_unit() {
+    let dir = Dir::new("army");
+    let mut catalog: Value = serde_json::from_str(CATALOG).unwrap();
+    // The game data calls a siege machine a troop.
+    for (id, kind, name, resource) in [
+        (4000010, "troop", "Minion", "Dark Elixir"),
+        (4000051, "troop", "Wall Wrecker", "Elixir"),
+        (26000000, "spell", "Lightning Spell", "Elixir"),
+        (26000009, "spell", "Poison Spell", "Dark Elixir"),
+    ] {
+        let levels: Vec<Value> = (1..=2)
+            .map(|n| json!({ "level": n, "cost": 5, "resource": resource, "costs": [], "durationSeconds": 900, "requiredHallLevel": 1 }))
+            .collect();
+        catalog["items"].as_array_mut().unwrap().push(json!({
+            "dataId": id, "catalogId": format!("home:{kind}:{id}"), "type": kind, "name": name, "village": "home", "levels": levels
+        }));
+    }
+    dir.catalog(&catalog.to_string(), "\"one\"").unwrap();
+    dir.import(&export(json!({
+        "buildings": [{ "data": 1000001, "lvl": 14 }, { "data": 1000007, "lvl": 3 }],
+        "units": [{ "data": 4000010, "lvl": 2 }, { "data": 4000000, "lvl": 2 }],
+        "siege_machines": [{ "data": 4000051, "lvl": 1 }],
+        "spells": [{ "data": 26000009, "lvl": 1 }, { "data": 26000000, "lvl": 1 }]
+    })));
+    let army = dir.rows(false, "army", "");
+    let parts: Vec<(&str, &str)> =
+        army.iter().map(|r| (r["section"].as_str().unwrap(), r["name"].as_str().unwrap())).collect();
+    assert_eq!(parts, [
+        ("troops", "Barbarian"),
+        ("darkTroops", "Minion"),
+        ("spells", "Lightning Spell"),
+        ("spells", "Poison Spell"),
+        ("sieges", "Wall Wrecker"),
+        ("armyBuildings", "Laboratory"),
+    ]);
+    // A siege machine still takes the Laboratory.
+    let wrecker = army[4]["id"].as_str().unwrap();
+    assert!(dir.start(wrecker).as_str().unwrap().starts_with('t'));
+    assert_eq!(dir.page(false, "army", "", "name", ALL)["lab"]["timer"]["name"], "Wall Wrecker");
+    let timer = dir.rows(false, "army", "wrecker")[0]["timer"].as_i64().unwrap() as u32;
+    assert_eq!(Reminders::place(dir.d(), timer), r##"{"tag":"#P0Y8","builder":false}"##);
+    assert_eq!(Reminders::place(dir.d(), timer + 1), "null");
+}
+
+#[test]
+fn an_import_with_huts_says_how_many_builders_there_are() {
+    let dir = Dir::new("builders");
+    dir.catalog(CATALOG, "\"one\"").unwrap();
+    let mut age = 100;
+    let mut builders = |buildings: Value, buildings2: Value| -> (Value, Value) {
+        let mut e = export(json!({ "buildings": buildings, "buildings2": buildings2 }));
+        age -= 1;
+        e["timestamp"] = json!(db::now() - age);
+        dir.import(&e);
+        let home: Value = serde_json::from_str(&super::Overview::get(dir.d(), false)).unwrap();
+        (home["builders"]["total"].clone(), home["builders"]["ask"].clone())
+    };
+    let hall = json!({ "data": 1000001, "lvl": 14 });
+    let huts = json!({ "data": 1000015, "lvl": 1, "cnt": 3 });
+    assert_eq!(builders(json!([hall]), json!([])), (Value::Null, json!(true)));
+    assert_eq!(super::Overview::set_builders(dir.d(), 6), "");
+    // The huts count, whatever the player said before; one that is upgraded still has its builder.
+    assert_eq!(builders(json!([hall, huts]), json!([])), (json!(3), json!(false)));
+    let upgraded = json!({ "data": 1000015, "lvl": 2, "timer": 900 });
+    let all = json!([hall, huts, upgraded, { "data": 1000015, "lvl": 4 }]);
+    assert_eq!(builders(all.clone(), json!([{ "data": 1000065, "lvl": 4 }])), (json!(5), json!(false)));
+    // B.O.B comes with the last level of his control, or is there in a hut of his own.
+    assert_eq!(builders(all, json!([{ "data": 1000065, "lvl": 5 }])), (json!(6), json!(false)));
+    assert_eq!(builders(json!([hall, huts, { "data": 1000064, "lvl": 1 }]), json!([{ "data": 1000065, "lvl": 5 }])), (json!(4), json!(false)));
+}
+
+#[test]
+fn the_newest_export_shows_and_replaces_a_timer_started_here() {
+    let dir = Dir::new("newest");
+    dir.catalog(CATALOG, "\"one\"").unwrap();
+    let cannon = |hours: i64, level: i64, timer: i64| {
+        let mut e = export(json!({ "buildings": [{ "data": 1000001, "lvl": 14 }, { "data": 1000008, "lvl": level, "timer": timer }] }));
+        e["timestamp"] = json!(db::now() - hours * 3600);
+        e
+    };
+    dir.import(&cannon(5, 3, 0));
+    let id = dir.rows(false, "defenses", "")[0]["id"].as_str().unwrap().to_owned();
+    assert!(dir.start(&id).is_string());
+    // An older export is kept, and does not take over.
+    let old = dir.import(&cannon(50, 1, 0));
+    assert_eq!(old["older"], true);
+    assert_eq!((dir.count("imports"), &dir.rows(false, "defenses", "")[0]["level"]), (2, &json!(3)));
+    assert_eq!(dir.rows(false, "defenses", "")[0]["imported"], false);
+    // The new export has the same upgrade: one timer is left, the import's.
+    dir.import(&cannon(1, 3, 14000));
+    assert_eq!((dir.count("imports"), dir.count("timers")), (3, 1));
+    assert_eq!(dir.rows(false, "defenses", "")[0]["imported"], true);
+    // Another profile takes over, with its own name.
+    let mut other = cannon(9, 2, 0);
+    other["tag"] = json!("#28PYLQGRJ");
+    other["name"] = json!("Test Chief");
+    dir.import(&other);
+    let village: Value = serde_json::from_str(&PlayerData::village(dir.d())).unwrap();
+    assert_eq!((&village["name"], &village["townHall"]), (&json!("Test Chief"), &json!(14)));
+    assert_eq!(dir.rows(false, "defenses", "")[0]["level"], 2);
+}
+
+#[test]
+fn without_game_data_an_import_waits_for_it() {
+    let dir = Dir::new("offline");
+    let read = dir.import(&export(json!({ "buildings": [{ "data": 1000001, "lvl": 14 }, { "data": 1000008, "lvl": 2, "timer": 7200 }] })));
+    assert_eq!((&read["catalogReady"], &read["timers"][0]["name"]), (&json!(false), &json!("Building")));
+    let village = || serde_json::from_str::<Value>(&PlayerData::village(dir.d())).unwrap();
+    assert_eq!((&village()["catalogReady"], village()["unresolved"].as_array().unwrap().len()), (&json!(false), 2));
+    assert!(dir.rows(false, "defenses", "").is_empty());
+    dir.catalog(CATALOG, "\"one\"").unwrap();
+    assert_eq!(village()["unresolved"], json!([]));
+    assert_eq!(dir.rows(false, "defenses", "").len(), 1);
+}
+
+/// `CATALOG_JSON=<file> cargo test --release -- --ignored --nocapture times`, with a downloaded catalogue.
+#[test]
+#[ignore = "measures; needs a downloaded catalogue"]
+fn times_a_large_village() {
+    let body = std::fs::read_to_string(std::env::var("CATALOG_JSON").unwrap()).unwrap();
+    let dir = Dir::new("times");
+    let ms = |at: std::time::Instant| at.elapsed().as_secs_f64() * 1000.0;
+    let at = std::time::Instant::now();
+    println!("catalogue: {} items in {:.1} ms", dir.catalog(&body, "\"x\"").unwrap(), ms(at));
+    let items: Value = serde_json::from_str(&body).unwrap();
+    let mut sections = json!({});
+    for item in items["items"].as_array().unwrap().iter().filter(|i| !i["levels"].as_array().unwrap().is_empty()) {
+        let kind = item["type"].as_str().unwrap();
+        let Some(section) = (match kind {
+            "building" => Some("buildings"),
+            "trap" => Some("traps"),
+            "troop" => Some("units"),
+            "spell" => Some("spells"),
+            "hero" => Some("heroes"),
+            "pet" => Some("pets"),
+            "equipment" => Some("equipment"),
+            _ => None,
+        }) else {
+            continue;
+        };
+        let section = if item["village"] == "builder" { format!("{section}2") } else { section.to_owned() };
+        let list = sections.as_object_mut().unwrap().entry(section).or_insert(json!([])).as_array_mut().unwrap();
+        for n in 0..if kind == "building" || kind == "trap" { 6 } else { 1 } {
+            list.push(json!({ "data": item["dataId"], "lvl": 1 + n, "cnt": 1 + n, "timer": if n == 0 && kind == "building" { 9000 } else { 0 } }));
+        }
+    }
+    let export = export(sections).to_string();
+    let at = std::time::Instant::now();
+    let read: Value = serde_json::from_str(&review(&dir.d(), export.clone()).unwrap()).unwrap();
+    println!("review: {} KB in {:.1} ms", export.len() / 1024, ms(at));
+    let at = std::time::Instant::now();
+    save(&dir.d(), read["token"].as_u64().unwrap() as u32).unwrap();
+    println!("save: {} records in {:.1} ms", dir.count("imported_entities"), ms(at));
+    db::with(&dir.d(), |o| o.change(|_| Ok(()))).unwrap();
+    for tab in ["defenses", "army", "traps"] {
+        let at = std::time::Instant::now();
+        let rows = dir.rows(false, tab, "").len();
+        println!("list {tab}: {rows} rows in {:.1} ms", ms(at));
+    }
+}
+
+/// Each planned notification as "minutes from now: title, body".
+fn plan(dir: &Dir) -> Vec<String> {
+    let plan: Vec<Value> = serde_json::from_str(&Reminders::plan(dir.d())).unwrap();
+    plan.iter()
+        .map(|a| {
+            let minutes = (a["at"].as_i64().unwrap() - db::now_ms() + 30_000).div_euclid(60_000);
+            format!("{minutes}: {}, {}", a["title"].as_str().unwrap(), a["body"].as_str().unwrap())
+        })
+        .collect()
+}
+
+#[test]
+fn a_reminder_is_off_until_turned_on_and_each_deadline_has_one_alert() {
+    let dir = Dir::new("remind");
+    dir.catalog(CATALOG, "\"one\"").unwrap();
+    // An hour old: ends in 2 hours, in 1 hour, and half an hour and two hours ago.
+    dir.import(&export(json!({
+        "buildings": [{ "data": 1000001, "lvl": 14 }, { "data": 1000008, "lvl": 2, "timer": 10800 },
+                      { "data": 1000008, "lvl": 3, "timer": 1800 }],
+        "units": [{ "data": 4000000, "lvl": 2, "timer": 7200 }],
+    })));
+    // Without a reminder only builders are announced; a troop has none. The late one may be on its way.
+    let builder = |m: i64| format!("{m}: A builder is free, Cannon is finished.");
+    assert_eq!(plan(&dir), [builder(-30), builder(120)]);
+    let timer = |name: &str| {
+        let row = dir.rows(false, "", name).into_iter().find(|r| r["state"] == "running").unwrap();
+        assert_eq!(row["reminder"], false);
+        row["timer"].as_u64().unwrap() as u32
+    };
+    let (cannon, troop) = (timer("cannon"), timer("barbarian"));
+    for id in [cannon, troop] {
+        assert_eq!(Reminders::set(dir.d(), id, true), "");
+    }
+    assert_eq!(plan(&dir), [
+        builder(-30),
+        "60: Upgrade complete, Barbarian is ready.".into(),
+        "120: Upgrade complete, Cannon is ready.".into()
+    ]);
+    // "Timer finished" off: the troop is silent, and the cannon still frees a builder.
+    assert_eq!(Reminders::set_switch(dir.d(), "timer_finished".into(), false), "");
+    assert_eq!(plan(&dir), [builder(-30), builder(120)]);
+    assert_eq!(Reminders::set_switch(dir.d(), "builder_free".into(), false), "");
+    assert_eq!(plan(&dir), [""; 0]);
+    // On time is off until the player wants it.
+    assert_eq!(Reminders::switches(dir.d()), r#"{"timerFinished":false,"builderFree":false,"onTime":false}"#);
+    for on in [true, false] {
+        assert_eq!(Reminders::set_switch(dir.d(), "on_time".into(), on), "");
+        let switches: Value = serde_json::from_str(&Reminders::switches(dir.d())).unwrap();
+        assert_eq!(switches["onTime"], on);
+    }
+}
+
+#[test]
+fn a_reminder_follows_its_upgrade_into_the_next_export() {
+    let dir = Dir::new("remind-import");
+    dir.catalog(CATALOG, "\"one\"").unwrap();
+    assert_eq!(Reminders::set_switch(dir.d(), "builder_free".into(), false), "");
+    let at = |hours: i64, first: i64, second: i64, troop: Value| {
+        let mut export = export(json!({
+            "buildings": [{ "data": 1000001, "lvl": 14 }, { "data": 1000007, "lvl": 3 },
+                          { "data": 1000008, "lvl": 2, "timer": first },
+                          { "data": 1000008, "lvl": 2, "timer": second }],
+            "units": [troop],
+        }));
+        export["timestamp"] = json!(db::now() - hours * 3600);
+        export
+    };
+    // Two cannons go from 2 to 3; the later one has the reminder. The troop's timer is started here.
+    dir.import(&at(2, 5 * 3600, 9 * 3600, json!({ "data": 4000000, "lvl": 1 })));
+    let running = |name: &str| -> Vec<Value> {
+        dir.rows(false, "", name).into_iter().filter(|r| r["state"] == "running").collect()
+    };
+    assert_eq!(Reminders::set(dir.d(), running("cannon")[1]["timer"].as_u64().unwrap() as u32, true), "");
+    let troop = dir.rows(false, "army", "barbarian")[0]["id"].as_str().unwrap().to_owned();
+    assert!(dir.start(&troop).is_string());
+    assert_eq!(Reminders::set(dir.d(), running("barbarian")[0]["timer"].as_u64().unwrap() as u32, true), "");
+
+    // An hour later, with the cannons the other way round and the troop's timer from the game.
+    dir.import(&at(1, 8 * 3600, 4 * 3600, json!({ "data": 4000000, "lvl": 1, "timer": 7200 })));
+    let reminders = |name: &str| running(name).iter().map(|r| r["reminder"].as_bool().unwrap()).collect::<Vec<_>>();
+    assert_eq!((reminders("cannon"), reminders("barbarian")), (vec![false, true], vec![true]));
+    // Only the newest export's timers count, each once.
+    assert_eq!(plan(&dir), ["60: Upgrade complete, Barbarian is ready.", "420: Upgrade complete, Cannon is ready."]);
+}
+
+#[test]
+fn the_overview_counts_builders_timers_and_the_levels_of_this_hall() {
+    let dir = Dir::new("overview");
+    assert_eq!(super::Overview::get(dir.d(), false), "null");
+    // With a spell, a copy of the Barbarian: it counts to the army with the troops.
+    let mut catalog: Value = serde_json::from_str(CATALOG).unwrap();
+    let items = catalog["items"].as_array_mut().unwrap();
+    let mut spell = items.iter().find(|i| i["dataId"] == 4000000).unwrap().clone();
+    (spell["dataId"], spell["type"]) = (json!(26000000), json!("spell"));
+    (spell["name"], spell["catalogId"]) = (json!("Healing Spell"), json!("home:spell:healing_spell"));
+    items.push(spell);
+    dir.catalog(&catalog.to_string(), "\"one\"").unwrap();
+    // An hour old: one cannon ends in an hour and one ended half an hour ago; the Laboratory is no builder.
+    dir.import(&export(json!({
+        "buildings": [{ "data": 1000001, "lvl": 14 }, { "data": 1000007, "lvl": 3 }, { "data": 1000008, "lvl": 3, "timer": 7200 },
+                      { "data": 1000008, "lvl": 1, "timer": 1800 }, { "data": 1000008, "lvl": 4 }],
+        "units": [{ "data": 4000000, "lvl": 2, "timer": 9000 }, { "data": 4000001, "lvl": 1 }],
+        "spells": [{ "data": 26000000, "lvl": 1 }],
+        "buildings2": [{ "data": 1000034, "lvl": 9 }, { "data": 1000040, "lvl": 1, "timer": 7200 }],
+    })));
+    let get = |builder| -> Value { serde_json::from_str(&super::Overview::get(dir.d(), builder)).unwrap() };
+    let home = get(false);
+    assert_eq!((&home["hall"], &home["stats"]), (&json!(14), &Value::Null));
+    assert_eq!((&home["builders"]["busy"], &home["builders"]["total"]), (&json!(1), &Value::Null));
+    let timers: Vec<String> = home["timers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| format!("{} {}>{}", t["title"].as_str().unwrap(), t["from"], t["to"]))
+        .collect();
+    assert_eq!(timers, ["Cannon #3 1>2", "Cannon #2 3>4", "Lab · Barbarian 2>3"]);
+    // Town Hall 14 allows cannons of level 4: 3 + 1 + 4 of 12 levels, with 4 h, and 2 + 3 + 4 h left.
+    let defenses = &home["categories"][0];
+    assert_eq!(
+        defenses,
+        &json!({ "id": "defenses", "current": 8, "maximum": 12, "percent": 66, "running": 1, "daysLeft": 1 })
+    );
+    assert_eq!(
+        &home["categories"][1],
+        &json!({ "id": "army", "current": 4, "maximum": 8, "percent": 50, "running": 1, "daysLeft": null })
+    );
+    let sum = |key: &str| home["categories"].as_array().unwrap().iter().map(|c| c[key].as_i64().unwrap()).sum::<i64>();
+    assert_eq!(home["percent"], sum("current") * 100 / sum("maximum"));
+
+    // The import lists none, so the builders are the player's to say, and stay unknown in the Builder Base.
+    assert_eq!(super::Overview::set_builders(dir.d(), 5), "");
+    assert_eq!(get(false)["builders"]["total"], 5);
+    let builder = get(true);
+    assert_eq!((&builder["hall"], &builder["builders"]["total"]), (&json!(9), &Value::Null));
+    assert_eq!((&builder["builders"]["busy"], &builder["timers"][0]["name"]), (&json!(1), &json!("Double Cannon")));
+
+    // Official stats of the newest snapshot; a clan war needs a clan.
+    db::with(&dir.d(), |o| {
+        o.conn.execute_batch(
+            "INSERT INTO official_snapshots (tag, fetched_ms, hash, name, experience, town_hall, builder_hall, trophies,
+                best_trophies, builder_trophies, war_stars, attack_wins, defense_wins, war_opted_in, capital_contributions)
+             VALUES ('#P0Y8', 1000, 'a', 'A', 1, 14, 9, 10, 20, 30, 40, 0, 0, 1, 50),
+                    ('#P0Y8', 2000, 'b', 'A', 1, 14, 9, 11, 21, 31, 41, 0, 0, 1, 51);",
+        )
+    })
+    .unwrap();
+    let stats = get(false)["stats"].clone();
+    assert_eq!((&stats["updatedAt"], &stats["trophies"], &stats["warOptedIn"]), (&json!(2), &json!(11), &Value::Null));
+    let stats = get(true)["stats"].clone();
+    assert_eq!((&stats["trophies"], &stats["warStars"], &stats["bestTrophies"]), (&json!(31), &Value::Null, &Value::Null));
+}
+
+#[test]
+fn heroes_have_their_states_and_equipment_its_ores() {
+    let dir = Dir::new("heroes");
+    let get = |builder| -> Value { serde_json::from_str(&Upgrades::heroes(dir.d(), builder, "upgrading".into(), ALL.into())).unwrap() };
+    assert_eq!(get(false), json!({ "heroes": [], "equipment": [] }));
+    dir.catalog(CATALOG, "\"one\"").unwrap();
+    // Exported `hours` ago with a timer of the King that long.
+    let import = |hours: i64, king: i64, queen: i64, timer: i64| {
+        let mut e = export(json!({
+            "buildings": [{ "data": 1000001, "lvl": 14 }],
+            "heroes": [{ "data": 28000000, "lvl": king, "timer": timer }, { "data": 28000001, "lvl": queen }],
+            "equipment": [{ "data": 90000001, "lvl": 1 }, { "data": 90000000, "lvl": 2 }],
+            "buildings2": [{ "data": 1000034, "lvl": 9 }], "heroes2": [{ "data": 28000003, "lvl": 1 }],
+        }));
+        e["timestamp"] = json!(db::now() - hours * 3600);
+        dir.import(&e);
+    };
+    let heroes = || brief(get(false)["heroes"].as_array().unwrap());
+    let id = |at: usize| get(false)["heroes"][at]["id"].as_str().unwrap().to_owned();
+
+    // Town Hall 14 allows the Queen 4 levels, and the King's timer of five hours still runs.
+    import(4, 2, 4, 5 * 3600);
+    assert_eq!(heroes(), ["Barbarian King 2>3/5 x1 running -", "Archer Queen 4>null/4 x1 max Max for Town Hall 14"]);
+    // Over since an hour, and not in the export yet.
+    import(3, 2, 3, 2 * 3600);
+    assert_eq!(heroes(), ["Barbarian King 2>3/5 x1 ready -", "Archer Queen 3>4/4 x1 available -"]);
+    let king = get(false)["heroes"][0].clone();
+    assert_eq!((&king["imported"], &king["canStart"]), (&json!(true), &json!(false)));
+    assert!(Upgrades::path(dir.d(), id(0)).starts_with(r#"[{"level":3,"cost":3000,"#));
+    assert_eq!(dir.start(&id(0)), Value::Null);
+    assert_eq!(dir.count("timers"), 2);
+    // The next export has the new level; the one after it needs a facility.
+    import(2, 3, 3, 0);
+    assert_eq!(heroes(), ["Archer Queen 3>4/4 x1 available -", "Barbarian King 3>4/5 x1 locked Needs Hero Hall level 4"]);
+
+    // A timer started here runs, ends, and can be removed then.
+    assert!(dir.start(&id(0)).is_string());
+    assert_eq!(heroes()[0], "Archer Queen 3>4/4 x1 running -");
+    db::with(&dir.d(), |o| o.change(|c| c.execute("UPDATE timers SET ends_ms = 1000 WHERE import_id IS NULL", []))).unwrap();
+    assert_eq!(heroes()[0], "Archer Queen 3>4/4 x1 ready -");
+    assert_eq!(Upgrades::stop(dir.d(), id(0)), "");
+    assert_eq!(heroes()[0], "Archer Queen 3>4/4 x1 available -");
+
+    let equipment = get(false)["equipment"].clone();
+    assert_eq!(brief(equipment.as_array().unwrap()), [
+        "Giant Gauntlet 2>3/3 x1 available -",
+        "Frozen Arrow 1>2/2 x1 locked Needs Blacksmith level 3",
+    ]);
+    let gauntlet = &equipment[0];
+    assert_eq!((&gauntlet["canStart"], &gauntlet["seconds"]), (&json!(false), &Value::Null));
+    assert_eq!(gauntlet["equipment"], json!({ "hero": "Barbarian King", "costs": [
+        { "name": "Shiny ore", "amount": 3000, "art": "resources/shiny_ore.webp" },
+        { "name": "Glowy ore", "amount": 600, "art": null }, { "name": "Starry ore", "amount": 100, "art": null },
+    ] }));
+
+    let builder = get(true);
+    assert_eq!((brief(builder["heroes"].as_array().unwrap()), &builder["equipment"]), (
+        vec!["Battle Machine 1>2/3 x1 available -".into()],
+        &json!([])
+    ));
+    // The search of the Upgrades screen leaves them out.
+    assert!(dir.rows(false, "", "archer queen").is_empty());
+}
+
+#[test]
+fn a_timer_starts_with_the_time_left() {
+    let dir = Dir::new("timers");
+    let choices = |builder| -> Vec<Value> { serde_json::from_str(&Upgrades::choices(dir.d(), builder)).unwrap() };
+    let timers = |builder| {
+        let overview: Value = serde_json::from_str(&Overview::get(dir.d(), builder)).unwrap();
+        overview["timers"].as_array().unwrap().clone()
+    };
+    assert!(choices(false).is_empty());
+    dir.catalog(CATALOG, "\"one\"").unwrap();
+    dir.import(&export(json!({
+        "buildings": [{ "data": 1000001, "lvl": 14 }],
+        "heroes": [{ "data": 28000000, "lvl": 2, "timer": 7200 }, { "data": 28000001, "lvl": 2 }],
+        "equipment": [{ "data": 90000000, "lvl": 2 }],
+        "buildings2": [{ "data": 1000034, "lvl": 9 }], "heroes2": [{ "data": 28000003, "lvl": 1 }],
+    })));
+    // Neither the running hero, nor equipment, nor what is maxed.
+    let names = |builder| choices(builder).iter().map(|c| c["name"].as_str().unwrap().to_owned()).collect::<Vec<_>>();
+    assert_eq!(names(false), ["Archer Queen", "Town Hall"]);
+    assert_eq!(names(true), ["Battle Machine", "Builder Hall"]);
+
+    let queen = choices(false)[0]["id"].as_str().unwrap().to_owned();
+    assert!(Upgrades::start(dir.d(), queen.clone(), 0).contains("error"));
+    let undo: String = serde_json::from_str(&Upgrades::start(dir.d(), queen.clone(), 600)).unwrap();
+    assert_eq!(timers(false).len(), 2);
+    // It is taken back, and can start again.
+    assert_eq!(Upgrades::stop(dir.d(), undo), "");
+    assert_eq!(timers(false).len(), 1);
+    assert_ne!(Upgrades::start(dir.d(), queen.clone(), 600), "null");
+    // It runs now, so it cannot start again.
+    assert_eq!(Upgrades::start(dir.d(), queen, 600), "null");
+    let rows = timers(false);
+    assert_eq!(rows.len(), 2);
+    let left = rows[0]["endsAt"].as_i64().unwrap() - db::now();
+    assert!((598..=601).contains(&left), "{left}");
+    let brief = |r: &Value| json!([r["name"], r["from"], r["to"], r["hallMax"], r["seconds"], r["imported"], r["reminder"]]);
+    assert_eq!(brief(&rows[0]), json!(["Archer Queen", 2, 3, 4, 7200, false, false]));
+    assert_eq!(brief(&rows[1]), json!(["Barbarian King", 2, 3, 5, 3600, true, false]));
+
+    // Only the one started here can be removed.
+    for row in &rows {
+        assert_eq!(Upgrades::stop(dir.d(), format!("t{}", row["id"])), "");
+    }
+    assert_eq!(timers(false).len(), 1);
+    assert_eq!(timers(false)[0]["name"], "Barbarian King");
+    assert!(timers(true).is_empty());
+}
+
+#[test]
+fn profiles_switch_and_are_deleted_with_all_they_have() {
+    let dir = Dir::new("profiles");
+    let list = || -> Vec<Value> { serde_json::from_str(&Profiles::list(dir.d())).unwrap() };
+    let brief = || {
+        let row = |p: &Value| format!("{} TH{}{}", p["name"].as_str().unwrap(), p["townHall"], if p["active"] == true { " active" } else { "" });
+        list().iter().map(row).collect::<Vec<_>>()
+    };
+    let shown = || -> Value { serde_json::from_str(&PlayerData::village(dir.d())).unwrap() };
+    let alerts = || -> Vec<Value> { serde_json::from_str(&Reminders::plan(dir.d())).unwrap() };
+    assert!(list().is_empty());
+    dir.catalog(CATALOG, "\"one\"").unwrap();
+    let import = |tag: &str, name: &str, hall: i64, ago: i64| {
+        let mut e = export(json!({
+            "buildings": [{ "data": 1000001, "lvl": hall }],
+            "heroes": [{ "data": 28000000, "lvl": 2, "timer": 9000 }],
+        }));
+        (e["tag"], e["name"], e["timestamp"]) = (json!(tag), json!(name), json!(db::now() - ago));
+        dir.import(&e);
+    };
+    import("#P0Y2", "Nova", 14, 200);
+    import("#P0Y9", "Pebble", 13, 100);
+    import("#P0Y2", "Nova", 15, 10);
+    import("#P0YL", "Vega", 14, 50);
+    // In the order they were added, with the hall of their newest export.
+    assert_eq!(brief(), ["Nova TH15", "Pebble TH13", "Vega TH14 active"]);
+    assert_eq!(alerts().len(), 3);
+
+    assert_eq!(Profiles::select(dir.d(), "#P0Y9".into()), "");
+    assert_eq!(brief(), ["Nova TH15", "Pebble TH13 active", "Vega TH14"]);
+    assert_eq!(shown()["name"], "Pebble");
+    assert_ne!(Profiles::select(dir.d(), "#QQQ".into()), "");
+
+    // One that is not shown: the one that is stays, and only the other's reminders go.
+    db::with(&dir.d(), |o| {
+        o.conn.execute(
+            "INSERT INTO timers (tag, data_id, kind, builder, from_level, target_level, ends_ms)
+             VALUES ('#P0Y2', 28000001, 'hero', 0, 2, 3, ?1)",
+            [db::now_ms() + 9_000_000],
+        )?;
+        o.conn.execute_batch(
+            "INSERT INTO official_snapshots (tag, fetched_ms, hash, name, experience, town_hall, builder_hall, trophies,
+                best_trophies, builder_trophies, war_stars, attack_wins, defense_wins, capital_contributions)
+             VALUES ('#P0Y2', 1, '', 'Nova', 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+             INSERT INTO official_entities (snapshot_id, catalog_id, type, builder, name, level)
+             VALUES (last_insert_rowid(), 'x', 'hero', 0, 'x', 1);",
+        )
+    })
+    .unwrap();
+    assert_eq!(alerts().len(), 4);
+    assert_eq!(Profiles::delete(dir.d(), "#P0Y2".into()), "");
+    assert_eq!(brief(), ["Pebble TH13 active", "Vega TH14"]);
+    assert_eq!(alerts().len(), 2);
+    let counts = ["profiles", "imports", "timers", "official_snapshots", "official_entities"].map(|t| dir.count(t));
+    assert_eq!(counts, [2, 2, 2, 0, 0]);
+    assert_eq!(dir.count("imported_entities"), 4);
+    assert_ne!(Profiles::delete(dir.d(), "#P0Y2".into()), "");
+
+    // The one that is shown: the one selected before it takes its place, then none is left.
+    assert_eq!(Profiles::delete(dir.d(), "#P0Y9".into()), "");
+    assert_eq!(brief(), ["Vega TH14 active"]);
+    assert_eq!(shown()["name"], "Vega");
+    assert_eq!(Profiles::delete(dir.d(), "#P0YL".into()), "");
+    assert_eq!(shown(), Value::Null);
+    assert!(list().is_empty() && alerts().is_empty());
+    assert_eq!(["imports", "imported_entities", "timers"].map(|t| dir.count(t)), [0, 0, 0]);
+}
+
+#[test]
+fn history_lists_imports_and_finished_upgrades() {
+    let dir = Dir::new("history");
+    dir.catalog(CATALOG, "\"one\"").unwrap();
+    let list = || -> Vec<Value> {
+        let entries = db::read(&dir.d(), history::list).unwrap();
+        serde_json::from_str(&to_json(&entries)).unwrap()
+    };
+    let start = db::now() - 10 * 86_400;
+    let day = |n: i64| start + n * 86_400;
+    let show = || {
+        let line = |e: &Value| {
+            let when = if e["timed"] == true { format!("{}", e["at"].as_i64().unwrap() - start) } else { "day".into() };
+            match e["name"].as_str() {
+                None => format!("{when} import TH{}", e["townHall"]),
+                Some(n) => format!("{when} {} {n} {}>{} x{}", e["kind"].as_str().unwrap(), e["from"], e["to"], e["copies"]),
+            }
+        };
+        list().iter().map(line).collect::<Vec<_>>()
+    };
+    assert!(show().is_empty());
+    let import = |at: i64, sections: Value| {
+        let mut e = export(sections);
+        e["timestamp"] = json!(at);
+        dir.import(&e);
+    };
+    import(day(0), json!({
+        "buildings": [{ "data": 1000001, "lvl": 13 }, { "data": 1000008, "lvl": 1, "cnt": 2 },
+            { "data": 1000008, "lvl": 2, "timer": 5000 }, { "data": 1000010, "lvl": 1, "cnt": 9 }],
+        "units": [{ "data": 4000000, "lvl": 1 }],
+        "heroes": [{ "data": 28000000, "lvl": 1, "timer": 900000 }],
+        "pets": [{ "data": 73000000, "lvl": 1 }],
+    }));
+    // Started in the app after the first import.
+    db::with(&dir.d(), |o| {
+        o.conn.execute(
+            "INSERT INTO timers (tag, data_id, kind, builder, from_level, target_level, ends_ms)
+             VALUES ('#P0Y8', 4000000, 'troop', 0, 1, 2, ?1)",
+            [(day(0) + 7000) * 1000],
+        )
+    })
+    .unwrap();
+    // One cannon by its timer, one without; a new cannon and a new wall are no upgrades. The
+    // king was finished with gems before its timer, by two levels.
+    import(day(3), json!({
+        "buildings": [{ "data": 1000001, "lvl": 13 }, { "data": 1000008, "lvl": 1, "cnt": 2 }, { "data": 1000008, "lvl": 2 },
+            { "data": 1000008, "lvl": 3 }, { "data": 1000010, "lvl": 1, "cnt": 6 }, { "data": 1000010, "lvl": 2, "cnt": 4 }],
+        "units": [{ "data": 4000000, "lvl": 2 }],
+        "heroes": [{ "data": 28000000, "lvl": 3 }],
+        "pets": [{ "data": 73000000, "lvl": 2 }],
+    }));
+    let first = [
+        "259200 import TH13",
+        "day builder Cannon 1>2 x1",
+        "day builder Wall 1>2 x4",
+        "day hero Barbarian King 1>2 x1",
+        "day hero Barbarian King 2>3 x1",
+        "day pet #73000000 1>2 x1",
+        "7000 lab Barbarian 1>2 x1",
+        "5000 builder Cannon 2>3 x1",
+        "0 import TH13",
+    ];
+    assert_eq!(show(), first);
+    let entries = list();
+    let keys: std::collections::HashSet<_> = entries.iter().map(|e| e["key"].as_str().unwrap()).collect();
+    assert_eq!(keys.len(), entries.len());
+    let imports: Vec<&Value> = entries.iter().filter(|e| e["kind"] == "import").collect();
+    assert_eq!((&imports[0]["comparable"], &imports[0]["current"]), (&json!(true), &json!(true)));
+    assert_eq!((&imports[1]["comparable"], &imports[1]["current"]), (&json!(false), &json!(false)));
+
+    // Compared: only what differs.
+    let (newer, older) = (imports[0]["import"].as_f64().unwrap(), imports[1]["import"].as_f64().unwrap());
+    let compared: Value = serde_json::from_str(&History::compare(dir.d(), newer)).unwrap();
+    assert_eq!((&compared["before"]["at"], &compared["after"]["at"]), (&json!(day(0)), &json!(day(3))));
+    let changes = compared["changes"].as_array().unwrap();
+    let names: Vec<&str> = changes.iter().map(|c| c["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["Cannon", "Wall", "Barbarian King", "#73000000", "Barbarian"]);
+    assert_eq!(changes[1], json!({ "name": "Wall", "before": [[1, 9]], "after": [[1, 6], [2, 4]] }));
+    assert_eq!(History::compare(dir.d(), older), "null");
+
+    // An older copy imported later takes its place between the others.
+    import(day(1), json!({
+        "buildings": [{ "data": 1000001, "lvl": 13 }, { "data": 1000008, "lvl": 1, "cnt": 2 }, { "data": 1000008, "lvl": 3 }],
+        "units": [{ "data": 4000000, "lvl": 2 }],
+        "heroes": [{ "data": 28000000, "lvl": 1 }],
+    }));
+    let middle = show();
+    assert_eq!(middle.iter().filter(|l| l.contains("import")).count(), 3);
+    assert!(middle.contains(&"5000 builder Cannon 2>3 x1".to_owned()));
+
+    // The newest stays; another goes with its rows, and the list is as it was without it.
+    assert_ne!(History::delete(dir.d(), newer), "");
+    let id = list().into_iter().filter(|e| e["kind"] == "import").nth(1).unwrap()["import"].as_f64().unwrap();
+    assert_eq!(History::delete(dir.d(), id), "");
+    assert_ne!(History::delete(dir.d(), id), "");
+    assert_eq!(show(), first);
+    assert_eq!(History::delete(dir.d(), older), "");
+    assert_eq!(show(), ["259200 import TH13"]);
+    // The timer started in the app stays, the others went with their import.
+    assert_eq!([dir.count("profiles"), dir.count("imports"), dir.count("timers")], [1, 1, 1]);
+}
+
+#[test]
+fn a_deleted_profile_or_copy_leaves_nothing_in_the_files() {
+    let dir = Dir::new("delete-one");
+    dir.catalog(CATALOG, "\"one\"").unwrap();
+    for (tag, name, ago) in [("#P0Y8", "Xylophonist", 0), ("#P0Y9", "Glockenspieler", 5000), ("#P0Y9", "Marimbist", 0)] {
+        let mut e = export(json!({ "heroes": [{ "data": 28000000, "lvl": 2, "timer": 9000 }] }));
+        (e["tag"], e["name"]) = (json!(tag), json!(name));
+        e["timestamp"] = json!(e["timestamp"].as_i64().unwrap() - ago);
+        dir.import(&e);
+    }
+    let in_files = |what: &str| {
+        let has = |f: std::fs::DirEntry| std::fs::read(f.path()).unwrap().windows(what.len()).any(|w| w == what.as_bytes());
+        std::fs::read_dir(&dir.0).unwrap().any(|f| has(f.unwrap()))
+    };
+    assert!(in_files("Xylophonist") && in_files("Glockenspieler"));
+    assert_eq!(Profiles::delete(dir.d(), "#P0Y8".into()), "");
+    assert!(!in_files("Xylophonist") && !in_files("#P0Y8"));
+    let older = "SELECT id FROM imports ORDER BY payload_ms LIMIT 1";
+    let older: i64 = db::with(&dir.d(), |o| o.conn.query_row(older, [], |r| r.get(0))).unwrap();
+    assert_eq!(History::delete(dir.d(), older as f64), "");
+    assert!(!in_files("Glockenspieler") && in_files("Marimbist"));
+}
+
+#[test]
+fn delete_all_leaves_no_player_data_in_the_files() {
+    let dir = Dir::new("delete-all");
+    dir.catalog(CATALOG, "\"one\"").unwrap();
+    for (tag, name) in [("#P0Y8", "Xylophonist"), ("#P0Y9", "Xylophonist Two")] {
+        let mut e = export(json!({ "heroes": [{ "data": 28000000, "lvl": 2, "timer": 9000 }] }));
+        (e["tag"], e["name"]) = (json!(tag), json!(name));
+        dir.import(&e);
+    }
+    assert_eq!(Settings::set_theme(dir.d(), "dark".into()), "");
+    assert_ne!(Settings::set_theme(dir.d(), "pink".into()), "");
+    assert_eq!(Reminders::set_switch(dir.d(), "builder_free".into(), false), "");
+    let moved = "INSERT INTO moves VALUES ('com.theyash.clashmate', 10, 1, 2, 2, 2, 0)";
+    db::with(&dir.d(), |o| o.conn.execute(moved, [])).unwrap();
+    let in_files = || {
+        let has = |f: std::fs::DirEntry| std::fs::read(f.path()).unwrap().windows(11).any(|w| w == b"Xylophonist");
+        std::fs::read_dir(&dir.0).unwrap().any(|f| has(f.unwrap()))
+    };
+    assert!(in_files());
+    // One that was read and not saved yet.
+    let read = review(&dir.d(), export(json!({ "heroes": [{ "data": 28000000, "lvl": 3 }] })).to_string()).unwrap();
+    let token = serde_json::from_str::<Value>(&read).unwrap()["token"].as_u64().unwrap() as u32;
+
+    assert_eq!(Profiles::delete_all(dir.d()), "");
+    assert!(save(&dir.d(), token).is_err());
+    for table in ["profiles", "imports", "imported_entities", "timers", "official_snapshots", "official_entities"] {
+        assert_eq!(dir.count(table), 0, "{table}");
+    }
+    assert!(!in_files());
+    assert_eq!(PlayerData::village(dir.d()), "null");
+    assert_eq!(Reminders::plan(dir.d()), "[]");
+    // What is not the player's stays, and nothing is moved a second time.
+    assert_eq!((dir.count("catalog_items"), dir.count("moves")), (19, 1));
+    assert_eq!(Settings::theme(dir.d()), "dark");
+    assert!(Reminders::switches(dir.d()).contains("\"builderFree\":false"));
+    assert_eq!(Profiles::delete_all(dir.d()), "");
+}
+
+#[test]
+fn every_license_has_its_texts() {
+    let list: Vec<Value> = serde_json::from_str(&Licenses::list()).unwrap();
+    assert!(list.iter().any(|l| l["id"] == "MIT") && list.iter().any(|l| l["id"] == "Apache-2.0"));
+    for id in list.iter().map(|l| l["id"].as_str().unwrap()).chain(["lucide", "geist"]) {
+        let texts: Vec<Value> = serde_json::from_str(&Licenses::texts(id.into())).unwrap();
+        assert!(!texts.is_empty(), "{id}");
+        assert!(texts.iter().all(|t| !t["packages"].as_str().unwrap().is_empty() && t["text"].as_str().unwrap().len() > 100));
+    }
+    assert_eq!(Licenses::texts("?".into()), "[]");
+}
+
+/// A made-up answer of the backend for `#P0Y8`.
+fn answer(changes: Value) -> Value {
+    let entity = |id: &str, name: &str, level: i64| {
+        let mut part = id.split(':');
+        json!({ "village": part.next(), "type": part.next(), "catalogId": id, "dataId": null, "name": name, "level": level,
+                "maxLevel": 99, "active": null })
+    };
+    let mut answer = json!({
+        "tag": "#P0Y8", "name": "Vega", "experienceLevel": 100, "townHallLevel": 14, "townHallWeaponLevel": null,
+        "builderHallLevel": 9, "trophies": 412, "bestTrophies": 5214, "builderBaseTrophies": 2100,
+        "bestBuilderBaseTrophies": null, "warStars": 1248, "attackWins": 3, "defenseWins": 1, "warOptedIn": true,
+        "clanCapitalContributions": 2_400_000,
+        "clan": { "tag": "#2PP", "name": "Night Owls", "level": 12, "badgeUrl": null },
+        "league": { "id": null, "name": "Titan League 25", "iconUrl": null }, "builderBaseLeague": null,
+        "troops": [entity("home:troop:barbarian", "Barbarian", 3), entity("home:troop:archer", "Archer", 1),
+                   entity("home:troop:new_troop", "New Troop", 2)],
+        "heroes": [entity("home:hero:archer_queen", "Archer Queen", 4)], "spells": [], "pets": [],
+        "equipment": [entity("home:equipment:frozen_arrow", "Frozen Arrow", 2)],
+    });
+    for (key, value) in changes.as_object().unwrap() {
+        answer[key] = value.clone();
+    }
+    answer
+}
+
+fn official(dir: &Dir, answer: &Value, now_ms: i64) -> official::Saved {
+    let player = official::parse(&answer.to_string(), "#P0Y8").unwrap();
+    db::write(&dir.d(), |c| official::save(c, "#P0Y8", &player, now_ms)).unwrap()
+}
+
+#[test]
+fn official_answers_are_checked_as_a_whole() {
+    let parses = |a: Value| official::parse(&a.to_string(), "#P0Y8").is_some();
+    assert!(parses(answer(json!({}))));
+    // The tag as the backend may write it, and what a newer backend may add.
+    assert!(parses(answer(json!({ "tag": "poy8", "new": [1] }))));
+    for wrong in [
+        json!({ "tag": "#2PP" }),
+        json!({ "name": " " }),
+        json!({ "trophies": null }),
+        json!({ "trophies": -1 }),
+        json!({ "townHallLevel": 0 }),
+        json!({ "heroes": null }),
+        json!({ "heroes": [{ "catalogId": "home:hero:archer_queen", "name": "Archer Queen", "type": "hero", "village": "home" }] }),
+        json!({ "clan": { "tag": "#2PP" } }),
+    ] {
+        assert!(!parses(answer(wrong.clone())), "{wrong}");
+    }
+    assert!(official::parse("<html>", "#P0Y8").is_none());
+}
+
+#[test]
+fn official_snapshots_are_kept_when_something_changed_and_for_90_days() {
+    use official::Saved;
+    const DAY: i64 = 86_400_000;
+    let dir = Dir::new("snapshots");
+    dir.catalog(CATALOG, "\"one\"").unwrap();
+    let now = db::now_ms();
+    // Without the profile nothing is kept.
+    assert_eq!(official(&dir, &answer(json!({})), now), Saved::Gone);
+    assert_eq!(dir.count("official_snapshots"), 0);
+
+    dir.import(&export(json!({ "heroes": [{ "data": 28000001, "lvl": 3 }] })));
+    assert_eq!(official(&dir, &answer(json!({})), now - 100 * DAY), Saved::New);
+    let mut turned = answer(json!({}));
+    turned["troops"].as_array_mut().unwrap().reverse();
+    assert_eq!(official(&dir, &turned, now - 95 * DAY), Saved::Same);
+    assert_eq!((dir.count("official_snapshots"), dir.count("official_entities")), (1, 5));
+    let fetched = || -> Vec<i64> {
+        db::with(&dir.d(), |o| {
+            o.conn.prepare("SELECT fetched_ms FROM official_snapshots ORDER BY id")?.query_map([], |r| r.get(0))?.collect()
+        })
+        .unwrap()
+    };
+    // The newest stays however old it is, and goes once there is a newer one.
+    assert_eq!(fetched(), [now - 95 * DAY]);
+    assert_eq!(official(&dir, &answer(json!({ "trophies": 500 })), now - 89 * DAY), Saved::New);
+    assert_eq!(fetched(), [now - 95 * DAY, now - 89 * DAY]);
+    // Back to what it once was is a change too.
+    assert_eq!(official(&dir, &answer(json!({})), now), Saved::New);
+    assert_eq!(fetched(), [now - 89 * DAY, now]);
+    assert_eq!(dir.count("official_entities"), 10);
+    let profiles: Value = serde_json::from_str(&Profiles::list(dir.d())).unwrap();
+    assert_eq!(profiles[0]["name"], "Vega");
+}
+
+#[test]
+fn official_levels_show_and_the_exports_stay() {
+    let dir = Dir::new("official-levels");
+    dir.catalog(CATALOG, "\"one\"").unwrap();
+    let units = json!({
+        "buildings": [{ "data": 1000001, "lvl": 14 }, { "data": 1000007, "lvl": 3 }],
+        "units": [{ "data": 4000000, "lvl": 2, "timer": 90000 }],
+        "heroes": [{ "data": 28000001, "lvl": 3 }],
+    });
+    dir.import(&export(units.clone()));
+    let find = |name: &str| dir.rows(false, "army", name).into_iter().find(|r| r["name"] == name);
+    let barbarian = find("Barbarian").unwrap();
+    assert_eq!((&barbarian["level"], &barbarian["state"], &barbarian["exportedLevel"]), (&json!(2), &json!("running"), &Value::Null));
+    assert!(find("Archer").is_none());
+
+    // Fetched before the export: its levels are the newer ones, but the stats show.
+    let now = db::now_ms();
+    official(&dir, &answer(json!({})), now - 40 * 86_400_000);
+    assert_eq!(find("Barbarian").unwrap()["level"], 2);
+    let overview = || -> Value { serde_json::from_str(&super::Overview::get(dir.d(), false)).unwrap() };
+    assert_eq!((&overview()["stats"]["clan"], overview()["timers"].as_array().unwrap().len()), (&json!("Night Owls"), 1));
+
+    official(&dir, &answer(json!({})), now);
+    // The Laboratory finished early: the timer is over, and its reminder does not come.
+    let barbarian = find("Barbarian").unwrap();
+    assert_eq!((&barbarian["level"], &barbarian["exportedLevel"]), (&json!(3), &json!(2)));
+    assert_ne!(barbarian["state"], "running");
+    assert_eq!(overview()["timers"], json!([]));
+    db::with(&dir.d(), |o| o.conn.execute("UPDATE timers SET reminder = 1", [])).unwrap();
+    assert!(plan(&dir).is_empty());
+    // Unlocked since the export.
+    let archer = find("Archer").unwrap();
+    assert_eq!((&archer["level"], &archer["exportedLevel"]), (&json!(1), &Value::Null));
+    let heroes: Value =
+        serde_json::from_str(&Upgrades::heroes(dir.d(), false, "upgrading".into(), ALL.into())).unwrap();
+    assert_eq!((&heroes["heroes"][0]["level"], &heroes["heroes"][0]["exportedLevel"]), (&json!(4), &json!(3)));
+    assert_eq!((&heroes["equipment"][0]["name"], &heroes["equipment"][0]["level"]), (&json!("Frozen Arrow"), &json!(2)));
+    // A timer can be started for one that no import has.
+    assert_ne!(dir.start(archer["id"].as_str().unwrap()), Value::Null);
+    assert_eq!(find("Archer").unwrap()["state"], "running");
+    // The export itself is unchanged.
+    let kept: i64 = db::with(&dir.d(), |o| {
+        o.conn.query_row("SELECT level FROM imported_entities WHERE data_id = 28000001", [], |r| r.get(0))
+    })
+    .unwrap();
+    assert_eq!(kept, 3);
+}
+
+#[test]
+fn an_official_level_below_the_exports_does_not_show() {
+    let dir = Dir::new("official-below");
+    dir.catalog(CATALOG, "\"one\"").unwrap();
+    dir.import(&export(json!({ "buildings": [{ "data": 1000001, "lvl": 15 }], "heroes": [{ "data": 28000001, "lvl": 5 }] })));
+    official(&dir, &answer(json!({})), db::now_ms());
+    let heroes: Value =
+        serde_json::from_str(&Upgrades::heroes(dir.d(), false, "upgrading".into(), ALL.into())).unwrap();
+    assert_eq!((&heroes["heroes"][0]["level"], &heroes["heroes"][0]["exportedLevel"]), (&json!(5), &Value::Null));
+}

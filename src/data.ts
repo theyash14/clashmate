@@ -1,0 +1,393 @@
+import { computed, signal } from "nsh";
+import { History, Licenses, Overview as Overviews, PlayerData, Profiles, Reminders, Settings, Upgrades } from "clashmate-nsh-native";
+import process from "process";
+
+/** The app's private directory, where Rust keeps the SQLite files. */
+export const dataDir = process.dataDir ?? "";
+
+export const TABS = [
+  { id: "defenses", title: "Defenses" },
+  { id: "resources", title: "Resources" },
+  { id: "army", title: "Army" },
+  { id: "traps", title: "Traps" },
+  { id: "walls", title: "Walls" },
+] as const;
+export type Tab = (typeof TABS)[number]["id"];
+
+export interface Upgrade {
+  id: string;
+  name: string;
+  level: number;
+  /** The export's level, when `level` comes from the official data and is another one. */
+  exportedLevel: number | null;
+  /** The level it goes to, `null` at the maximum of the hall. */
+  next: number | null;
+  /** The most the hall allows; `null` for helpers. */
+  hallMax: number | null;
+  art: string | null;
+  cost: number | null;
+  /** What it costs, such as "Builder gold". */
+  resource: string | null;
+  resourceArt: string | null;
+  seconds: number | null;
+  /** `queued` waits for a busy Laboratory or Pet House; `ready` is a hero whose timer is over. */
+  state: "ready" | "running" | "available" | "queued" | "locked" | "helper" | "max";
+  /** What keeps it from being upgraded, or that it is done. */
+  reason: string | null;
+  /** Why it has no timer to start. */
+  note: string | null;
+  canStart: boolean;
+  copies: number;
+  /** A builder does it, not the Laboratory or Pet House. */
+  usesBuilder: boolean;
+  /** When its timer ends, in Unix seconds; `null` without one. */
+  endsAt: number | null;
+  /** Its timer came with the import. */
+  imported: boolean;
+  /** Its timer, `null` without one. */
+  timer: number | null;
+  /** A notification comes when the timer ends. */
+  reminder: boolean;
+  /** Its hero and what the next level costs; `null` for everything else. */
+  equipment: { hero: string | null; costs: { name: string; amount: number; art: string | null }[] } | null;
+  /** The heading it stands under. */
+  section: Section;
+}
+
+export type Section = Tab | "troops" | "darkTroops" | "spells" | "sieges" | "pets" | "armyBuildings" | "helpers" | "heroes" | "equipment" | "results";
+
+/** A tab of the Upgrades screen, or the matches of a search. */
+export interface UpgradePage {
+  rows: Upgrade[];
+  /** The Laboratory or Star Laboratory of the Army tab; its `timer` is `null` while it is free. */
+  lab: Queue | null;
+  /** The Pet House, on the Army tab of a village with pets. */
+  pets: Queue | null;
+  /** On the Walls tab: all of them, whatever the filter shows. */
+  walls: { maxed: number; total: number } | null;
+}
+export interface Queue {
+  timer: Timer | null;
+}
+
+export type Sort = "upgrading" | "time" | "cost" | "name";
+export type Show = "upgrading" | "available" | "maxed";
+/** The order of a list and the states it shows. */
+export interface Arrangement<S extends string = Sort, F extends string = Show> {
+  sort: S;
+  show: F[];
+}
+
+export interface Level {
+  level: number;
+  cost: number | null;
+  /** What it costs, such as "Builder gold". */
+  resource: string | null;
+  resourceArt: string | null;
+  seconds: number | null;
+  /** What it needs first. */
+  lock: string | null;
+}
+
+/** The village of the newest import. */
+export interface Village {
+  tag: string;
+  name: string;
+  /** When the game made the export, in Unix seconds. */
+  exportedAt: number;
+  townHall: number | null;
+  builderHall: number | null;
+  hallArt: string | null;
+  /** A whole URL, unlike the paths of the game data. */
+  leagueIcon: string | null;
+  /** `false` until the game data was downloaded: the rows need it. */
+  catalogReady: boolean;
+  /** Items that are not in the game data. */
+  unresolved: { type: string; dataId: number; builder: boolean }[];
+}
+
+/** A profile on the device. */
+export interface Profile {
+  tag: string;
+  name: string;
+  townHall: number | null;
+  hallArt: string | null;
+  /** When the game made its newest export, in Unix seconds. */
+  exportedAt: number | null;
+  /** The one the app shows. */
+  active: boolean;
+}
+
+/** An import, or an upgrade that finished between two of them. */
+export interface HistoryEntry {
+  key: string;
+  kind: "import" | "builder" | "lab" | "hero" | "pet" | "other";
+  /** `null` for an import. */
+  name: string | null;
+  from: number | null;
+  to: number | null;
+  /** How many copies finished this level alike. */
+  copies: number;
+  /** Unix seconds; without `timed` only its day is known, that of the later import. */
+  at: number;
+  timed: boolean;
+  art: string | null;
+  import: number | null;
+  townHall: number | null;
+  /** There is an import before this one. */
+  comparable: boolean;
+  /** The newest import, which the other screens show. */
+  current: boolean;
+}
+
+interface ImportSide {
+  at: number;
+  townHall: number | null;
+  builderHall: number | null;
+  experience: number | null;
+  trophies: number | null;
+}
+/** `[level, copies]`, lowest first; empty for what was not owned. */
+export type Copies = [level: number | null, copies: number][];
+export interface Comparison {
+  before: ImportSide;
+  after: ImportSide;
+  changes: { name: string; before: Copies; after: Copies }[];
+}
+
+/** An export that was read, before it is saved. */
+export interface Review {
+  token: number;
+  tag: string;
+  name: string;
+  newProfile: boolean;
+  alreadySaved: boolean;
+  /** A newer export of the profile is saved: that one stays on screen. */
+  older: boolean;
+  exportedAt: number;
+  townHall: number | null;
+  builderHall: number | null;
+  hallArt: string | null;
+  /** What it raises over the newest import; empty for a new profile or an older export. */
+  heroes: { name: string; from: number; to: number }[];
+  /** How many other items gain levels. */
+  others: number;
+  timers: { name: string; level: number | null; endsAt: number | null; queue: "builder" | "lab" | "pet" }[];
+  catalogReady: boolean;
+  unknown: { type: string; dataId: number }[];
+  warnings: string[];
+}
+
+export interface Timer {
+  id: number;
+  name: string;
+  /** The name after what does the upgrade: "Lab · Electro Dragon". */
+  title: string;
+  from: number | null;
+  to: number | null;
+  /** Unix seconds. */
+  endsAt: number;
+  /** How long the whole upgrade takes, `null` when the game data does not say. */
+  seconds: number | null;
+  hallMax: number | null;
+  art: string | null;
+  /** It came with the import, which alone changes or removes it. */
+  imported: boolean;
+  reminder: boolean;
+}
+
+export interface Overview {
+  hall: number | null;
+  /** `total` is `null` when it is not known, `nextFree` when none is busy; Unix seconds. */
+  /** `ask`: the import lists no builders, so the player can say how many there are. */
+  builders: { busy: number; total: number | null; ask: boolean; nextFree: number | null };
+  /** The finished ones first, then the soonest. */
+  timers: Timer[];
+  /** Of all categories together. */
+  percent: number | null;
+  categories: {
+    id: "defenses" | "army" | "heroes";
+    current: number;
+    maximum: number;
+    percent: number;
+    running: number;
+    daysLeft: number | null;
+  }[];
+  /** `null` without a snapshot of the official data. */
+  stats: {
+    updatedAt: number;
+    trophies: number;
+    league: string | null;
+    bestTrophies: number | null;
+    clan: string | null;
+    warStars: number | null;
+    capitalGold: number | null;
+    warOptedIn: boolean | null;
+  } | null;
+}
+
+export function parse<T>(json: string): T {
+  const value: T | { error: string } = JSON.parse(json);
+  if (value && typeof value === "object" && "error" in value) throw new Error(value.error);
+  return value as T;
+}
+
+/** Raised after every write, so that what was read from SQLite is read again. */
+const version = signal(0);
+export const revision = () => version();
+export const changed = () => version.update((n) => n + 1);
+
+/** The imported village, `null` before the first import. */
+export const village = computed(() => {
+  version();
+  return parse<Village | null>(PlayerData.village(dataDir));
+});
+
+/** The first added on top. */
+export const profiles = computed(() => {
+  version();
+  return parse<Profile[]>(Profiles.list(dataDir));
+});
+export const selectProfile = (tag: string) => check(Profiles.select(dataDir, tag));
+/** With its imports, timers and history. Its reminders go too: they follow every change. */
+export const deleteProfile = (tag: string) => check(Profiles.delete(dataDir, tag));
+
+/** Every one, with its imports, timers and history. The game data and the settings stay. */
+export const deleteAllProfiles = () => check(Profiles.deleteAll(dataDir));
+
+export type Theme = "system" | "light" | "dark";
+/** The appearance the player chose. */
+export const theme = () => {
+  version();
+  return Settings.theme(dataDir) as Theme;
+};
+export const setTheme = (to: Theme) => check(Settings.setTheme(dataDir, to));
+
+/** Of the packages the app ships, apart from the icons and the font. */
+export const licenses = () => parse<{ id: string; title: string; packages: number }[]>(Licenses.list());
+export const licenseTexts = (id: string) => parse<{ packages: string; text: string }[]>(Licenses.texts(id));
+
+/** Newest first, of the profile that is shown. */
+export const history = async () => parse<HistoryEntry[]>(await History.list(dataDir));
+/** With the import before it; `null` for the first. */
+export const compareImport = (id: number) => parse<Comparison | null>(History.compare(dataDir, id));
+/** Never the newest one: the other screens show it. */
+export const deleteImport = (id: number) => check(History.delete(dataDir, id));
+
+export function overview(builderBase: boolean) {
+  version();
+  return parse<Overview | null>(Overviews.get(dataDir, builderBase));
+}
+export const setBuilders = (total: number) => check(Overviews.setBuilders(dataDir, total));
+
+export function listUpgrades(builderBase: boolean, tab: Tab, search: string, by: Arrangement) {
+  version();
+  return parse<UpgradePage>(Upgrades.list(dataDir, builderBase, tab, search, by.sort, by.show.join()));
+}
+export function listHeroes(builderBase: boolean, by: Arrangement) {
+  version();
+  return parse<{ heroes: Upgrade[]; equipment: Upgrade[] }>(Upgrades.heroes(dataDir, builderBase, by.sort, by.show.join()));
+}
+export const levelsAfter = (u: Upgrade) => parse<Level[]>(Upgrades.path(dataDir, u.id));
+
+function check(error: string) {
+  if (error) throw new Error(error);
+  changed();
+}
+/** The upgrades a timer can be started for by hand, by name. */
+export function timerChoices(builderBase: boolean) {
+  version();
+  return parse<Upgrade[]>(Upgrades.choices(dataDir, builderBase));
+}
+/** With the seconds that are left, and whether a reminder comes at the end. What `removeTimer` takes to undo it, `null` when the upgrade cannot have a timer now. */
+export function startTimer(id: string, seconds: number, remind: boolean) {
+  const started = parse<string | null>(Upgrades.start(dataDir, id, seconds));
+  if (started && remind) check(Reminders.set(dataDir, Number(started.slice(1)), true));
+  changed();
+  return started;
+}
+export const removeTimer = (id: string) => check(Upgrades.stop(dataDir, id));
+
+/** Reads an export without saving it; rejects with what is wrong with it. Never log the text: it is private. */
+export const reviewImport = async (json: string) => parse<Review>(await PlayerData.review(dataDir, json));
+export async function saveImport(token: number) {
+  await PlayerData.save(dataDir, token);
+  changed();
+}
+export const discardImport = () => PlayerData.discard();
+
+const ASSETS = "https://assets.clashk.ing/";
+export const artUrl = (path: string) => ASSETS + path;
+
+/** "99,999", then "350.5K" and "1.5M", as in ClashMate. */
+export function amount(n: number): string {
+  if (n < 100_000) return String(n).replace(/\B(?=(\d{3})+$)/g, ",");
+  if (n < 1_000_000) return `${Math.floor(n / 100) / 10}K`;
+  return `${(n / 1_000_000).toFixed(1).replace(".0", "")}M`;
+}
+
+/** Seconds as "14d 12h", "5h 30m" or "45m". */
+export function duration(seconds: number): string {
+  const minutes = Math.ceil(seconds / 60);
+  const d = Math.floor(minutes / 1440);
+  const h = Math.floor(minutes / 60) % 24;
+  if (d) return h ? `${d}d ${h}h` : `${d}d`;
+  const m = minutes % 60;
+  if (h) return m ? `${h}h ${m}m` : `${h}h`;
+  return `${m}m`;
+}
+
+/** The same for a screen reader: "14 days 12 hours". */
+export function spokenDuration(seconds: number): string {
+  const units: Record<string, string> = { d: "day", h: "hour", m: "minute" };
+  return duration(seconds).replace(/(\d+)([dhm])/g, (_, n: string, unit: string) => `${n} ${units[unit]}${n === "1" ? "" : "s"}`);
+}
+
+/** "just now", "5 min ago", "3 hours ago", "2 days ago" or, from 14 days on, "2 weeks ago". */
+export function age(at: number, now: number): string {
+  const minutes = Math.floor((now - at) / 60);
+  const ago = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"} ago`;
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 1440) return ago(Math.floor(minutes / 60), "hour");
+  const days = Math.floor(minutes / 1440);
+  return days < 14 ? ago(days, "day") : ago(Math.floor(days / 7), "week");
+}
+
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+/** "Today", "Yesterday", "Wed, 16 Dec", or with its year when that is another one. */
+export function dayTitle(at: number, now: number): string {
+  const day = (seconds: number, back = 0) => {
+    const d = new Date(seconds * 1000);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() - back).getTime();
+  };
+  if (day(at) === day(now)) return "Today";
+  if (day(at) === day(now, 1)) return "Yesterday";
+  const { weekday, day: date } = moment(at);
+  const year = new Date(at * 1000).getFullYear();
+  return `${weekday}, ${date}${year === new Date(now * 1000).getFullYear() ? "" : ` ${year}`}`;
+}
+
+/** "Wed", "23 Dec" and "15:36" in the device's time zone. */
+export function moment(at: number) {
+  const d = new Date(at * 1000);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return { weekday: DAYS[d.getDay()], day: `${d.getDate()} ${MONTHS[d.getMonth()]}`, time: `${two(d.getHours())}:${two(d.getMinutes())}` };
+}
+
+/** "10:05" today, else "22 Dec", with its year when that is another one. */
+export function updated(at: number, now: number): string {
+  const { day, time } = moment(at);
+  const title = dayTitle(at, now);
+  if (title === "Today") return time;
+  const year = new Date(at * 1000).getFullYear();
+  return year === new Date(now * 1000).getFullYear() ? day : `${day} ${year}`;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "22 Dec 2026, 16:30" in the device's time zone. */
+export function date(at: number): string {
+  const d = new Date(at * 1000);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${two(d.getHours())}:${two(d.getMinutes())}`;
+}

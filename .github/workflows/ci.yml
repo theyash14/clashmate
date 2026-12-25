@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  pull_request:
+    paths-ignore: ["**.md"]
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Smaller builds, so that they fit in the cache.
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
+jobs:
+  test:
+    name: Check and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: "0.11.0"
+      - name: Cache Rust builds
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            .nsh
+            target
+            ext/clashmate-nsh-native/target
+            modules/nsh-alarms/target
+          key: test-0.11.0-${{ hashFiles('nsh.lock', 'rust.lock', 'ext/*/Cargo.lock', 'modules/*/Cargo.lock') }}
+      # NSH keeps these versions out of Git, and a build from nothing would take newer ones.
+      - name: Use the library versions in rust.lock
+        run: |
+          mkdir -p .nsh/rust .nsh/rust-describe
+          cp rust.lock .nsh/rust/Cargo.lock
+          cp rust.lock .nsh/rust-describe/Cargo.lock
+      - run: nsh check
+      - run: nsh test --junit test-results.xml
+      - name: Keep the test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: test-results.xml
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # The tests don't compile the code that only Android runs, such as the alarms.
+  android:
+    name: Build for Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: "0.11.0"
+          components: android
+      - name: Cache Rust builds
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            .nsh
+            target
+          key: android-0.11.0-${{ hashFiles('nsh.lock', 'rust.lock', 'ext/*/Cargo.lock', 'modules/*/Cargo.lock') }}
+      # NSH keeps these versions out of Git, and a build from nothing would take newer ones.
+      - name: Use the library versions in rust.lock
+        run: |
+          mkdir -p .nsh/rust .nsh/rust-describe
+          cp rust.lock .nsh/rust/Cargo.lock
+          cp rust.lock .nsh/rust-describe/Cargo.lock
+      - name: Install the Android platforms and Rust target
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "platforms;android-36" > /dev/null
+          rustup target add aarch64-linux-android
+      - run: nsh package --target android --abi arm64-v8a
+        env:
+          # Nobody installs this build, so it skips the slow step that makes a release small.
+          CARGO_PROFILE_RUNNER_LTO: "off"
+          CARGO_PROFILE_RUNNER_CODEGEN_UNITS: "16"
+      - name: Check the files a release takes
+        run: ls -l ".nsh/out/ClashMate Dev.apk" .nsh/rust-describe/android-release/symbols/arm64-v8a/libnsh.so

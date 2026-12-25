@@ -1,0 +1,322 @@
+import { cleanup, computed, createAnimatedValue, effect, safeArea, Scroll, signal, Text, View, type ScrollRef, type Signal } from "nsh";
+import { ChevronDown, ClipboardPaste, History, Info, Settings as SettingsIcon } from "nsh-icon-lucide";
+import { catalogPhase, syncCatalog } from "./catalog";
+import { BuilderStrip, Outdated } from "./BuilderStrip";
+import { FocusCard } from "./FocusCard";
+import { Action, IconButton, Note, VillageSwitch } from "./controls";
+import { amount, artUrl, changed, dayTitle, duration, moment, overview, spokenDuration, updated, village, type Overview, type Tab } from "./data";
+import { Artwork, createArtwork, Icon } from "./Icon";
+import { failureText, officialState, refreshOfficial } from "./player";
+import { SwitchProfileSheet } from "./ProfileSheets";
+import { ProgressChart } from "./ProgressChart";
+import { PULL, RefreshIndicator } from "./RefreshIndicator";
+import { colors, radius, ripple, type } from "./theme";
+import { largeText, pageGutter, twoColumns } from "./layout";
+import { TimerRow } from "./TimerRow";
+
+/** The timers that show before "View all". */
+const FIRST_TIMERS = 4;
+const seconds = () => Math.floor(Date.now() / 1000);
+
+/** Builders, timers, progress and official stats of one village. */
+export function OverviewScreen(props: {
+  builderBase: Signal<boolean>;
+  onImport: () => void;
+  onSettings: () => void;
+  onHistory: () => void;
+  onDetails: (page: Tab | "heroes") => void;
+  onTimers: () => void;
+}) {
+  const hasBuilderBase = computed(() => (village()?.builderHall ?? null) !== null);
+  const builderBase = computed(() => props.builderBase() && hasBuilderBase());
+  const data = computed(() => overview(builderBase()));
+  const switching = signal(false);
+  let scroll: ScrollRef | undefined;
+  // The other village starts at its top.
+  effect(() => {
+    builderBase();
+    scroll?.scrollTo({ y: 0, animated: false });
+  });
+
+  const league = createArtwork(() => village()?.leagueIcon ?? null);
+  /** The league's icon, or the Town Hall until there is one. */
+  const avatar = computed(() => {
+    const hall = village()?.hallArt;
+    return league.url() ?? (hall ? artUrl(hall) : null);
+  });
+
+  const pull = createAnimatedValue(0);
+  /** Only a pull shows its mark: the refresh when the app opens stays quiet. */
+  const pulled = signal(false);
+  const refresh = () => {
+    const tag = village()?.tag;
+    if (!tag) return;
+    pulled.set(true);
+    void refreshOfficial(tag).then(() => pulled.set(false));
+  };
+
+  const now = signal(seconds());
+  const clock = setInterval(() => {
+    const before = now();
+    now.set(seconds());
+    // A finished timer frees its builder.
+    if (data()?.timers.some((t) => t.endsAt > before && t.endsAt <= now())) changed();
+  }, 1000);
+  cleanup(() => clearInterval(clock));
+
+  const hallName = computed(() => (data()?.hall ? `${builderBase() ? "Builder" : "Town"} Hall ${data()?.hall}` : ""));
+
+  return (
+    <View style={{ flex: 1, paddingTop: safeArea().top }}>
+      <View style={{ minHeight: 64, flexDirection: "row", alignItems: "center", paddingHorizontal: pageGutter(1040) - 12 }}>
+        <View
+          role="button"
+          accessibilityLabel={`Switch profile, ${village()?.name ?? "none yet"}`}
+          onPress={() => switching.set(true)}
+          android={ripple()}
+          style={{ flexShrink: 1, minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12, borderRadius: radius.lg }}
+        >
+          <If when={village()}>
+            <Artwork url={avatar()} size={40} corner={radius.md} bare />
+          </If>
+          <View style={{ flexShrink: 1 }}>
+            <Text maxFontSizeMultiplier={1.4} style={[type.titleLarge, { color: colors().textHigh, numberOfLines: 1 }]}>{village()?.name ?? "ClashMate"}</Text>
+            <If when={hallName()}>
+              <Text maxFontSizeMultiplier={1.4} style={[type.bodySmall, { color: colors().textMedium, numberOfLines: 1 }]}>{hallName()}</Text>
+            </If>
+          </View>
+          <Icon icon={ChevronDown} tone="medium" size={20} />
+        </View>
+        <View style={{ flex: 1 }} />
+        <IconButton icon={History} label="History" onPress={props.onHistory} />
+        <IconButton icon={SettingsIcon} label="Settings" onPress={props.onSettings} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Scroll
+          ref={(node) => (scroll = node)}
+          testID="overview"
+          style={{ flex: 1 }}
+          contentStyle={{ paddingHorizontal: pageGutter(1040), paddingBottom: 24, gap: 24 }}
+          refreshing={pulled()}
+          onRefresh={village() ? refresh : undefined}
+          pullValue={pull}
+          refreshIndicator={{ height: PULL }}
+        >
+          <If when={village()} else={<Welcome onImport={props.onImport} />}>
+            <Outdated now={now()} />
+            <If when={hasBuilderBase()}>
+              <VillageSwitch builderBase={builderBase()} onChange={(on) => props.builderBase.set(on)} />
+            </If>
+            {/* The stats stand under the timers when there are two columns, else after the progress. */}
+            <View style={{ flexDirection: twoColumns() ? "row" : "column", gap: 24 }}>
+              <View style={{ flex: twoColumns() ? 1 : undefined, gap: 24 }}>
+                <If when={data()}>
+                  {(d) => (
+                    <View style={{ gap: 12 }}>
+                      <BuilderStrip builders={d().builders} now={now()} below={d().timers[0]?.endsAt ?? null} />
+                      <If when={d().timers[0]}>{(timer) => <Next timer={timer()} now={now()} onOpen={props.onTimers} />}</If>
+                      <If when={d().timers.length > 1}>
+                        <Timers timers={d().timers} now={now()} onAll={props.onTimers} />
+                      </If>
+                    </View>
+                  )}
+                </If>
+                <If when={twoColumns()}>
+                  <Stats stats={data()?.stats ?? null} now={now()} />
+                </If>
+              </View>
+              <View style={{ flex: twoColumns() ? 1 : undefined }}>
+                <SectionHeader
+                  title="Progress"
+                  detail=""
+                  action="Details"
+                  onAction={() => props.onDetails("defenses")}
+                />
+                <If when={village()?.catalogReady === false}>
+                  <If when={catalogPhase() !== "loading"} else={<Placeholder label="Downloading game data" rows={4} art={72} />}>
+                    <Text style={[type.bodyMedium, { color: colors().textMedium }]}>
+                      Your import is saved. Progress shows here once the game data has downloaded.
+                    </Text>
+                    <Action label="Download game data" onPress={() => void syncCatalog(true)} />
+                  </If>
+                </If>
+                <If when={data()?.categories.length}>
+                  <ProgressChart categories={data()?.categories ?? []} percent={data()?.percent ?? 0} of={`${village()?.tag} ${builderBase()}`} onDetails={props.onDetails} />
+                </If>
+              </View>
+            </View>
+            <If when={!twoColumns()}>
+              <Stats stats={data()?.stats ?? null} now={now()} />
+            </If>
+          </If>
+        </Scroll>
+        <RefreshIndicator pull={pull} refreshing={pulled()} />
+      </View>
+      <SwitchProfileSheet
+        open={switching()}
+        onClose={() => switching.set(false)}
+        onAdd={() => {
+          switching.set(false);
+          props.onImport();
+        }}
+      />
+    </View>
+  );
+}
+
+/** Where rows are on their way for the first time. */
+function Placeholder(props: { label: string; rows: number; art: number }) {
+  const bar = (width: number) => (
+    <View style={{ width, height: 12, borderRadius: radius.full, backgroundColor: colors().surface2 }} />
+  );
+  return (
+    <View
+      role="progressbar"
+      accessibilityLabel={props.label}
+      style={{ gap: 16, padding: 16, borderRadius: radius.xl, backgroundColor: colors().surface1 }}
+    >
+      <Each of={Array.from({ length: props.rows }, (_, i) => i)} key={(i) => i}>
+        {() => (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <View style={{ width: props.art, height: props.art, borderRadius: radius.md, backgroundColor: colors().surface2 }} />
+            <View style={{ flex: 1, gap: 8 }}>
+              {bar(160)}
+              {bar(96)}
+            </View>
+          </View>
+        )}
+      </Each>
+    </View>
+  );
+}
+
+/** For a profile without any import, as one moved from the Kotlin app can be. */
+function Welcome(props: { onImport: () => void }) {
+  return (
+    <View style={{ gap: 16 }}>
+      <Text role="header" style={[type.headlineLarge, { color: colors().textHigh }]}>No player data yet</Text>
+      <Text style={[type.bodyMedium, { color: colors().textMedium }]}>
+        Copy your player data in the game, then import it to see your builders, timers and progress.
+      </Text>
+      <Action icon={ClipboardPaste} label="Import player data" primary onPress={props.onImport} />
+    </View>
+  );
+}
+
+function SectionHeader(props: { title: string; detail: string; action?: string | null; onAction?: () => void }) {
+  return (
+    <View style={{ minHeight: 48, flexDirection: "row", flexWrap: largeText() ? "wrap" : "nowrap", alignItems: "center", gap: 8 }}>
+      <Text role="header" style={[type.titleMedium, { flexShrink: 1, color: colors().textHigh }]}>{props.title}</Text>
+      <Text style={[type.numeralSmall, { flexGrow: 1, flexShrink: 1, color: colors().textLow }]}>{props.detail}</Text>
+      <If when={props.action}>
+        {(action) => (
+          <View role="button" accessibilityLabel={`${action()}, ${props.title}`} onPress={props.onAction} activeStyle={{ opacity: 0.6 }} style={{ minHeight: 48, paddingLeft: 12, justifyContent: "center" }}>
+            <Text style={[type.labelLarge, { color: colors().accent }]}>{action()}</Text>
+          </View>
+        )}
+      </If>
+    </View>
+  );
+}
+
+/** What finishes first, or already has: the one thing that stands out on the page. */
+function Next(props: { timer: Overview["timers"][number]; now: number; onOpen: () => void }) {
+  const ready = computed(() => props.timer.endsAt <= props.now);
+  const step = computed(() => (props.timer.from === null ? "" : `Level ${props.timer.from} → ${props.timer.to}`));
+  const left = computed(() => duration(props.timer.endsAt - props.now));
+  const when = computed(() => {
+    const { time } = moment(props.timer.endsAt);
+    const day = dayTitle(props.timer.endsAt, props.now);
+    return `${day === "Today" ? "Today" : moment(props.timer.endsAt).day} at ${time}`;
+  });
+  return (
+    <FocusCard
+      label={ready() ? "Finished" : "Next to finish"}
+      time={ready() ? "Ready" : left()}
+      ready={ready()}
+      title={props.timer.title}
+      detail={[step(), ready() ? "" : when()].filter(Boolean).join(" · ")}
+      art={props.timer.art}
+      endsAt={props.timer.endsAt}
+      seconds={props.timer.seconds}
+      now={props.now}
+      accessibilityLabel={`${ready() ? "Finished" : "Next to finish"}: ${props.timer.title}, ${step()}. ${ready() ? "Ready" : `${spokenDuration(props.timer.endsAt - props.now)} left`}`}
+      onPress={props.onOpen}
+    />
+  );
+}
+
+/** The timers after the first. */
+function Timers(props: { timers: Overview["timers"]; now: number; onAll: () => void }) {
+  return (
+    <View>
+      <SectionHeader title="Also running" detail={`${props.timers.length - 1}`} action={props.timers.length > FIRST_TIMERS ? "View all" : null} onAction={props.onAll} />
+      <Each of={props.timers.slice(1, FIRST_TIMERS)} key={(t) => t.id}>
+        {(t, i) => (
+          <View style={{ borderTopWidth: i() > 0 ? 1 : 0, borderColor: colors().outlineSubtle }}>
+            <TimerRow timer={t()} now={props.now} />
+          </View>
+        )}
+      </Each>
+    </View>
+  );
+}
+
+function Stats(props: { stats: Overview["stats"]; now: number }) {
+  const rows = computed(() => {
+    const s = props.stats;
+    if (!s) return [];
+    const row = (label: string, value: string | null, detail: string | null = null) => ({ label, value, detail });
+    const number = (n: number | null) => (n === null ? null : amount(n));
+    return [
+      row("Trophies", number(s.trophies), s.league),
+      row("Best trophies", number(s.bestTrophies)),
+      row("Clan", s.clan),
+      row("War stars", number(s.warStars)),
+      row("Capital gold given", number(s.capitalGold)),
+      row("Clan war", s.warOptedIn === null ? null : s.warOptedIn ? "Opted in" : "Opted out"),
+    ].filter((r) => r.value !== null);
+  });
+  return (
+    <View style={{ gap: 12 }}>
+      <SectionHeader
+        title="Player stats"
+        detail={!props.stats ? "" : officialState().loading ? "Refreshing" : `Updated ${updated(props.stats.updatedAt, props.now)}`}
+        action={officialState().loading ? null : "Refresh"}
+        onAction={() => {
+          const tag = village()?.tag;
+          if (tag) void refreshOfficial(tag);
+        }}
+      />
+      <If
+        when={props.stats}
+        else={
+          <If when={!officialState().loading} else={<Placeholder label="Loading official stats" rows={3} art={40} />}>
+            <Note
+              icon={Info}
+              text={((f) => (f ? failureText(f) : "No stats yet."))(officialState().failure)}
+            />
+          </If>
+        }
+      >
+        <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+          <Each of={rows()} key={(r) => r.label}>
+            {(r) => (
+              <View
+                accessible
+                accessibilityLabel={[r().label, r().value, r().detail].filter(Boolean).join(", ")}
+                style={{ width: largeText() ? "100%" : "50%", gap: 2, paddingVertical: 12, paddingRight: 12, borderTopWidth: 1, borderColor: colors().outlineSubtle }}
+              >
+                <Text style={[type.bodySmall, { color: colors().textMedium }]}>{r().label}</Text>
+                <Text style={[type.numeralMedium, { color: colors().textHigh }]}>{r().value}</Text>
+                <If when={r().detail}>
+                  {(detail) => <Text style={[type.bodySmall, { color: colors().textMedium }]}>{detail()}</Text>}
+                </If>
+              </View>
+            )}
+          </Each>
+        </View>
+      </If>
+    </View>
+  );
+}

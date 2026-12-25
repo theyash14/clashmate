@@ -1,0 +1,256 @@
+//! The Overview screen of one village: the rules of ClashMate's `OverviewViewModel` and
+//! `BuilderOccupancy`. Official stats come from the newest snapshot.
+
+use std::collections::HashSet;
+
+use rusqlite::{Connection, OptionalExtension, params};
+use serde::Serialize;
+
+use super::{Queue, Village, ends_at, queue, tab};
+use crate::reminders::uses_builder;
+
+const DAY: i64 = 86_400;
+
+/// Each Builder's Hut is a builder. One more is B.O.B, who comes to a hut of his own once B.O.B Control in the Builder
+/// Base has its last level.
+const BUILDERS_HUT: i64 = 1_000_015;
+const BOBS_HUT: i64 = 1_000_064;
+const BOB_CONTROL: i64 = 1_000_065;
+const BOB_CONTROL_DONE: i64 = 5;
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Overview {
+    hall: Option<i64>,
+    builders: Builders,
+    timers: Vec<TimerRow>,
+    /// Of all categories together; `None` without any.
+    percent: Option<i64>,
+    categories: Vec<Category>,
+    stats: Option<Stats>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Builders {
+    busy: i64,
+    /// Of the import, or what the player said when that lists none; always `None` in the Builder Base, whose number is
+    /// not known.
+    total: Option<i64>,
+    /// The import lists no builders, so the player can say how many there are.
+    ask: bool,
+    /// When the first of them is free, in Unix seconds.
+    next_free: Option<i64>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TimerRow {
+    id: i64,
+    name: String,
+    /// The name after what does the upgrade: "Lab · Electro Dragon".
+    title: String,
+    from: Option<i64>,
+    to: Option<i64>,
+    ends_at: i64,
+    /// How long the whole upgrade takes, when the game data has its level.
+    seconds: Option<i64>,
+    hall_max: Option<i64>,
+    art: Option<String>,
+    /// It came with the import, which alone changes or removes it.
+    imported: bool,
+    reminder: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Category {
+    id: &'static str,
+    /// Levels, against the most the hall allows.
+    current: i64,
+    maximum: i64,
+    percent: i64,
+    running: usize,
+    /// The builder time of the levels left, in days; defenses only.
+    days_left: Option<i64>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Stats {
+    /// Unix seconds.
+    updated_at: i64,
+    trophies: i64,
+    league: Option<String>,
+    best_trophies: Option<i64>,
+    /// The Home Village's only.
+    clan: Option<String>,
+    war_stars: Option<i64>,
+    capital_gold: Option<i64>,
+    war_opted_in: Option<bool>,
+}
+
+impl Village {
+    pub fn overview(&self, conn: &Connection, builder: bool, now_ms: i64) -> rusqlite::Result<Overview> {
+        // The official one is the newer of the two, unless a later export says otherwise.
+        let official = self.halls[usize::from(builder)];
+        let hall = official.or(self.hall(builder));
+        let running = self.running(now_ms);
+        let ids = ["defenses", "army", "heroes"];
+        let categories: Vec<_> = ids.into_iter().filter_map(|id| self.category(id, builder, hall, &running)).collect();
+        let (current, maximum) = categories.iter().fold((0, 0), |(c, m), of| (c + of.current, m + of.maximum));
+        Ok(Overview {
+            hall: official.or(if builder { self.info.builder_hall } else { self.info.town_hall }).or(hall),
+            builders: self.builders(conn, builder, now_ms)?,
+            timers: self.timer_rows(builder, now_ms),
+            percent: (maximum > 0).then(|| current * 100 / maximum),
+            categories,
+            stats: self.stats(conn, builder)?,
+        })
+    }
+
+    /// A timer pinned to a builder takes that one, the others the lowest that are left.
+    fn builders(&self, conn: &Connection, builder: bool, now_ms: i64) -> rusqlite::Result<Builders> {
+        let running = || self.timers.iter().filter(|t| t.builder == builder && t.ends_ms > now_ms && uses_builder(&t.kind));
+        let listed = if builder { None } else { self.listed_builders(conn)? };
+        let total: Option<i64> = if builder || listed.is_some() {
+            listed
+        } else {
+            conn.query_row("SELECT builders FROM profiles WHERE tag = ?1", [&self.info.tag], |r| r.get(0))?
+        };
+        let busy = match total {
+            Some(total) => {
+                let pinned: HashSet<i64> = running().filter_map(|t| t.slot).filter(|s| (1..=total).contains(s)).collect();
+                (pinned.len() + running().filter(|t| t.slot.is_none()).count()).min(total as usize) as i64
+            }
+            None => running().count() as i64,
+        };
+        Ok(Builders { busy, total, ask: !builder && listed.is_none(), next_free: running().map(ends_at).min() })
+    }
+
+    /// The Home Village's builders in the newest import; `None` when it lists no hut.
+    fn listed_builders(&self, conn: &Connection) -> rusqlite::Result<Option<i64>> {
+        let (huts, bob): (i64, bool) = conn.query_row(
+            "SELECT coalesce(sum(CASE WHEN data_id = ?2 THEN max(count, 1) END), 0),
+                    coalesce(max(data_id = ?3 OR (data_id = ?4 AND level >= ?5)), 0)
+             FROM imported_entities
+             WHERE import_id = (SELECT id FROM imports WHERE tag = ?1 ORDER BY payload_ms DESC, id DESC LIMIT 1)",
+            params![self.info.tag, BUILDERS_HUT, BOBS_HUT, BOB_CONTROL, BOB_CONTROL_DONE],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        Ok((huts > 0).then_some(huts + i64::from(bob)))
+    }
+
+    /// The finished timers, then the running ones, soonest first.
+    fn timer_rows(&self, builder: bool, now_ms: i64) -> Vec<TimerRow> {
+        let mut timers: Vec<_> = self.timers.iter().filter(|t| t.builder == builder).collect();
+        timers.sort_by_key(|t| (t.ends_ms > now_ms, t.ends_ms, t.id));
+        self.shown_timers(timers, builder, now_ms)
+    }
+
+    /// The upgrade that keeps a queue busy, the first to finish.
+    pub(super) fn busy(&self, of: Queue, builder: bool, now_ms: i64) -> Option<TimerRow> {
+        let live = self.timers.iter().filter(|t| t.ends_ms > now_ms && queue(&t.kind, t.builder) == Some(of));
+        let first = live.filter(|t| t.builder == builder).min_by_key(|t| t.ends_ms)?;
+        self.shown_timers(vec![first], builder, now_ms).pop()
+    }
+
+    fn shown_timers(&self, timers: Vec<&super::Timer>, builder: bool, now_ms: i64) -> Vec<TimerRow> {
+        let running = self.running(now_ms);
+        let numbers = self.numbers();
+        timers
+            .into_iter()
+            .map(|t| {
+                // The copy it runs on; a finished one only knows its own record, or its kind of item.
+                let copy = running
+                    .iter()
+                    .find_map(|(&at, list)| list.iter().position(|r| r.id == t.id).map(|n| (at, n as i64)))
+                    .or_else(|| Some((self.items.iter().position(|i| Some(i.id) == t.item)?, 0)))
+                    .or_else(|| Some((self.items.iter().position(|i| Some(i.data_id) == t.data_id)?, 0)));
+                let item = copy.map(|(at, _)| &self.items[at]);
+                let name = item.map(|i| i.name.clone()).or_else(|| t.label.clone()).unwrap_or_else(|| "Upgrade".into());
+                let name = match copy.map(|(at, n)| (numbers[at], n)) {
+                    Some(((first, copies), n)) if copies > 1 => format!("{name} #{}", first + n),
+                    _ => name,
+                };
+                let from = t.from.or(item.map(|i| i.level));
+                let to = t.target.or(from.map(|l| l + 1));
+                TimerRow {
+                    id: t.id,
+                    title: match queue(&t.kind, t.builder) {
+                        Some(Queue::Laboratory) => format!("Lab · {name}"),
+                        Some(Queue::StarLaboratory) => format!("Star Lab · {name}"),
+                        _ => name.clone(),
+                    },
+                    name,
+                    from,
+                    to,
+                    ends_at: ends_at(t),
+                    seconds: item.and_then(|i| self.levels(i).iter().find(|l| Some(l.level) == to)?.seconds),
+                    hall_max: item.and_then(|i| self.hall_max(i, self.hall(builder))),
+                    imported: t.imported,
+                    reminder: t.reminder,
+                    art: item.and_then(|i| i.art.clone()),
+                }
+            })
+            .collect()
+    }
+
+    fn category(
+        &self,
+        id: &'static str,
+        builder: bool,
+        hall: Option<i64>,
+        running: &std::collections::HashMap<usize, Vec<&super::Timer>>,
+    ) -> Option<Category> {
+        let (mut current, mut maximum, mut seconds, mut upgrades) = (0, 0, 0, 0);
+        for (at, item) in self.items.iter().enumerate().filter(|(_, i)| i.builder == builder) {
+            let member = match item.kind.as_str() {
+                "building" => id == "defenses" && tab(item) == Some("defenses"),
+                "troop" | "siege" | "siege_machine" | "spell" => id == "army",
+                "hero" => id == "heroes",
+                _ => false,
+            };
+            let Some(cap) = self.hall_max(item, hall).filter(|&cap| member && cap > 0) else { continue };
+            current += item.level.clamp(0, cap) * item.count;
+            maximum += cap * item.count;
+            upgrades += running.get(&at).map_or(0, Vec::len);
+            let left = self.levels(item).iter().filter(|l| l.level > item.level && l.level <= cap);
+            seconds += left.filter_map(|l| l.seconds).sum::<i64>() * item.count;
+        }
+        (maximum > 0).then(|| Category {
+            id,
+            current,
+            maximum,
+            percent: current * 100 / maximum,
+            running: upgrades,
+            days_left: (id == "defenses" && seconds > 0).then(|| (seconds + DAY - 1) / DAY),
+        })
+    }
+
+    fn stats(&self, conn: &Connection, builder: bool) -> rusqlite::Result<Option<Stats>> {
+        conn.query_row(
+            "SELECT fetched_ms / 1000, CASE WHEN ?2 THEN builder_trophies ELSE trophies END,
+                    CASE WHEN ?2 THEN builder_league_name ELSE league_name END,
+                    CASE WHEN ?2 THEN best_builder_trophies ELSE best_trophies END,
+                    clan_name, war_stars, capital_contributions, war_opted_in
+             FROM official_snapshots WHERE tag = ?1 ORDER BY fetched_ms DESC, id DESC LIMIT 1",
+            params![self.info.tag, builder],
+            |r| {
+                let clan: Option<String> = r.get(4)?;
+                Ok(Stats {
+                    updated_at: r.get(0)?,
+                    trophies: r.get(1)?,
+                    league: r.get(2)?,
+                    best_trophies: r.get(3)?,
+                    war_stars: if builder { None } else { r.get(5)? },
+                    capital_gold: if builder { None } else { r.get(6)? },
+                    // Without a clan there is no clan war to opt into.
+                    war_opted_in: if builder || clan.is_none() { None } else { r.get(7)? },
+                    clan: clan.filter(|_| !builder),
+                })
+            },
+        )
+        .optional()
+    }
+}

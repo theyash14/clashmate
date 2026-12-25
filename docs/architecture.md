@@ -1,0 +1,61 @@
+# Architecture
+
+## Where things are
+
+```text
+App.tsx                      the entry: moves the Kotlin app's data first, then opens the pages
+src/                         the screens, their rows and sheets, and access to data
+  HomeScreen.tsx             the navigation bar, or rail, with Overview, Upgrades, Heroes, Timers and Profiles
+  data.ts                    reads from Rust, with types and text formats; changed() makes the screens read again
+  catalog.ts, player.ts      the only network access: game data and official data
+  reminders.ts               schedules what the timers ask for
+  place.ts                   the page and filters shown, to reopen them after Android closed the app
+  arrange.tsx                sorting and filtering
+  controls.tsx, sheet.tsx    shared controls
+  FocusCard.tsx              the one large card of a page
+  ProgressChart.tsx          the progress of the Overview: its ring and the rows that name the parts
+  GlassRing.tsx              draws that ring on a canvas, as parts of lit and dim glass
+  CollapsingHeader.tsx, RefreshIndicator.tsx  a header that folds away; pull to refresh (both after shadcn-nsh, MIT)
+  theme.ts, layout.ts        colours, and widths for larger screens
+theme.json                   the design's colours, light and dark
+assets/                      the Geist fonts and the launcher icon
+ext/clashmate-nsh-native/    Rust: data and rules
+  src/upgrades.rs            what TSX can call
+  src/import.rs, player.rs   checks an export; saves it
+  src/catalog.rs, official.rs  check and save the game data and the official data
+  src/village.rs             joins an import to the game data: rows, limits, locks, queues; overview.rs has the progress
+  src/history.rs             imports, and the upgrades between them
+  src/reminders.rs           which timers get a notification
+  src/db.rs, legacy.rs       the database and its versions; the move from the Kotlin app
+modules/nsh-alarms/          Rust and Java around Android's AlarmManager
+tests/                       screen tests
+tools/                       the release script and the license list
+nsh.json                     version, build number and settings, with ClashMate Dev's ID
+```
+
+## How a screen gets its data
+
+A screen calls a function in `src/data.ts`, which calls Rust and gets JSON text back. `revision()` in it is a signal:
+whatever changes data calls `changed()`, and every screen that has read it reads again. NSH components run once, and only
+what reads a signal in JSX or a closure is updated.
+
+History, Settings, licenses, import and the reminders page open above the navigation bar's pages, on the stack in
+`App.tsx`. After Android closed the app, it opens where it was for half an hour. An open sheet, a search or an import does
+not come back; the text of an import is private and is not kept for that.
+
+## Design
+
+The design is the Elyx project `../clashmate-design`; read it with the `elyx` CLI. It has phone screens only. From 600dp
+the navigation is a rail, pages keep a largest width, which is one for all until there is room for two columns (`src/layout.ts`). Sheets are at most
+640dp wide.
+
+Text follows Android's size up to 200%. Only the labels of the navigation bar and the numbers in the rings stop at 130%
+and 120%, as they have no room; a screen reader has both in full. With animations off in Android, the switches stop
+moving; NSH's own sheets, dialogs and messages were not checked for that.
+
+Motion is short and says something: a page of the bar fades in (`HomeScreen.tsx`), the ring draws itself in for each village
+once the page is there (`GlassRing.tsx`), and a finished timer turns green (`finishing` in `theme.ts`). Rows that a list reuses never animate,
+as they would move while scrolling. With animations off in Android all of it is at once.
+
+On purpose not as designed: values the data does not have are left out or replaced by true ones (clan role, when an
+upgrade began, storage size), and there is no backup or restore.

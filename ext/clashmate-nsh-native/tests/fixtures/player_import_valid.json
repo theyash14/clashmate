@@ -1,0 +1,39 @@
+{
+  "name": "Test Chief",
+  "tag": "#28PYLQGRJ",
+  "timestamp": 1772793347,
+  "townHallLevel": 14,
+  "builderHallLevel": 10,
+  "experienceLevel": 201,
+  "trophies": 5012,
+  "helpers": [
+    { "data": 93000000, "lvl": 1 },
+    { "data": 93000001, "lvl": 1 }
+  ],
+  "buildings": [
+    { "data": 1000001, "lvl": 14, "weapon": 1 },
+    { "data": 1000029, "lvl": 6, "timer": 235228 },
+    { "data": 1000000, "lvl": 11, "cnt": 4 }
+  ],
+  "traps": [
+    { "data": 12000000, "lvl": 3, "cnt": 8 }
+  ],
+  "units": [
+    { "data": 4000000, "lvl": 10 }
+  ],
+  "spells": [],
+  "heroes": [
+    { "data": 28000000, "lvl": 52 }
+  ],
+  "siege_machines": [],
+  "pets": [],
+  "equipment": [],
+  "buildings2": [
+    { "data": 1000034, "lvl": 10 }
+  ],
+  "traps2": [],
+  "units2": [],
+  "heroes2": [
+    { "data": 28000003, "lvl": 20, "timer": 254495 }
+  ]
+}

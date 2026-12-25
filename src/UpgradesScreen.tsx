@@ -1,0 +1,402 @@
+import { computed, effect, List, safeArea, Scroll, signal, Text, View, type ListRef, type Signal } from "nsh";
+import { Input } from "nsh/base";
+import { BackHandler } from "nsh/mobile";
+import { Bell, ClipboardPaste, FlaskConical, Info, PawPrint, Search, SlidersHorizontal, X } from "nsh-icon-lucide";
+import { arrangement, FilterSheet, untouched, UPGRADE_CHOICES } from "./arrange";
+import { Outdated, QueueStrip } from "./BuilderStrip";
+import { catalogPhase, syncCatalog } from "./catalog";
+import { CollapsingHeader, createCollapse } from "./CollapsingHeader";
+import { Action, Bar, IconButton, MoreMenu, Note, VillageSwitch } from "./controls";
+import { artUrl, listUpgrades, TABS, village, type Queue, type Section, type Tab, type Upgrade } from "./data";
+import { prefetchArtwork } from "./Icon";
+import { createSheet } from "./sheet";
+import { colors, motion, radius, ripple, type } from "./theme";
+import { pageGutter } from "./layout";
+import { UpgradeRow } from "./UpgradeRow";
+
+const TITLES: Partial<Record<Section, string>> = {
+  defenses: "Defenses",
+  resources: "Resources",
+  helpers: "Helpers",
+  troops: "Troops",
+  darkTroops: "Dark troops",
+  spells: "Spells",
+  sieges: "Siege machines",
+  pets: "Pets",
+  armyBuildings: "Army buildings",
+  traps: "Traps",
+  walls: "Walls",
+  results: "Results",
+};
+
+/** Shorter words for the buttons of the Army tab's parts; "results" stands for all of them. */
+const CHIPS: Partial<Record<Section, string>> = { results: "All", sieges: "Siege", armyBuildings: "Buildings" };
+
+/** A row of the list; the first of its section brings the heading. */
+interface Item {
+  id: string;
+  upgrade: Upgrade;
+  heading: { title: string; count: number; queue: Queue | null } | null;
+}
+
+/** The Upgrades screen, read from SQLite again on each change. */
+export function UpgradesScreen(props: {
+  tab: Signal<Tab>;
+  builderBase: Signal<boolean>;
+  /** `false` while another page shows in its place. */
+  shown: boolean;
+  onImport: () => void;
+  onReminders: () => void;
+}) {
+  const tab = props.tab;
+  const searching = signal(false);
+  const query = signal("");
+  const hasBuilderBase = computed(() => (village()?.builderHall ?? null) !== null);
+  const builderBase = computed(() => props.builderBase() && hasBuilderBase());
+  const page = computed(() => listUpgrades(builderBase(), tab(), query(), arrangement()));
+  /** The parts of the Army tab, which is long, and the one picked from them; the others hide. */
+  const parts = computed(() => {
+    const all = tab() === "army" && !query().trim() ? [...new Set(page().rows.map((u) => u.section))] : [];
+    return all.length > 1 ? all : [];
+  });
+  const picked = signal<Section | null>(null);
+  const part = computed(() => parts().find((p) => p === picked()) ?? null);
+  const rows = computed(() => (part() ? page().rows.filter((u) => u.section === part()) : page().rows));
+  /** The Laboratory upgrades neither pets nor buildings. */
+  const lab = computed(() => (part() === "pets" || part() === "armyBuildings" ? null : page().lab));
+  const items = computed(() => {
+    const counts = new Map<Section, number>();
+    for (const u of rows()) counts.set(u.section, (counts.get(u.section) ?? 0) + u.copies);
+    let section: Section | null = null;
+    return rows().map((upgrade): Item => {
+      const first = upgrade.section !== section;
+      section = upgrade.section;
+      const heading = first && {
+        title: TITLES[section] ?? "",
+        count: counts.get(section) ?? 0,
+        queue: section === "pets" ? page().pets : null,
+      };
+      return { id: upgrade.id, upgrade, heading: heading || null };
+    });
+  });
+  const arranging = signal(false);
+  const collapse = createCollapse();
+  const sheet = createSheet(rows, { builderBase, onImport: () => props.onImport() });
+  const now = sheet.now;
+
+  let list: ListRef | undefined;
+  const toTop = () => list?.scrollToOffset({ offset: 0, animated: false });
+  // The other village starts at its top.
+  effect(() => {
+    builderBase();
+    toTop();
+  });
+  const stopSearching = () => {
+    searching.set(false);
+    query.set("");
+    toTop();
+  };
+  BackHandler.on("press", () => {
+    if (!props.shown || !searching()) return false;
+    stopSearching();
+    return true;
+  });
+
+  const unresolved = computed(() => village()?.unresolved.filter((u) => u.builder === builderBase()) ?? []);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors().background, paddingTop: safeArea().top }}>
+      <View style={{ minHeight: 64, flexDirection: "row", alignItems: "center", paddingLeft: pageGutter(720), paddingRight: pageGutter(720) - 12 }}>
+        <If
+          when={searching()}
+          else={
+            <Text role="header" style={[type.headlineSmall, { flex: 1, color: colors().textHigh }]}>
+              Upgrades
+            </Text>
+          }
+        >
+          <Input
+            testID="search"
+            autoFocus
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="search"
+            placeholder="Search upgrades"
+            accessibilityLabel="Search upgrades"
+            value={query()}
+            onChange={(e) => {
+              query.set(e.value);
+              toTop();
+            }}
+            style={[
+              type.bodyMedium,
+              {
+                flex: 1,
+                minHeight: 48,
+                paddingHorizontal: 16,
+                borderRadius: radius.full,
+                backgroundColor: colors().surface1,
+                color: colors().textHigh,
+                placeholderColor: colors().textLow,
+                caretColor: colors().accent,
+              },
+            ]}
+          />
+        </If>
+        <If
+          when={searching()}
+          else={
+            <>
+              <If when={village()}>
+                <IconButton
+                  icon={SlidersHorizontal}
+                  label="Sort and filter"
+                  active={!untouched(arrangement(), UPGRADE_CHOICES)}
+                  onPress={() => arranging.set(true)}
+                />
+              </If>
+              <MoreMenu
+                items={[
+                  { icon: Search, label: "Search upgrades", onSelect: () => searching.set(true) },
+                  { icon: ClipboardPaste, label: "Import player data", onSelect: props.onImport },
+                  { icon: Bell, label: "Notifications", onSelect: props.onReminders },
+                ]}
+              />
+            </>
+          }
+        >
+          <IconButton icon={X} label="Close search" onPress={stopSearching} />
+        </If>
+      </View>
+
+      <View style={{ flex: 1, overflow: "hidden" }}>
+        <CollapsingHeader
+          collapse={collapse}
+          folding={
+            <If when={hasBuilderBase()}>
+              <View style={{ marginHorizontal: pageGutter(720), marginBottom: 4 }}>
+                <VillageSwitch builderBase={builderBase()} onChange={(on) => props.builderBase.set(on)} />
+              </View>
+            </If>
+          }
+        >
+          <Scroll
+            horizontal
+            scrollbar={false}
+            role="tablist"
+            style={{ flexGrow: 0, minHeight: 48 }}
+            contentStyle={{ flexDirection: "row", paddingHorizontal: pageGutter(720) - 12 }}
+          >
+            <Each of={TABS}>
+              {(t) => (
+                <TabButton
+                  title={t().title}
+                  selected={!query().trim() && tab() === t().id}
+                  onPress={() => {
+                    stopSearching();
+                    tab.set(t().id);
+                  }}
+                />
+              )}
+            </Each>
+          </Scroll>
+        </CollapsingHeader>
+        <List
+          ref={(node) => (list = node)}
+          testID="upgrades"
+          scrollValue={collapse.scroll}
+          each={items()}
+          keyExtractor={(i) => i.id}
+          estimatedItemSize={104}
+          keyboardDismissMode="on-drag"
+          onPrefetch={({ first, last }) => {
+            for (const { art } of rows().slice(first, last + 1)) if (art) prefetchArtwork(artUrl(art));
+          }}
+          style={{ flex: 1 }}
+          contentStyle={{ paddingHorizontal: pageGutter(720), paddingTop: 8 + collapse.height(), paddingBottom: 32 + safeArea().bottom }}
+          header={
+            <View style={{ gap: 12, paddingBottom: 8 }}>
+              <Outdated now={now()} />
+              <If when={village()?.catalogReady && unresolved().length}>
+                {(n) => (
+                  <Note
+                    icon={Info}
+                    text={n() === 1 ? "1 item will appear after a game data update." : `${n()} items will appear after a game data update.`}
+                  />
+                )}
+              </If>
+              <If when={parts().length}>
+                <Parts
+                  of={parts()}
+                  picked={part()}
+                  onPick={(p) => {
+                    picked.set(p);
+                    toTop();
+                  }}
+                />
+              </If>
+              <If when={lab()}>
+                {(lab) => (
+                  <QueueStrip
+                    icon={FlaskConical}
+                    name={builderBase() ? "Star Laboratory" : "Laboratory"}
+                    short={builderBase() ? "Star Lab" : "Lab"}
+                    queue={lab()}
+                    now={now()}
+                  />
+                )}
+              </If>
+              <If when={page().walls}>{(walls) => <WallsCard maxed={walls().maxed} total={walls().total} />}</If>
+            </View>
+          }
+          empty={
+            <View style={{ gap: 16, paddingVertical: 24 }}>
+              <Text style={[type.bodyMedium, { color: colors().textMedium }]}>
+                {!village()
+                  ? "Import your player data to see your upgrades."
+                  : village()?.catalogReady === false
+                  ? "Your upgrades show here once the game data has downloaded."
+                  : query().trim()
+                    ? `Nothing matches “${query().trim()}”.`
+                    : arrangement().show.length < UPGRADE_CHOICES.show.length
+                      ? "Nothing matches your filters."
+                      : "Nothing here in your last import."}
+              </Text>
+              <If when={!village()}>
+                <Action icon={ClipboardPaste} label="Import player data" primary onPress={props.onImport} />
+              </If>
+              <If when={village()?.catalogReady === false}>
+                <Action
+                  label={catalogPhase() === "loading" ? "Downloading game data" : "Download game data"}
+                  disabled={catalogPhase() === "loading"}
+                  onPress={() => void syncCatalog(true)}
+                />
+              </If>
+            </View>
+          }
+        >
+          {(item) => (
+            <View style={{ borderTopWidth: item().heading ? 0 : 1, borderColor: colors().outlineSubtle }}>
+              <If when={item().heading}>
+                {(heading) => (
+                  <>
+                    <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8, paddingTop: 12, paddingBottom: 4 }}>
+                      <Text role="header" style={[type.titleMedium, { color: colors().textHigh }]}>{heading().title}</Text>
+                      <Text style={[type.numeralSmall, { color: colors().textLow }]}>{`${heading().count}`}</Text>
+                    </View>
+                    <If when={heading().queue}>
+                      {(queue) => <QueueStrip icon={PawPrint} name="Pet House" short="Pet House" queue={queue()} now={now()} />}
+                    </If>
+                  </>
+                )}
+              </If>
+              <UpgradeRow
+                item={item().upgrade}
+                now={now()}
+                onOpen={() => sheet.open(item().upgrade)}
+                onStart={() => sheet.start(item().upgrade)}
+              />
+            </View>
+          )}
+        </List>
+      </View>
+
+      <sheet.Sheet />
+      <FilterSheet
+        open={arranging()}
+        value={arrangement()}
+        choices={UPGRADE_CHOICES}
+        onClose={() => arranging.set(false)}
+        onApply={(to) => {
+          arrangement.set(to);
+          toTop();
+        }}
+      />
+    </View>
+  );
+}
+
+/** Buttons for all parts of a tab or one of them, in a line that scrolls from edge to edge. */
+function Parts(props: { of: Section[]; picked: Section | null; onPick: (part: Section | null) => void }) {
+  return (
+    <Scroll
+      horizontal
+      scrollbar={false}
+      role="radiogroup"
+      accessibilityLabel="Parts of the army"
+      style={{ flexGrow: 0, marginHorizontal: -pageGutter(720) }}
+      contentStyle={{ flexDirection: "row", gap: 8, paddingHorizontal: pageGutter(720) }}
+    >
+      <Each of={[null, ...props.of]}>
+        {(part) => {
+          const selected = computed(() => props.picked === part());
+          return (
+            <View
+              role="radio"
+              accessibilityState={{ checked: selected() }}
+              onPress={() => props.onPick(part())}
+              style={{ minHeight: 48, justifyContent: "center" }}
+            >
+              <View
+                style={{
+                  minHeight: 36,
+                  justifyContent: "center",
+                  paddingHorizontal: 14,
+                  borderRadius: radius.full,
+                  backgroundColor: selected() ? colors().accentContainer : colors().surface1,
+                }}
+              >
+                <Text style={[type.labelLarge, { color: selected() ? colors().onAccentContainer : colors().textMedium }]}>
+                  {CHIPS[part() ?? "results"] ?? TITLES[part() ?? "results"]}
+                </Text>
+              </View>
+            </View>
+          );
+        }}
+      </Each>
+    </Scroll>
+  );
+}
+
+function WallsCard(props: { maxed: number; total: number }) {
+  const percent = computed(() => Math.floor((props.maxed / props.total) * 100));
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${props.maxed} of ${props.total} walls maxed, ${percent()}%`}
+      style={{ gap: 12, paddingVertical: 8 }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center" }}>
+        <Text style={[type.titleSmall, { flex: 1, color: colors().textHigh }]}>{`${props.maxed} of ${props.total} walls maxed`}</Text>
+        <Text style={[type.numeralMedium, { color: colors().textHigh }]}>{`${percent()}%`}</Text>
+      </View>
+      <Bar percent={percent()} color={colors().accent} height={8} moves />
+    </View>
+  );
+}
+
+function TabButton(props: { title: string; selected: boolean; onPress: () => void }) {
+  return (
+    <View
+      role="tab"
+      accessibilityState={{ selected: props.selected }}
+      onPress={props.onPress}
+      android={ripple()}
+      style={{ minHeight: 48, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", borderRadius: radius.lg }}
+    >
+      <Text style={[type.titleSmall, { color: props.selected ? colors().textHigh : colors().textLow }]}>{props.title}</Text>
+      <View
+        style={{
+          position: "absolute",
+          bottom: 4,
+          width: 24,
+          height: 3,
+          borderRadius: radius.full,
+          backgroundColor: colors().accent,
+          scale: props.selected ? [1, 1] : [0, 1],
+          ...motion("transform"),
+        }}
+      />
+    </View>
+  );
+}

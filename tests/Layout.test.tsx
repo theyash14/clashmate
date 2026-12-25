@@ -1,0 +1,219 @@
+// The pages at the widths of Android's window classes and with the largest text, with made-up data.
+import { beforeEach, expect, open, test } from "nsh/test";
+import type { App } from "nsh/test";
+import { Overview } from "clashmate-nsh-native";
+import { dir, fresh, online, save } from "./testing";
+
+const PAGES = ["Overview", "Upgrades", "Heroes", "Timers", "Profiles"];
+
+async function start(options: { width: number; height?: number; fontScale?: number }): Promise<App> {
+  const app = await open("../App.tsx", { platform: "android", network: online, height: 900, ...options });
+  await app.waitFor("Player stats");
+  return app;
+}
+
+/** The views of a role that are on screen. */
+function* all(app: App, role: string) {
+  for (let i = 0; ; i++) {
+    const at = app.layout(`role:${role} >> nth=${i}`);
+    if (!at) return;
+    if (!at.hidden) yield at;
+  }
+}
+
+/** What is too small to press, and what stands out of the screen. */
+function problems(app: App, width: number): string[] {
+  const found: string[] = [];
+  for (const role of ["button", "tab", "radio", "switch", "checkbox"]) {
+    for (const v of all(app, role)) {
+      // What a scrolled view cuts is whole once it is scrolled to.
+      if (!v.clipped && (v.width < 48 || v.height < 48)) found.push(`${role} at ${v.x},${v.y} is ${v.width} x ${v.height}`);
+      if (role !== "tab" && (v.x < 0 || v.x + v.width > width + 0.5)) found.push(`${role} at ${v.x},${v.y} is ${v.width} wide`);
+    }
+  }
+  return found;
+}
+
+/** Everything that can be pressed or set has a name. */
+function unnamed(node: ReturnType<App["accessibility"]>): string[] {
+  if (!node) return [];
+  const own = node.role && ["button", "tab", "radio", "switch", "checkbox", "header"].includes(node.role) && !node.name.trim() ? [node.role] : [];
+  return [...own, ...node.children.flatMap(unnamed)];
+}
+
+beforeEach(async () => {
+  await fresh();
+  await save({
+    buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3, timer: 90000 }, { data: 1000008, lvl: 2 }, { data: 1000010, lvl: 1, cnt: 4 }],
+    buildings2: [{ data: 1000034, lvl: 9 }],
+    heroes: [{ data: 28000000, lvl: 2 }, { data: 28000001, lvl: 3 }],
+  });
+  Overview.setBuilders(dir, 5);
+});
+
+test("the navigation is a bar below 600dp and a rail from there", async () => {
+  const phone = await start({ width: 599 });
+  const last = phone.layout("label:Profiles page")!;
+  expect(last.y > 800 && last.y === phone.layout("label:Overview page")!.y).toBe(true);
+  const tablet = await start({ width: 600 });
+  const [first, second] = ["Overview", "Upgrades"].map((p) => tablet.layout(`label:${p} page`)!);
+  expect(first.x === second.x && first.y < second.y && first.x + first.width <= 80).toBe(true);
+  await tablet.press("label:Heroes page");
+  expect(tablet.layout("label:Sort and filter")!.x > 80).toBe(true);
+});
+
+test("the bars on Timers have one length, whatever the time beside them", async () => {
+  await fresh();
+  await save({
+    buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3, timer: 90000 }],
+    heroes: [{ data: 28000000, lvl: 2, timer: 36000 + 40 * 60 }],
+  });
+  const app = await start({ width: 390 });
+  await app.press("label:Timers page");
+  const [first, second] = [0, 1].map((i) => app.layout(`id:timer-bar >> nth=${i}`)!);
+  expect(first.width > 200 && first.width === second.width && first.x === second.x).toBe(true);
+});
+
+test("a phone on its side has room for the whole rail, and a lower window scrolls it", async () => {
+  const phone = await start({ width: 800, height: 360 });
+  const last = phone.layout("label:Profiles page")!;
+  expect(last.y + last.height <= 360).toBe(true);
+  const app = await start({ width: 800, height: 280 });
+  await app.press("label:Profiles page");
+  expect(app.shows("Add profile")).toBe(true);
+});
+
+test("the pages of a phone on its side have one width, title included", async () => {
+  const app = await start({ width: 900, height: 400 });
+  const at: number[][] = [];
+  for (const page of ["Upgrades", "Heroes", "Timers"]) {
+    await app.press(`label:${page} page`);
+    const title = app.layout(`role:header[${page}]`)!;
+    const village = app.layout("role:tab[Home Village]")!;
+    at.push([title.x, village.x]);
+  }
+  expect(at[0][0] > 100).toBe(true);
+  expect(at).toEqual([at[0], at[0], at[0]]);
+});
+
+test("the other village starts at its top, on every page", async () => {
+  const app = await start({ width: 412, height: 320 });
+  for (const page of ["Heroes", "Overview"]) {
+    await app.press(`label:${page} page`);
+    const top = app.layout("role:tab[Builder Base]")!.y;
+    await app.scroll(`id:${page.toLowerCase()}`, 40);
+    expect(app.layout("role:tab[Builder Base]")!.y).toBe(top - 40);
+    await app.press("Builder Base");
+    expect(app.layout("role:tab[Builder Base]")!.y).toBe(top);
+    await app.press("Home Village");
+  }
+});
+
+test("without timers, a phone on its side shows what helps at once", async () => {
+  await fresh();
+  await save({ buildings: [{ data: 1000001, lvl: 14 }], buildings2: [{ data: 1000034, lvl: 9 }] });
+  const app = await start({ width: 800, height: 360 });
+  await app.press("label:Timers page");
+  const last = app.layout("role:button[Start a timer]")!;
+  expect(last.y + last.height <= 360 && last.height >= 48).toBe(true);
+});
+
+test("the Overview has two columns once there is room, and a page keeps its width", async () => {
+  const beside = (app: App) => app.layout("Progress")!.x > app.layout("Next to finish")!.x + 200;
+  expect(beside(await start({ width: 900 }))).toBe(false);
+  const wide = await start({ width: 1100 });
+  expect(beside(wide)).toBe(true);
+  await wide.press("label:Profiles page");
+  const card = wide.layout("role:button[Add profile]")!;
+  // In the middle of what the rail leaves.
+  expect(card.width).toBe(592);
+  expect(card.x + card.width / 2).toBe(80 + 1020 / 2);
+});
+
+test("sheets stay in the middle of a wide window", async () => {
+  const app = await start({ width: 1100 });
+  await app.press("label:Heroes page");
+  await app.press("text:Archer Queen >> nth=0");
+  await app.waitFor("Next levels");
+  const button = app.layout("role:button[Start timer]")!;
+  expect([button.x + button.width / 2, button.width]).toEqual([550, 592]);
+});
+
+for (const [width, fontScale] of [[360, 1], [360, 2], [412, 2], [700, 2], [1100, 1]])
+  test(`everything can be pressed and has a name at ${width}dp with text at ${fontScale * 100}%`, async () => {
+    const app = await start({ width, fontScale });
+    const found: string[] = [];
+    const check = (where: string) => {
+      // The filters of History scroll sideways.
+      const wide = problems(app, width).filter((p) => where !== "History" || !p.endsWith("wide"));
+      found.push(...wide.map((p) => `${where}: ${p}`), ...unnamed(app.accessibility()).map((r) => `${where}: a ${r} has no name`));
+    };
+    for (const page of PAGES) {
+      await app.press(`label:${page} page`);
+      check(page);
+    }
+    await app.press("label:Heroes page");
+    await app.press("text:Archer Queen >> nth=0");
+    await app.waitFor("Next levels");
+    check("Hero sheet");
+    // The page behind a sheet cannot be pressed until it has slid away.
+    await app.back();
+    await app.waitUntil(() => !app.shows("Next levels"));
+    await app.press("label:Sort and filter");
+    check("Sort and filter");
+    await app.back();
+    await app.waitUntil(() => !app.shows("SORT BY"));
+    await app.press("label:Overview page");
+    for (const [page, shows] of [["Settings", "System"], ["History", "Imported player data"]]) {
+      await app.press(`label:${page}`);
+      await app.waitFor(`text:${shows}`);
+      check(page);
+      await app.back();
+    }
+    expect(found).toEqual([]);
+  });
+
+test("a screen reader hears what the colours and icons say", async () => {
+  const app = await start({ width: 412 });
+  await app.press("label:Upgrades page");
+  const names: string[] = [];
+  const walk = (n: ReturnType<App["accessibility"]>) => {
+    if (!n) return;
+    names.push(n.name);
+    n.children.forEach(walk);
+  };
+  walk(app.accessibility());
+  expect(names.some((n) => /^Cannon #1, level 3\. Upgrading, 1 day( \d+ hours?)? left$/.test(n))).toBe(true);
+  expect(names.some((n) => /^Cannon #2, level 2\. [\d,.KM]+/.test(n))).toBe(true);
+});
+
+test("nothing is under the system bars or a camera cutout, also with less motion", async () => {
+  const app = await open("../App.tsx", { platform: "android", network: online, width: 412, height: 900, safeArea: { top: 40, bottom: 24 }, reducedMotion: true });
+  for (const page of PAGES) {
+    await app.press(`label:${page} page`);
+    for (const role of ["button", "header"])
+      for (const v of all(app, role)) if (!v.clipped) expect([page, v.y >= 40, v.y + v.height <= 900 - 24]).toEqual([page, true, true]);
+  }
+  const wide = await open("../App.tsx", { platform: "android", network: online, width: 900, height: 412, safeArea: { left: 48, right: 48 } });
+  const inside = [...all(wide, "button"), ...all(wide, "tab")];
+  expect(inside.length).toBeGreaterThan(0);
+  expect(inside.filter((v) => v.x < 48 || v.x + v.width > 900 - 48)).toEqual([]);
+});
+
+test("the first upgrade starts below the header, and nothing of the header covers it", async () => {
+  for (const fontScale of [1, 2]) {
+    const app = await start({ width: 390, fontScale });
+    await app.press("label:Upgrades page");
+    // The tabs of the categories end the header; the pages at the bottom are tabs too.
+    const tab = app.layout("role:tab >> text:Traps")!;
+    const heading = app.layout("id:upgrades >> role:header")!;
+    expect(heading.y).toBeGreaterThan(tab.y + tab.height);
+  }
+});
+
+test("with slightly larger text, the progress rows stand below the ring in the full width", async () => {
+  const width = async (fontScale: number) => (await start({ width: 390, height: 2400, fontScale })).layout("role:button >> text:Defenses >> nth=0");
+  const [beside, below] = [await width(1), await width(1.3)];
+  expect(beside!.x).toBeGreaterThan(144);
+  expect(below!.x).toBeLessThan(60);
+});

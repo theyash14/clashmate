@@ -1,0 +1,133 @@
+# ClashMate
+
+ClashMate is an Android companion app for Clash of Clans. Players keep several profiles on one phone, paste the JSON the
+game exports, and see progress, upgrades, history and upgrade timers with reminders. It is built with
+[Native Shell](https://nsh.dev) (NSH): the screens in TSX, the data and rules in Rust.
+
+This project is the maintained app, `com.theyash.clashmate`. Version 1.0.0 replaced the Kotlin app on 23 December 2026.
+This file has the binding rules; the guides in `docs/` explain how things work and give way to it. Change both together.
+
+## Sources of truth
+
+| Source | Where | Owns |
+|---|---|---|
+| Backend guide | `../clashmate-api/AGENTS.md` | API contract, product and data ownership |
+| This file | here | The app: rules, architecture, storage, releases |
+| Elyx design | `../clashmate-design` | Look, composition, tokens, component states |
+
+When they disagree, that order counts, and all three count more than the code. Don't change the backend or the design as
+a side effect of work here. The Kotlin app before it, and everything up to 25 December 2026, is in Yash's private repository
+`clashmate-archive`; it no longer decides anything.
+
+## Never
+
+- **Never uninstall or clear `com.theyash.clashmate`** on a phone: that deletes the player's data. Update in place only.
+  When Android refuses an update, stop.
+- **Ask Yash before every install on a phone.** One yes covers one install.
+- Never read the clipboard, or print, log, commit or upload a real export, a real player tag or an official answer.
+- Never open, copy or commit the signing key, its password or its credential file. Yash runs the signing step.
+- Never push to `main`, tag, release or make the repository public without being asked. Changes go through a pull request.
+- Never push anything here from `clashmate-archive` or the local project `clashmate-nsh`: old commits in both hold a real player tag.
+- Never let an app with made-up data reach the live server: switch the emulator's network off first, or build a copy
+  that points at a server on this PC.
+
+## Product rules
+
+**The app owns** profiles, exports and their checks, imported and official history, the stored game data, progress, timers,
+reminders and deletion. **The backend owns** access to the official API, the game data and stable errors.
+
+Not wanted without a new decision: accounts, uploads or cloud sync of player data, server-side history or timers, polling
+in the background, push notifications, a planner, a paid version, a widget, iOS.
+
+- **Profiles** are local and named by the player tag. A tag is trimmed, put in capitals, `O` becomes `0`, one leading `#`
+  is dropped, and 3 to 15 characters of `0289PYLQGRJCUV` must remain. It is stored and requested with the `#`. The backend
+  does the same; `player_tag_parity.tsv` keeps both alike.
+- **Imports** are checked, shown for review, then saved whole or not at all. Each adds a snapshot. They are the player's:
+  never removed automatically.
+- **Which value counts.** Buildings, traps, helpers and timers come from the export; trophies, clan, league and wins from
+  the official data. Heroes, troops, spells, pets and equipment show the official level when it was fetched after the
+  export and is not lower. Both are kept, and the detail sheet names the export's when it differs.
+- **Game data** gives names, costs, times, limits and pictures. Items it lacks are kept and counted, never dropped silently;
+  their numbers mean nothing to a player and are not shown.
+- **Timers** end at the export's time plus their seconds. Only the end is stored, in UTC.
+- **Reminders** are opt-in, and there is at most one for each deadline. Permission is asked when a reminder is turned on.
+- **Offline first.** Screens read the database. A failed refresh keeps what is there and says so.
+
+## Backend
+
+`https://clashmate.theyash.xyz` answers `GET /v1/catalog` (with an ETag) and `GET /v1/players/{tag}`. `/health` and
+`/ready` are for diagnosis; the app never calls them. Errors are `{ "error": { "code", "message", "requestId" } }` with the
+codes in `src/player.ts`. Only the tag is ever sent. Pictures come from `https://assets.clashk.ing`,
+and the league's icon from Supercell's `https://api-assets.clashofclans.com`, as the official data names it. NSH allows no hosts
+but the ones listed in `nsh.json`.
+
+## Architecture
+
+```text
+TSX screens (src/)  ->  exported Rust functions (upgrades.rs)  ->  rules and SQLite (ext/clashmate-nsh-native)
+                    ->  nsh-alarms (modules/)                  ->  Android's AlarmManager
+```
+
+- Rules, checks and SQL belong in Rust; TSX shows what Rust returns. Don't work out progress, limits or deadlines in TSX.
+- The network is only in `src/catalog.ts` and `src/player.ts`. Rust checks a whole answer before it saves any of it.
+- After a change, `changed()` in `src/data.ts` makes the screens read again. There is no second store.
+- Colours come from `theme.json` through `src/theme.ts`; screens never name a colour themselves. Shared controls are in
+  `src/controls.tsx`. Icons are Lucide, from `nsh-icon-lucide`.
+- A text says only what the screen doesn't show already, in plain words: no slogans, no all-caps labels, and one word for
+  one thing ("import").
+- Touch targets are at least 48dp, text contrast at least 4.5:1, and every control has a name for screen readers.
+
+More: [docs/architecture.md](docs/architecture.md).
+
+## Storage
+
+The database is SQLite through `rusqlite`; `SCHEMA_VERSION` is in `db.rs`. For a change, raise it, add a step to `upgrade`
+that keeps every row, and add a test that starts from the version before. Never drop or remake a player's data.
+`allowBackup` stays `false`.
+
+The files of the Kotlin app stay on the phone after the update for now. `legacy.rs` moves them once and only ever
+deletes in them what the player deletes here. More: [docs/data.md](docs/data.md).
+
+## Commands
+
+```sh
+nsh check                                           # types, Rust and TSX
+nsh test                                            # all tests; add a path or --filter for some
+nsh test --coverage                                 # and which lines of the screens they run
+nsh package --target android --abi arm64-v8a        # ClashMate Dev, in .nsh/out
+```
+
+`nsh.json` has the ID of **ClashMate Dev**, `com.theyash.clashmate.dev`, on purpose: whatever `nsh run` or `nsh package`
+builds installs beside the real app and never over it. Never put the real ID there, and never pass it with `--id`. Only
+the release workflow and `tools/release.ps1` build the real app, as both sign. A `v*` tag starts the workflow: push one, or start it by
+hand, only when Yash asks; only Yash runs the script. The version and build number are in `nsh.json`.
+
+NSH is held to `>=0.11.0, <0.12`, and the workflows in `.github/workflows` name the exact version. Read its release notes
+and run everything here again before raising it, and raise it in both places. `rust.lock` fixes the versions of all Rust
+libraries for the workflows: after an upgrade or a change in dependencies, copy `.nsh/rust/Cargo.lock` over it.
+
+## Working here
+
+- Write a test with each fix or feature; it must run without network, a phone or real data ([docs/testing.md](docs/testing.md)).
+- Look at a changed screen in light and dark, and compare it with the design (`elyx render`).
+- Run `nsh check` and `nsh test` before each commit; CI runs them again and builds for Android on every pull request. After changing Java, run `modules/nsh-alarms/build-java.ps1`; after
+  changing dependencies, `python tools/licenses.py`.
+- Commit locally in small steps. Releases follow [docs/releasing.md](docs/releasing.md).
+
+## On this PC
+
+- This is a Windows PC. The `nsh` commands work in PowerShell and Git Bash; the `.ps1` tools need PowerShell. For
+  Android builds from Git Bash, set `JAVA_HOME="C:/Program Files/Android/Android Studio/jbr"`.
+- Use the `nsh` and `nsh-design-guides` skills for NSH work, and the `elyx` skill to read the design.
+- A build after a change in Rust takes up to 20 minutes for each kind of processor, so run it in the background. After a
+  change in TSX alone it takes seconds.
+- Files can have Windows line endings. Don't run `cargo fmt`: the code is not formatted with it.
+
+## Known gaps
+
+- Released for 64-bit ARM phones only.
+- No tests run on a device automatically, and there are no reference pictures of the screens.
+- Not tried: TalkBack, a real tablet, reminders in Android's deep sleep with On-time reminders on.
+- Game data is not updated in the background, only when the app is open.
+- Later: the Kotlin app's old files are still on the phone. A future version has to delete them first; only then can the
+  code that moves them go (`legacy.rs`, `MoveScreen.tsx`, `OldAlarms.java`).

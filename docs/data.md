@@ -1,0 +1,60 @@
+# Data
+
+## Import
+
+`src/ImportScreen.tsx` reads the clipboard only when the player taps Paste. `import.rs` checks the text (at most 5 MB),
+the screen shows what is in it, and `player.rs` saves everything in one transaction, or nothing. A review counts for half
+an hour.
+
+- **Refused:** no JSON object, a missing or wrong tag, a missing or impossible time, a known section of the wrong shape,
+  or nothing of a player in it.
+- **Saved with a notice:** unknown fields and IDs, single broken records, an unlikely time, doubled records.
+
+The Home Village's builders are counted from it (`listed_builders` in `overview.rs`): one for each Builder's Hut, and
+B.O.B once B.O.B Control in the Builder Base has level 5, its last, or his own hut is there. Only when an export lists no
+hut does the app ask.
+
+An export is private. It is kept as it came, in the app's own storage. No message or log quotes it.
+
+## Game data
+
+`src/catalog.ts` asks for `/v1/catalog` when the app is opened or returned to, at most once a day, and right away with a
+tap on Game data in Settings. It sends the stored ETag, so unchanged data is not sent again. `catalog.rs` checks the whole
+answer and replaces the old data in one transaction; after a failure the old data stays. Names and pictures are never
+copied into a player's rows but looked up by ID.
+
+## Official data
+
+`src/player.ts` asks for `/v1/players/{tag}` at the start, for another profile or import, and on a return after five
+minutes. `official.rs` checks the whole answer and saves a new snapshot only when something changed; snapshots are kept
+for 90 days. After a failure what is saved stays, and the Overview offers Retry. The log has the kind of failure and the
+backend's request ID, never the tag or the answer.
+
+An official level below the export's is not shown: some Builder Base troops start at level 9 to 17, and the official API
+gives 1 for them. Super troops that only the official data has are left out, as they have no level of their own.
+
+## History
+
+History is worked out from the imports: what gained levels between two of them is an upgrade. An upgrade with a timer has
+its time; one found only by comparing is on the day of the later import, and copies that finished alike are one entry
+("Army Camp × 4").
+
+## Database
+
+`upgrades.sqlite`, in the app's own storage, has the game data (`catalog_*`), `profiles`, `imports` with the raw text,
+`imported_entities`, `timers`, `official_snapshots`, `official_entities`, `settings` and `moves`. `db.rs` has the tables and
+the step from each version to the next. A new step must keep every row and needs a test from the version before.
+
+Deleting a profile deletes everything of it in one transaction. The newest import of a profile cannot be deleted alone.
+
+## The move from the Kotlin app
+
+ClashMate up to 0.6.0 was a Kotlin app with a Room database. At the first start after the update, `legacy.rs` copies that
+database (versions 7 to 10) with its settings and moves everything in one transaction, together with the mark that it was
+done. A crash leaves nothing or all of it. `MoveScreen.tsx` shows meanwhile, and offers to try again after an error.
+
+The old files stay on the phone, because going back depends on them. What the player deletes here is deleted there first
+(`forget` in `legacy.rs`); if that fails, nothing is deleted here either and the app says so. Nothing else in them is ever
+changed, and what is imported here is not written back.
+
+Someone can still update from an old version, so keep this code and its tests.

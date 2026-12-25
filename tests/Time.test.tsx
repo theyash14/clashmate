@@ -1,0 +1,105 @@
+// What happens as time passes, on a clock that only the test moves. The Rust side reads the system's clock, so
+// each test starts at the present and moves little.
+import { beforeEach, expect, open, test } from "nsh/test";
+import { dir, fresh, now, offline, save } from "./testing";
+import { Reminders } from "clashmate-nsh-native";
+
+const start = (modules = {}) => open("../App.tsx", { platform: "android", network: offline, clock: { time: Date.now() }, modules });
+
+beforeEach(() => fresh());
+
+test("Undo is offered for eight seconds, and the timer stays after them", async () => {
+  await save({ buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3 }] });
+  const app = await start();
+  // The message about the player's stats comes first.
+  await app.clock!.runFor(9000);
+  await app.press("label:Upgrades page");
+  await app.press("label:Start timer for Cannon");
+  await app.press("start-timer");
+  await app.waitFor("Timer started for Cannon");
+  await app.clock!.runFor(7000);
+  expect(app.shows("Undo")).toBe(true);
+  await app.clock!.runFor(1500);
+  expect(app.shows("Undo")).toBe(false);
+  await app.press("label:Timers page");
+  expect(app.shows("In progress")).toBe(true);
+});
+
+test("a timer counts down and becomes ready while its page is open", async () => {
+  await save({ timestamp: now() - 60, buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3, timer: 180 }] });
+  const app = await start();
+  await app.press("label:Timers page");
+  expect(app.shows("In progress")).toBe(true);
+  const before = app.texts();
+  await app.clock!.runFor(65_000);
+  expect(app.shows("In progress")).toBe(true);
+  expect(app.texts()).not.toEqual(before);
+  await app.clock!.runFor(60_000);
+  expect(app.shows("In progress")).toBe(false);
+  expect(app.shows("Ready")).toBe(true);
+});
+
+test("with the permission, a timer's reminder is scheduled and taken back", async () => {
+  await save({ buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3, timer: 90000 }] });
+  expect(Reminders.setSwitch(dir, "builder_free", false)).toBe("");
+  const plans: string[] = [];
+  const app = await start({
+    nsh: { "Notifications.requestPermission": () => "granted" },
+    "nsh-alarms": { "Alarms.notificationsEnabled": true, "Alarms.sync": (plan: string) => void plans.push(plan) },
+  });
+  const planned = (count: number) => app.waitUntil(() => plans.length > 0 && JSON.parse(plans.at(-1)!).length === count);
+  await planned(0);
+  await app.press("label:Timers page");
+  await app.press("text:Cannon");
+  await app.press("label:Remind me when it’s done");
+  await planned(1);
+  await app.press("label:Remind me when it’s done");
+  await planned(0);
+});
+
+test("a timer can start with its reminder on, and takes its notification along when it is removed", async () => {
+  await save({ buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3 }] });
+  expect(Reminders.setSwitch(dir, "builder_free", false)).toBe("");
+  const plans: string[] = [];
+  const dismissed: number[] = [];
+  const app = await start({
+    nsh: { "Notifications.requestPermission": () => "granted" },
+    "nsh-alarms": {
+      "Alarms.notificationsEnabled": true,
+      "Alarms.sync": (plan: string) => void plans.push(plan),
+      "Alarms.dismiss": (id: number) => void dismissed.push(id),
+    },
+  });
+  // The empty page starts one too.
+  await app.press("label:Timers page");
+  await app.press("Start a timer");
+  await app.press("label:Cannon, level 3");
+  await app.press("label:Remind me when it’s done");
+  await app.press("start-timer");
+  await app.waitUntil(() => plans.length > 0 && JSON.parse(plans.at(-1)!).length === 1);
+  const [{ id }] = JSON.parse(plans.at(-1)!);
+  await app.press("text:Cannon");
+  await app.press("Remove timer");
+  await app.waitUntil(() => dismissed.length === 1);
+  expect(dismissed).toEqual([id]);
+  expect(app.shows("No timers running")).toBe(true);
+});
+
+test("a reminder opens the timers of its village, and another link opens nothing", async () => {
+  await save({ buildings: [{ data: 1000001, lvl: 14 }], buildings2: [{ data: 1000034, lvl: 9 }, { data: 1000040, lvl: 1, timer: 90000 }] });
+  const plans: string[] = [];
+  const app = await start({ "nsh-alarms": { "Alarms.sync": (plan: string) => void plans.push(plan) } });
+  await app.waitUntil(() => plans.length > 0 && JSON.parse(plans.at(-1)!).length === 1);
+  const [{ id }] = JSON.parse(plans.at(-1)!);
+  await app.press("label:Settings");
+  await app.openWithUrl("clashmate://heroes");
+  expect(app.shows("On-time reminders")).toBe(true);
+  await app.openWithUrl(`clashmate://timers/${id}`);
+  await app.waitFor("Double Cannon");
+  expect(app.shows("On-time reminders")).toBe(false);
+  expect(app.shows("In progress")).toBe(true);
+  // One that is gone still opens the page.
+  await app.press("label:Heroes page");
+  await app.openWithUrl("clashmate://timers/999");
+  await app.waitFor("In progress");
+});

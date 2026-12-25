@@ -1,0 +1,16 @@
+{
+  "name": "Redacted Chief",
+  "tag": "#P0Y8",
+  "timestamp": 1786388196,
+  "buildings": [
+    { "data": 1000068, "lvl": 8, "timer": 100414 },
+    { "data": 1000084, "lvl": 0, "timer": 349574 },
+    { "data": 1000085, "lvl": 0, "timer": 445028 }
+  ],
+  "units": [
+    { "data": 4000005, "lvl": 10, "timer": 507299 }
+  ],
+  "buildings2": [
+    { "data": 1000038, "lvl": 8, "timer": 334658 }
+  ]
+}

@@ -1,0 +1,29 @@
+[package]
+name = "nsh-alarms"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Scheduled local notifications for NSH apps on Android (AlarmManager, re-armed after reboot)."
+keywords = ["nshm"]
+
+[workspace]
+
+[dependencies]
+nsh-core = "0.11.0"
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+ndk-context = "0.1.1"
+
+# Merged into the app's Android manifest and package by `nsh run` / `nsh package`.
+[package.metadata.nsh.android]
+permissions = [
+  "android.permission.POST_NOTIFICATIONS",
+  "android.permission.RECEIVE_BOOT_COMPLETED",
+  "android.permission.SCHEDULE_EXACT_ALARM",
+]
+libraries = ["java/out/nsh-alarms.jar"]
+application = [
+  "<receiver android:name=\"dev.clashmate.alarms.AlarmReceiver\" android:exported=\"false\"/>",
+  "<receiver android:name=\"dev.clashmate.alarms.BootReceiver\" android:exported=\"true\"><intent-filter><action android:name=\"android.intent.action.BOOT_COMPLETED\"/><action android:name=\"android.intent.action.MY_PACKAGE_REPLACED\"/><action android:name=\"android.intent.action.TIME_SET\"/><action android:name=\"android.intent.action.TIMEZONE_CHANGED\"/><action android:name=\"android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED\"/></intent-filter></receiver>",
+]

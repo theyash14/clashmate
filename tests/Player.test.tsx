@@ -1,0 +1,124 @@
+// The official player data, always from a stand-in of the backend and about a made-up player.
+import { beforeEach, expect, open, test } from "nsh/test";
+import { Official, PlayerData } from "clashmate-nsh-native";
+import { dir, fresh, now, offline, online as game, save } from "./testing";
+
+const PLAYER = "https://clashmate.theyash.xyz/v1/players/%23P0Y8";
+const android = { platform: "android", colorScheme: "dark" } as const;
+
+const hero = (level: number) => ({
+  catalogId: "home:hero:archer_queen", dataId: 28000001, name: "Archer Queen", type: "hero", village: "home", level, maxLevel: 95, active: null,
+});
+const player = (changes: object = {}) => ({
+  tag: "#P0Y8", name: "Vega", experienceLevel: 100, townHallLevel: 14, townHallWeaponLevel: null, builderHallLevel: 9,
+  trophies: 412, bestTrophies: 5214, builderBaseTrophies: 2100, bestBuilderBaseTrophies: null, warStars: 1248, attackWins: 3,
+  defenseWins: 1, warOptedIn: true, clanCapitalContributions: 2400000,
+  clan: { tag: "#2PP", name: "Night Owls", level: 12, badgeUrl: null },
+  league: { id: null, name: "Titan League 25", iconUrl: null }, builderBaseLeague: null,
+  troops: [], heroes: [hero(4)], spells: [], pets: [], equipment: [], ...changes,
+});
+const refused = (status: number, code: string) => ({ status, body: { error: { code, message: "Refused.", requestId: "req_123" } } });
+
+beforeEach(async () => {
+  await fresh();
+  await save({ timestamp: now() - 3600, buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3 }], heroes: [{ data: 28000001, lvl: 3 }] });
+});
+
+const asked = (app: Awaited<ReturnType<typeof open>>) => app.requests().filter((r) => r.url === PLAYER).length;
+
+test("a first refresh that fails says why, and Retry gets the stats", async () => {
+  let answer: object = refused(503, "COC_API_MAINTENANCE");
+  const app = await open("../App.tsx", { ...android, network: { ...game, [PLAYER]: () => answer } });
+  await app.waitFor("Couldn’t refresh official stats");
+  expect(app.shows("Clash of Clans is in maintenance. Try again later.")).toBe(true);
+  expect(app.shows("No builders busy")).toBe(true);
+  // An answer about someone else, and one that is not whole, are not taken.
+  answer = { status: 200, body: player({ tag: "#2PP" }) };
+  await app.press("Retry");
+  await app.waitFor("The official stats could not be loaded.");
+  answer = { status: 200, body: player({ trophies: null }) };
+  await app.press("Retry");
+  await app.waitUntil(() => asked(app) === 3 && app.shows("Retry"));
+  expect(app.shows("The official stats could not be loaded.")).toBe(true);
+  answer = { status: 200, body: player() };
+  await app.press("Retry");
+  await app.waitFor("Night Owls");
+  for (const text of ["412", "Titan League 25", "5,214", "1,248", "2.4M", "Opted in", "Vega"]) expect(app.shows(text)).toBe(true);
+  expect(asked(app)).toBe(4);
+});
+
+test("Refresh asks again while the stats stay, and says when it can’t", async () => {
+  expect(await Official.save(dir, "#P0Y8", JSON.stringify(player()))).toBe("new");
+  let answer: object = { status: 200, body: player() };
+  const app = await open("../App.tsx", { ...android, network: { ...game, [PLAYER]: () => answer } });
+  await app.waitUntil(() => asked(app) === 1 && app.shows("Refresh"));
+  answer = { status: 200, body: player({ trophies: 433 }), delay: 400 };
+  await app.press("Refresh");
+  await app.waitFor("Refreshing");
+  // It can't be asked twice at a time.
+  expect(app.shows("text:Refresh")).toBe(false);
+  expect(app.shows("Night Owls")).toBe(true);
+  await app.waitFor("433");
+  expect(asked(app)).toBe(2);
+  answer = { error: "offline" };
+  await app.press("Refresh");
+  await app.waitFor("Couldn’t refresh official stats");
+  expect(app.shows("433")).toBe(true);
+  expect(app.texts().some((t) => t.startsWith("Updated "))).toBe(true);
+});
+
+test("shows the official level, and what the export says", async () => {
+  const app = await open("../App.tsx", { ...android, network: { ...game, [PLAYER]: { status: 200, body: player() } } });
+  await app.press("label:Heroes page");
+  await app.press("Archer Queen");
+  await app.waitFor("Official level. Your last import says 3.");
+});
+
+test("offline, everything saved stays and Retry is offered once", async () => {
+  expect(await Official.save(dir, "#P0Y8", JSON.stringify(player()))).toBe("new");
+  const app = await open("../App.tsx", { ...android, network: { ...game, [PLAYER]: { error: "offline" } } });
+  await app.waitFor("Couldn’t refresh official stats");
+  expect(app.shows("Night Owls")).toBe(true);
+  expect(app.shows("Vega")).toBe(true);
+  await app.press("label:Heroes page");
+  await app.press("label:Overview page");
+  expect(asked(app)).toBe(1);
+});
+
+test("shows placeholders while the first stats load, and asks once at a time", async () => {
+  await save({ tag: "#2PP", buildings: [{ data: 1000001, lvl: 14 }] });
+  const other = "https://clashmate.theyash.xyz/v1/players/%232PP";
+  const app = await open("../App.tsx", {
+    ...android,
+    network: { ...game, [other]: { status: 200, body: player({ tag: "#2PP", name: "Mira", clan: null }), delay: 400 } },
+  });
+  await app.waitFor("label:Loading official stats");
+  expect(app.shows("Refresh")).toBe(false);
+  await app.waitFor("Mira");
+  // Without a clan there is no clan war.
+  expect(app.shows("Clan war")).toBe(false);
+  expect(app.shows("label:Loading official stats")).toBe(false);
+  expect(app.requests().filter((r) => r.url === other).length).toBe(1);
+});
+
+test("pulling the Overview down asks for the stats again", async () => {
+  expect(await Official.save(dir, "#P0Y8", JSON.stringify(player()))).toBe("new");
+  const app = await open("../App.tsx", { ...android, network: { ...game, [PLAYER]: { status: 200, body: player() } } });
+  await app.waitUntil(() => asked(app) === 1 && app.shows("Refresh"));
+  await app.drag("id:overview", { x: 0, y: 40 });
+  expect(asked(app)).toBe(1);
+  await app.drag("id:overview", { x: 0, y: 400 });
+  await app.waitUntil(() => asked(app) === 2 && app.shows("Refresh"));
+});
+
+test("the profile has the icon of its league, and none before the official data", async () => {
+  const icon = () => JSON.parse(PlayerData.village(dir)).leagueIcon;
+  expect(icon()).toBe(null);
+  const iconUrl = "https://api-assets.clashofclans.com/leaguetiers/titan.png";
+  expect(await Official.save(dir, "#P0Y8", JSON.stringify(player({ league: { id: 1, name: "Titan League 25", iconUrl } })))).toBe("new");
+  expect(icon()).toBe(iconUrl);
+  // Where the icon does not load, the page still opens as before.
+  const app = await open("../App.tsx", { ...android, network: offline });
+  await app.failImages("https://api-assets.clashofclans.com/*");
+  expect(app.shows("Vega")).toBe(true);
+});

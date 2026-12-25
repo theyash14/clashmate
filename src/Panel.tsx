@@ -1,0 +1,70 @@
+import { safeArea, Scroll, Text, View, type JSX } from "nsh";
+import { Sheet } from "nsh/base";
+import { Icon } from "./Icon";
+import { colors, divider, GUTTER, pressRow, radius, ripple, type } from "./theme";
+import { sheetMargin } from "./layout";
+
+/** A bottom sheet with a grabber, closed by a swipe, back or a press beside it. */
+export function Panel(props: { open: boolean; label: string; onClose: () => void; children?: JSX.Element }) {
+  return (
+    <Sheet
+      open={props.open}
+      onOpenChange={(e) => {
+        if (!e.open) props.onClose();
+      }}
+      closeOnSwipe
+      grabber
+      grabberStyle={{
+        alignSelf: "center",
+        width: 32,
+        height: 4,
+        marginVertical: 12,
+        borderRadius: radius.full,
+        backgroundColor: colors().outline,
+      }}
+      accessibilityLabel={props.label}
+      backdropStyle={{ backgroundColor: colors().scrim }}
+      popupStyle={{
+        maxHeight: "92%",
+        marginHorizontal: sheetMargin(),
+        borderTopLeftRadius: radius.xl,
+        borderTopRightRadius: radius.xl,
+        backgroundColor: colors().surface1,
+        overflow: "hidden",
+      }}
+    >
+      {props.children}
+    </Sheet>
+  );
+}
+
+/** What a panel shows, scrolled when it is taller than the screen. */
+export function PanelContent(props: { children?: JSX.Element }) {
+  return (
+    <Scroll
+      style={{ flexShrink: 1 }}
+      keyboardShouldPersistTaps="handled"
+      contentStyle={{ paddingHorizontal: GUTTER, paddingTop: 4, paddingBottom: GUTTER + safeArea().bottom, gap: 16 }}
+    >
+      {props.children}
+    </Scroll>
+  );
+}
+
+/** One thing a panel offers to do; with `line` it stands below another. */
+export function PanelOption(props: { icon: string; title: string; danger?: boolean; line?: boolean; onPress: () => void }) {
+  return (
+    <View style={divider(props.line ?? false)}>
+      <View
+        role="button"
+        accessibilityLabel={props.title}
+        onPress={props.onPress}
+        android={ripple()}
+        style={[pressRow, { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 16, paddingVertical: 8 }]}
+      >
+        <Icon icon={props.icon} tone={props.danger ? "error" : "medium"} />
+        <Text style={[type.bodyLarge, { flex: 1, color: props.danger ? colors().error : colors().textHigh }]}>{props.title}</Text>
+      </View>
+    </View>
+  );
+}

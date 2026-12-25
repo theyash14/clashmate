@@ -1,0 +1,53 @@
+{
+  "name": "ClashMate Dev",
+  "id": "com.theyash.clashmate.dev",
+  "version": "1.1.0",
+  "build": 102,
+  "icon": {
+    "android": {
+      "foreground": "assets/app-icon/foreground.png",
+      "background": "assets/app-icon/background.png",
+      "monochrome": "assets/app-icon/monochrome.png"
+    }
+  },
+  "nsh": ">=0.11.0, <0.12",
+  "appearance": "system",
+  "theme": "theme.json",
+  "schemes": [
+    "clashmate"
+  ],
+  "capabilities": {
+    "network": {
+      "hosts": [
+        "clashmate.theyash.xyz",
+        "assets.clashk.ing",
+        "api-assets.clashofclans.com"
+      ]
+    },
+    "clipboard": true,
+    "notifications": true,
+    "application": true,
+    "statusBar": true
+  },
+  "android": {
+    "minSdk": 26,
+    "targetSdk": 36,
+    "allowBackup": false,
+    "launchScreen": {
+      "background": {
+        "light": "#F4F4F5",
+        "dark": "#0B0B0C"
+      }
+    }
+  },
+  "dependencies": {
+    "clashmate-nsh-native": {
+      "path": "ext/clashmate-nsh-native"
+    },
+    "nsh-alarms": {
+      "path": "modules/nsh-alarms"
+    },
+    "nsh-icon": "^0.2.5",
+    "nsh-icon-lucide": "^0.2.5"
+  }
+}

@@ -1,0 +1,94 @@
+name: Release
+
+# Builds and signs the real app. Pushing a tag such as v1.0.1 starts it and makes a draft release, to publish by hand.
+# Started by hand, it only keeps the signed app with the run, to try it out.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment: release
+    steps:
+      - uses: actions/checkout@v6
+      - name: Compare the tag with nsh.json
+        run: |
+          version=$(jq -r .version nsh.json)
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but nsh.json has version $version."
+            exit 1
+          fi
+          echo "TRIAL=clashmate-$version-$(jq -r .build nsh.json)" >> "$GITHUB_ENV"
+      # CI has checked and tested this commit, so this job only builds and signs it.
+      - name: Confirm that CI passed for this commit on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&branch=main&status=success" --jq .total_count)
+          if [ "$passed" -eq 0 ]; then
+            echo "::error::CI has not passed for $GITHUB_SHA on main. Wait for its run to pass, then start this again. CI skips commits that only change guides (.md): for one, start CI by hand on main first."
+            exit 1
+          fi
+      - uses: native-shell/setup-nsh@1c198b17b9d7af36855917cf8c1934652c70e54c # v1.0.0, fixed because this job signs
+        with:
+          version: "0.11.0"
+          components: android
+      - name: Install the Android platforms and Rust target
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "platforms;android-36" > /dev/null
+          rustup target add aarch64-linux-android
+      # NSH keeps these versions out of Git, and a build from nothing would take newer ones.
+      - name: Use the library versions in rust.lock
+        run: |
+          mkdir -p .nsh/rust .nsh/rust-describe
+          cp rust.lock .nsh/rust/Cargo.lock
+          cp rust.lock .nsh/rust-describe/Cargo.lock
+      # Compiles everything, so that the step with the key only packs and signs.
+      - run: nsh package --target android --abi arm64-v8a
+      - name: Build and sign with the release key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CLASHMATE_SIGNING_KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.CLASHMATE_SIGNING_KEY_ALIAS }}
+          NSH_KEYSTORE_PASSWORD: ${{ secrets.CLASHMATE_SIGNING_STORE_PASSWORD }}
+        run: |
+          keystore="$RUNNER_TEMP/release.p12"
+          trap 'rm -f "$keystore"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          nsh package --target android --abi arm64-v8a --id com.theyash.clashmate --name ClashMate \
+            --keystore "$keystore" --key-alias "$KEY_ALIAS" -o .nsh/release
+          mkdir release
+          cp .nsh/release/ClashMate.apk "release/clashmate-arm64-v8a.apk"
+      - name: Check the app's ID and key
+        env:
+          # The certificate of the installed app. Android refuses an update with another one.
+          CERTIFICATE: 9e40628ea4b6d62e36caff45e22825ad3edc9306ba4e01db753137f08e11f39b
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/aapt2" dump badging "release/clashmate-arm64-v8a.apk" | grep "^package: name='com.theyash.clashmate' "
+          "$tools/apksigner" verify --print-certs "release/clashmate-arm64-v8a.apk" | grep "SHA-256 digest: $CERTIFICATE"
+      - name: Keep the signed app
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.TRIAL }}
+          path: release
+          if-no-files-found: error
+          retention-days: 7
+      - name: Draft the GitHub release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release create "$GITHUB_REF_NAME" release/* --draft --verify-tag --generate-notes
+          --title "ClashMate ${GITHUB_REF_NAME#v}"

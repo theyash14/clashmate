@@ -1,0 +1,38 @@
+# Built
+.nsh/
+target/
+/release/
+*.apk
+*.aab
+*.idsig
+
+# Never commit: signing keys, passwords, local settings
+signing/
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*credential*.xml
+.env
+.env.*
+!.env.example
+local.properties
+.claude/settings.local.json
+
+# Never commit: an app's data. Real exports, screenshots and other captures go in /private/
+/private/
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+
+# Editors, tools and the system
+.idea/
+.vscode/
+__pycache__/
+*.log
+*.tmp
+*.bundle
+Thumbs.db
+.DS_Store

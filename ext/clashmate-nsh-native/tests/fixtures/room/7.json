@@ -1,0 +1,1052 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 7,
+    "identityHash": "c087c9404ca350ff51c0f7a6fa637c2a",
+    "entities": [
+      {
+        "tableName": "profiles",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`tag` TEXT NOT NULL, `displayName` TEXT NOT NULL, `createdAtEpochMillis` INTEGER NOT NULL, `updatedAtEpochMillis` INTEGER NOT NULL, `lastOpenedAtEpochMillis` INTEGER, `homeBuilderCapacity` INTEGER, `homeBuilderCapacitySource` TEXT, PRIMARY KEY(`tag`))",
+        "fields": [
+          {
+            "fieldPath": "tag",
+            "columnName": "tag",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "displayName",
+            "columnName": "displayName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtEpochMillis",
+            "columnName": "createdAtEpochMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtEpochMillis",
+            "columnName": "updatedAtEpochMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastOpenedAtEpochMillis",
+            "columnName": "lastOpenedAtEpochMillis",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "homeBuilderCapacity",
+            "columnName": "homeBuilderCapacity",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "homeBuilderCapacitySource",
+            "columnName": "homeBuilderCapacitySource",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "tag"
+          ]
+        }
+      },
+      {
+        "tableName": "imports",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`importId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `profileTag` TEXT NOT NULL, `payloadTimestampEpochMillis` INTEGER NOT NULL, `importedAtEpochMillis` INTEGER NOT NULL, `rawJson` TEXT NOT NULL, `payloadHash` TEXT NOT NULL, `parserVersion` INTEGER NOT NULL, `schemaVersion` INTEGER NOT NULL, `warningCount` INTEGER NOT NULL, `townHallLevel` INTEGER, `builderHallLevel` INTEGER, `experienceLevel` INTEGER, `trophies` INTEGER, FOREIGN KEY(`profileTag`) REFERENCES `profiles`(`tag`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "importId",
+            "columnName": "importId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "profileTag",
+            "columnName": "profileTag",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "payloadTimestampEpochMillis",
+            "columnName": "payloadTimestampEpochMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "importedAtEpochMillis",
+            "columnName": "importedAtEpochMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rawJson",
+            "columnName": "rawJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "payloadHash",
+            "columnName": "payloadHash",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "parserVersion",
+            "columnName": "parserVersion",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "schemaVersion",
+            "columnName": "schemaVersion",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "warningCount",
+            "columnName": "warningCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "townHallLevel",
+            "columnName": "townHallLevel",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "builderHallLevel",
+            "columnName": "builderHallLevel",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "experienceLevel",
+            "columnName": "experienceLevel",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "trophies",
+            "columnName": "trophies",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "importId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_imports_profileTag",
+            "unique": false,
+            "columnNames": [
+              "profileTag"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_imports_profileTag` ON `${TABLE_NAME}` (`profileTag`)"
+          },
+          {
+            "name": "index_imports_profileTag_payloadTimestampEpochMillis_importId",
+            "unique": false,
+            "columnNames": [
+              "profileTag",
+              "payloadTimestampEpochMillis",
+              "importId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_imports_profileTag_payloadTimestampEpochMillis_importId` ON `${TABLE_NAME}` (`profileTag`, `payloadTimestampEpochMillis`, `importId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "profiles",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "profileTag"
+            ],
+            "referencedColumns": [
+              "tag"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "imported_entities",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`importedEntityId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `importId` INTEGER NOT NULL, `dataId` INTEGER, `type` TEXT NOT NULL, `village` TEXT NOT NULL, `level` INTEGER, `count` INTEGER NOT NULL, `sourcePath` TEXT NOT NULL, `ordinal` INTEGER NOT NULL, `sourceFallbackName` TEXT, `attributesJson` TEXT, FOREIGN KEY(`importId`) REFERENCES `imports`(`importId`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "importedEntityId",
+            "columnName": "importedEntityId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "importId",
+            "columnName": "importId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dataId",
+            "columnName": "dataId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "type",
+            "columnName": "type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "village",
+            "columnName": "village",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "level",
+            "columnName": "level",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "count",
+            "columnName": "count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourcePath",
+            "columnName": "sourcePath",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ordinal",
+            "columnName": "ordinal",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceFallbackName",
+            "columnName": "sourceFallbackName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "attributesJson",
+            "columnName": "attributesJson",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "importedEntityId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_imported_entities_importId",
+            "unique": false,
+            "columnNames": [
+              "importId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_imported_entities_importId` ON `${TABLE_NAME}` (`importId`)"
+          },
+          {
+            "name": "index_imported_entities_dataId",
+            "unique": false,
+            "columnNames": [
+              "dataId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_imported_entities_dataId` ON `${TABLE_NAME}` (`dataId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "imports",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "importId"
+            ],
+            "referencedColumns": [
+              "importId"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "timers",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`timerId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `profileTag` TEXT NOT NULL, `importId` INTEGER, `importedEntityId` INTEGER, `dataId` INTEGER, `kind` TEXT NOT NULL, `label` TEXT NOT NULL, `village` TEXT NOT NULL, `targetLevel` INTEGER, `builderSlot` INTEGER, `payloadTimestampEpochMillis` INTEGER, `remainingSeconds` INTEGER, `completionTimestampEpochMillis` INTEGER, `calculationRuleVersion` INTEGER NOT NULL, `confidenceStatus` TEXT NOT NULL, `notificationEnabled` INTEGER NOT NULL, `schedulingState` TEXT NOT NULL, `createdAtEpochMillis` INTEGER NOT NULL, `updatedAtEpochMillis` INTEGER NOT NULL, FOREIGN KEY(`profileTag`) REFERENCES `profiles`(`tag`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`importId`) REFERENCES `imports`(`importId`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`importedEntityId`) REFERENCES `imported_entities`(`importedEntityId`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "fields": [
+          {
+            "fieldPath": "timerId",
+            "columnName": "timerId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "profileTag",
+            "columnName": "profileTag",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "importId",
+            "columnName": "importId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "importedEntityId",
+            "columnName": "importedEntityId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "dataId",
+            "columnName": "dataId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "label",
+            "columnName": "label",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "village",
+            "columnName": "village",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetLevel",
+            "columnName": "targetLevel",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "builderSlot",
+            "columnName": "builderSlot",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "payloadTimestampEpochMillis",
+            "columnName": "payloadTimestampEpochMillis",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "remainingSeconds",
+            "columnName": "remainingSeconds",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "completionTimestampEpochMillis",
+            "columnName": "completionTimestampEpochMillis",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "calculationRuleVersion",
+            "columnName": "calculationRuleVersion",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "confidenceStatus",
+            "columnName": "confidenceStatus",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "notificationEnabled",
+            "columnName": "notificationEnabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "schedulingState",
+            "columnName": "schedulingState",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtEpochMillis",
+            "columnName": "createdAtEpochMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtEpochMillis",
+            "columnName": "updatedAtEpochMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "timerId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_timers_profileTag",
+            "unique": false,
+            "columnNames": [
+              "profileTag"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_timers_profileTag` ON `${TABLE_NAME}` (`profileTag`)"
+          },
+          {
+            "name": "index_timers_importId",
+            "unique": false,
+            "columnNames": [
+              "importId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_timers_importId` ON `${TABLE_NAME}` (`importId`)"
+          },
+          {
+            "name": "index_timers_importedEntityId",
+            "unique": false,
+            "columnNames": [
+              "importedEntityId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_timers_importedEntityId` ON `${TABLE_NAME}` (`importedEntityId`)"
+          },
+          {
+            "name": "index_timers_dataId",
+            "unique": false,
+            "columnNames": [
+              "dataId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_timers_dataId` ON `${TABLE_NAME}` (`dataId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "profiles",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "profileTag"
+            ],
+            "referencedColumns": [
+              "tag"
+            ]
+          },
+          {
+            "table": "imports",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "importId"
+            ],
+            "referencedColumns": [
+              "importId"
+            ]
+          },
+          {
+            "table": "imported_entities",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "importedEntityId"
+            ],
+            "referencedColumns": [
+              "importedEntityId"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "catalog_metadata",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`singletonId` INTEGER NOT NULL, `version` TEXT NOT NULL, `rawEtag` TEXT, `downloadedAtEpochMillis` INTEGER NOT NULL, `lastCheckedAtEpochMillis` INTEGER NOT NULL, PRIMARY KEY(`singletonId`))",
+        "fields": [
+          {
+            "fieldPath": "singletonId",
+            "columnName": "singletonId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "version",
+            "columnName": "version",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rawEtag",
+            "columnName": "rawEtag",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "downloadedAtEpochMillis",
+            "columnName": "downloadedAtEpochMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastCheckedAtEpochMillis",
+            "columnName": "lastCheckedAtEpochMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "singletonId"
+          ]
+        }
+      },
+      {
+        "tableName": "catalog_items",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`dataId` INTEGER NOT NULL, `catalogId` TEXT NOT NULL, `type` TEXT NOT NULL, `name` TEXT NOT NULL, `village` TEXT NOT NULL, `assetPath` TEXT, PRIMARY KEY(`dataId`))",
+        "fields": [
+          {
+            "fieldPath": "dataId",
+            "columnName": "dataId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "catalogId",
+            "columnName": "catalogId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "type",
+            "columnName": "type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "village",
+            "columnName": "village",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "assetPath",
+            "columnName": "assetPath",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "dataId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_catalog_items_catalogId",
+            "unique": true,
+            "columnNames": [
+              "catalogId"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_catalog_items_catalogId` ON `${TABLE_NAME}` (`catalogId`)"
+          },
+          {
+            "name": "index_catalog_items_type",
+            "unique": false,
+            "columnNames": [
+              "type"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_catalog_items_type` ON `${TABLE_NAME}` (`type`)"
+          },
+          {
+            "name": "index_catalog_items_village",
+            "unique": false,
+            "columnNames": [
+              "village"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_catalog_items_village` ON `${TABLE_NAME}` (`village`)"
+          }
+        ]
+      },
+      {
+        "tableName": "catalog_levels",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`dataId` INTEGER NOT NULL, `level` INTEGER NOT NULL, `cost` INTEGER, `resource` TEXT, `durationSeconds` INTEGER, `requiredHallLevel` INTEGER, `assetPath` TEXT, PRIMARY KEY(`dataId`, `level`), FOREIGN KEY(`dataId`) REFERENCES `catalog_items`(`dataId`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "dataId",
+            "columnName": "dataId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "level",
+            "columnName": "level",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cost",
+            "columnName": "cost",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "resource",
+            "columnName": "resource",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "durationSeconds",
+            "columnName": "durationSeconds",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "requiredHallLevel",
+            "columnName": "requiredHallLevel",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "assetPath",
+            "columnName": "assetPath",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "dataId",
+            "level"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "catalog_items",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "dataId"
+            ],
+            "referencedColumns": [
+              "dataId"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "catalog_level_costs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`dataId` INTEGER NOT NULL, `level` INTEGER NOT NULL, `resource` TEXT NOT NULL, `amount` INTEGER NOT NULL, `ordinal` INTEGER NOT NULL, PRIMARY KEY(`dataId`, `level`, `resource`), FOREIGN KEY(`dataId`, `level`) REFERENCES `catalog_levels`(`dataId`, `level`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "dataId",
+            "columnName": "dataId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "level",
+            "columnName": "level",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "resource",
+            "columnName": "resource",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "amount",
+            "columnName": "amount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ordinal",
+            "columnName": "ordinal",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "dataId",
+            "level",
+            "resource"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_catalog_level_costs_dataId_level",
+            "unique": false,
+            "columnNames": [
+              "dataId",
+              "level"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_catalog_level_costs_dataId_level` ON `${TABLE_NAME}` (`dataId`, `level`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "catalog_levels",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "dataId",
+              "level"
+            ],
+            "referencedColumns": [
+              "dataId",
+              "level"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "official_player_snapshots",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`snapshotId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `profileTag` TEXT NOT NULL, `fetchedAtEpochMillis` INTEGER NOT NULL, `responseHash` TEXT NOT NULL, `name` TEXT NOT NULL, `experienceLevel` INTEGER NOT NULL, `townHallLevel` INTEGER NOT NULL, `townHallWeaponLevel` INTEGER, `builderHallLevel` INTEGER NOT NULL, `trophies` INTEGER NOT NULL, `bestTrophies` INTEGER NOT NULL, `builderBaseTrophies` INTEGER NOT NULL, `bestBuilderBaseTrophies` INTEGER, `warStars` INTEGER NOT NULL, `attackWins` INTEGER NOT NULL, `defenseWins` INTEGER NOT NULL, `warOptedIn` INTEGER, `clanCapitalContributions` INTEGER NOT NULL, `clanTag` TEXT, `clanName` TEXT, `clanLevel` INTEGER, `clanBadgeUrl` TEXT, `leagueId` INTEGER, `leagueName` TEXT, `leagueIconUrl` TEXT, `builderBaseLeagueId` INTEGER, `builderBaseLeagueName` TEXT, `builderBaseLeagueIconUrl` TEXT, FOREIGN KEY(`profileTag`) REFERENCES `profiles`(`tag`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "snapshotId",
+            "columnName": "snapshotId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "profileTag",
+            "columnName": "profileTag",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fetchedAtEpochMillis",
+            "columnName": "fetchedAtEpochMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "responseHash",
+            "columnName": "responseHash",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "experienceLevel",
+            "columnName": "experienceLevel",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "townHallLevel",
+            "columnName": "townHallLevel",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "townHallWeaponLevel",
+            "columnName": "townHallWeaponLevel",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "builderHallLevel",
+            "columnName": "builderHallLevel",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "trophies",
+            "columnName": "trophies",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bestTrophies",
+            "columnName": "bestTrophies",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "builderBaseTrophies",
+            "columnName": "builderBaseTrophies",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bestBuilderBaseTrophies",
+            "columnName": "bestBuilderBaseTrophies",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "warStars",
+            "columnName": "warStars",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "attackWins",
+            "columnName": "attackWins",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "defenseWins",
+            "columnName": "defenseWins",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "warOptedIn",
+            "columnName": "warOptedIn",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "clanCapitalContributions",
+            "columnName": "clanCapitalContributions",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "clanTag",
+            "columnName": "clanTag",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "clanName",
+            "columnName": "clanName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "clanLevel",
+            "columnName": "clanLevel",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "clanBadgeUrl",
+            "columnName": "clanBadgeUrl",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "leagueId",
+            "columnName": "leagueId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "leagueName",
+            "columnName": "leagueName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "leagueIconUrl",
+            "columnName": "leagueIconUrl",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "builderBaseLeagueId",
+            "columnName": "builderBaseLeagueId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "builderBaseLeagueName",
+            "columnName": "builderBaseLeagueName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "builderBaseLeagueIconUrl",
+            "columnName": "builderBaseLeagueIconUrl",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "snapshotId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_official_player_snapshots_profileTag",
+            "unique": false,
+            "columnNames": [
+              "profileTag"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_official_player_snapshots_profileTag` ON `${TABLE_NAME}` (`profileTag`)"
+          },
+          {
+            "name": "index_official_player_snapshots_profileTag_responseHash",
+            "unique": true,
+            "columnNames": [
+              "profileTag",
+              "responseHash"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_official_player_snapshots_profileTag_responseHash` ON `${TABLE_NAME}` (`profileTag`, `responseHash`)"
+          },
+          {
+            "name": "index_official_player_snapshots_profileTag_fetchedAtEpochMillis_snapshotId",
+            "unique": false,
+            "columnNames": [
+              "profileTag",
+              "fetchedAtEpochMillis",
+              "snapshotId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_official_player_snapshots_profileTag_fetchedAtEpochMillis_snapshotId` ON `${TABLE_NAME}` (`profileTag`, `fetchedAtEpochMillis`, `snapshotId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "profiles",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "profileTag"
+            ],
+            "referencedColumns": [
+              "tag"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "official_owned_entities",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`snapshotId` INTEGER NOT NULL, `catalogId` TEXT NOT NULL, `dataId` INTEGER, `type` TEXT NOT NULL, `village` TEXT NOT NULL, `name` TEXT NOT NULL, `level` INTEGER NOT NULL, `maxLevel` INTEGER, `active` INTEGER, PRIMARY KEY(`snapshotId`, `catalogId`), FOREIGN KEY(`snapshotId`) REFERENCES `official_player_snapshots`(`snapshotId`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "snapshotId",
+            "columnName": "snapshotId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "catalogId",
+            "columnName": "catalogId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dataId",
+            "columnName": "dataId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "type",
+            "columnName": "type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "village",
+            "columnName": "village",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "level",
+            "columnName": "level",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "maxLevel",
+            "columnName": "maxLevel",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "active",
+            "columnName": "active",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "snapshotId",
+            "catalogId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_official_owned_entities_dataId",
+            "unique": false,
+            "columnNames": [
+              "dataId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_official_owned_entities_dataId` ON `${TABLE_NAME}` (`dataId`)"
+          },
+          {
+            "name": "index_official_owned_entities_type",
+            "unique": false,
+            "columnNames": [
+              "type"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_official_owned_entities_type` ON `${TABLE_NAME}` (`type`)"
+          },
+          {
+            "name": "index_official_owned_entities_village",
+            "unique": false,
+            "columnNames": [
+              "village"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_official_owned_entities_village` ON `${TABLE_NAME}` (`village`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "official_player_snapshots",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "snapshotId"
+            ],
+            "referencedColumns": [
+              "snapshotId"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'c087c9404ca350ff51c0f7a6fa637c2a')"
+    ]
+  }
+}
