@@ -27,13 +27,17 @@ The module is an Android library (`java/out/nsh-widget.aar`) with its layouts, c
 
 ## Look
 
-The layout follows from the width and height, and from Android's text size: larger text means fewer rows. The colours are
+The layout follows from the width and height, and from Android's text size: larger text means fewer rows. After
+a change of the text size the old layout stays until the next drawing, as Android doesn't tell a widget. The colours are
 those of `theme.json`, written down again as Android resources because the home screen draws the widget; a Rust test
 compares them. They follow the system's light and dark, also when the app has an appearance of its own. Widgets can't
 load fonts, so the text is in the system's, not in Geist. The corners are Android's own from version 12 on, before that 24dp.
 
 A widget can hold only a few kinds of views, which Android's documentation of `RemoteViews` lists. A plain `<View>` is
-none of them: with one, the home screen shows an error in place of the widget.
+none of them: with one, the home screen shows an error in place of the widget. The home screen also keeps the state of
+views by their ID when it draws them again, as in a new theme. The rows share theirs, so the bars have `saveEnabled="false"`;
+without it all bars get the length of the last one. And it draws over the last views where the layout is the same, so
+`Draw.java` sets everything each time, also what is hidden or empty.
 
 `src/widget.ts` downloads each picture once, from the same host as all others. The module keeps it at 160 pixels at most
 and deletes it with its last timer. Until it is there, an icon stands in its place.
@@ -57,7 +61,7 @@ The reminders have alarms of their own ([reminders.md](reminders.md)).
 A timer opens Timers at it (`clashmate://timers/<timer>`), the builders open Timers.
 
 The paste button opens the import page, which reads the clipboard at once and shows the review. Only the player saves it.
-A review that is open already stays.
+A review that is open already stays, whatever is tapped; a saved import gives way.
 
 Any app can send a `clashmate://` link, and none of them may make ClashMate read the clipboard. So the button's link has a
 random token that only the module knows (`clashmate://paste/<token>`). It works once, then the button gets another. With a

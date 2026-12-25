@@ -7,7 +7,7 @@ import { dataDir, profiles, theme } from "./src/data";
 import { FirstRunScreen } from "./src/FirstRunScreen";
 import { HistoryScreen } from "./src/HistoryScreen";
 import { HomeScreen } from "./src/HomeScreen";
-import { ImportScreen } from "./src/ImportScreen";
+import { ImportScreen, importSaved } from "./src/ImportScreen";
 import { LicenseScreen, LicensesScreen } from "./src/LicensesScreen";
 import { MoveScreen } from "./src/MoveScreen";
 import { follow, keepPlace, page, reopen } from "./src/place";
@@ -62,7 +62,7 @@ function Main() {
       if (!importing) stack.push(paste.own && untracked(profiles).length === 0 ? "first-import" : "import");
       return;
     }
-    if (follow(url) && !importing) stack.popToRoot();
+    if (follow(url) && (!importing || untracked(importSaved))) stack.popToRoot();
   });
   /** Back to the Overview, or to the first run when no profile is left. */
   const restart = () => {

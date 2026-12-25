@@ -11,6 +11,9 @@ import { gutter } from "./layout";
 import { askPaste, pasteAsked } from "./widget";
 
 const seconds = () => Math.floor(Date.now() / 1000);
+const saved = signal(false);
+/** The import page shows a saved import: nothing on it is lost when a link leads away. */
+export const importSaved = () => saved();
 /** How much of the pasted text the screen shows. */
 const PREVIEW = 400;
 const EMPTY = "The clipboard has no text. Copy your player data in the game first.";
@@ -30,6 +33,7 @@ export function ImportScreen(props: { first?: boolean; onBack: () => void; onDon
   let left = false;
   cleanup(() => {
     left = true;
+    saved.set(false);
     clearInterval(clock);
     askPaste(false);
     discardImport();
@@ -37,6 +41,7 @@ export function ImportScreen(props: { first?: boolean; onBack: () => void; onDon
 
   const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
   const clear = () => {
+    saved.set(false);
     discardImport();
     error.set(null);
     review.set(null);
@@ -64,6 +69,7 @@ export function ImportScreen(props: { first?: boolean; onBack: () => void; onDon
     try {
       await saveImport(read.token);
       phase.set("done");
+      saved.set(!props.first);
     } catch (e) {
       error.set(message(e));
       phase.set("idle");

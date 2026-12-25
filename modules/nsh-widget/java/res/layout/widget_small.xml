@@ -11,7 +11,7 @@
         <TextView android:id="@+id/time" style="@style/Widget.Time.Large" android:layout_width="wrap_content" android:layout_height="wrap_content" android:visibility="gone"/>
         <TextView android:id="@+id/ready" style="@style/Widget.Time.Large.Ready" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_ready" android:visibility="gone"/>
         <TextView android:id="@+id/detail" style="@style/Widget.Detail" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp"/>
-        <ProgressBar android:id="@+id/bar" style="@android:style/Widget.ProgressBar.Horizontal" android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="6dp" android:max="10000" android:progressDrawable="@drawable/widget_bar" android:importantForAccessibility="no"/>
+        <ProgressBar android:id="@+id/bar" style="@android:style/Widget.ProgressBar.Horizontal" android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="6dp" android:max="10000" android:progressDrawable="@drawable/widget_bar" android:saveEnabled="false" android:importantForAccessibility="no"/>
     </LinearLayout>
     <ImageView android:id="@+id/paste" android:layout_width="48dp" android:layout_height="48dp" android:layout_gravity="top|end" android:layout_marginTop="4dp" android:layout_marginEnd="5dp" android:background="?android:attr/selectableItemBackgroundBorderless" android:contentDescription="@string/widget_paste" android:scaleType="center" android:src="@drawable/widget_paste"/>
 </FrameLayout>

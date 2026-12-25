@@ -25,7 +25,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Draws the widget for one moment. Its colours are resources, so the home screen itself changes them with light and dark. */
+/**
+ * Draws the widget for one moment. Its colours are resources, so the home screen itself changes them with light and dark.
+ * It also draws over the last views when the layout is the same one, so each drawing has to set all that another one may have.
+ */
 final class Draw {
     /** The app's own links; `schemes` in nsh.json has the scheme. */
     private static final String TIMERS = "clashmate://timers";
@@ -89,7 +92,10 @@ final class Draw {
             views.addView(R.id.rows, none);
             return views;
         }
-        for (int i = 0; i < fit; i++) {
+        // Close together only when that shows more timers; otherwise a little higher, with what is left over below.
+        int roomy = (int) ((height - HEADER - BOTTOM) / (row + 9));
+        int rows = Math.min(fit, Math.max(plan.timers.length, roomy));
+        for (int i = 0; i < rows; i++) {
             if (i < plan.timers.length) {
                 RemoteViews line = new RemoteViews(ctx.getPackageName(), R.layout.widget_row);
                 timer(line, plan.timers[i], plan.timers[i].levels);
@@ -140,11 +146,12 @@ final class Draw {
         RemoteViews views = new RemoteViews(ctx.getPackageName(), tiny ? R.layout.widget_tiny : R.layout.widget_small);
         views.setOnClickPendingIntent(R.id.paste, opens(PASTE + token));
         if (plan.timers.length == 0) {
-            views.setTextViewText(R.id.title, ctx.getString(R.string.widget_none_title));
+            String none = ctx.getString(R.string.widget_none_title);
+            views.setTextViewText(R.id.title, none);
+            views.setContentDescription(R.id.row, none);
             views.setOnClickPendingIntent(R.id.row, opens(TIMERS));
-            if (!tiny) views.setViewVisibility(R.id.art, View.INVISIBLE);
-            if (!tiny) views.setViewVisibility(R.id.detail, View.GONE);
-            if (!tiny) views.setViewVisibility(R.id.bar, View.GONE);
+            for (int id : new int[] {R.id.countdown, R.id.time, R.id.ready}) views.setViewVisibility(id, View.GONE);
+            if (!tiny) for (int id : new int[] {R.id.art, R.id.detail, R.id.bar}) views.setViewVisibility(id, View.GONE);
             return views;
         }
         Plan.Timer timer = plan.timers[0];
@@ -166,7 +173,9 @@ final class Draw {
         views.setViewVisibility(R.id.detail, detail.isEmpty() ? View.GONE : View.VISIBLE);
         if (!art.containsKey(timer.art)) art.put(timer.art, Widget.art(ctx, timer.art));
         Bitmap picture = art.get(timer.art);
+        views.setViewVisibility(R.id.art, View.VISIBLE);
         if (picture != null) views.setImageViewBitmap(R.id.art, picture);
+        else views.setImageViewResource(R.id.art, R.drawable.widget_no_art);
         boolean counts = left > 0 && left < Plan.DAY_MS;
         views.setViewVisibility(R.id.ready, left <= 0 ? View.VISIBLE : View.GONE);
         views.setViewVisibility(R.id.countdown, counts ? View.VISIBLE : View.GONE);

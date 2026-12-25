@@ -91,6 +91,19 @@ test("what is under review stays, and so does a page without the token", async (
   await app.waitFor("Player stats");
 });
 
+test("a tap on a timer leaves a saved import, but not a review", async () => {
+  await save(VILLAGE);
+  const app = await start({ "Widget.takePaste": true });
+  await app.openWithUrl(PASTE);
+  await app.waitFor("What will change");
+  await app.openWithUrl("clashmate://timers");
+  expect(app.shows("What will change")).toBe(true);
+  await app.press("Import to #P0Y8");
+  await app.waitFor("Import complete");
+  await app.openWithUrl("clashmate://timers");
+  await app.waitUntil(() => !app.shows("Import complete") && app.shows("In progress"));
+});
+
 test("the paste button can start the app, and waits until the clipboard may be read", async () => {
   await save(VILLAGE);
   const app = await start({ "Widget.takePaste": true }, { urlScheme: PASTE });

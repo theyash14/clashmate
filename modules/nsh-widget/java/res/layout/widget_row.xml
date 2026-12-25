@@ -15,7 +15,7 @@
                 <TextView android:id="@+id/time" style="@style/Widget.Time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:visibility="gone"/>
                 <TextView android:id="@+id/ready" style="@style/Widget.Time.Ready" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_ready" android:visibility="gone"/>
             </LinearLayout>
-            <ProgressBar android:id="@+id/bar" style="@android:style/Widget.ProgressBar.Horizontal" android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="6dp" android:max="10000" android:progressDrawable="@drawable/widget_bar" android:importantForAccessibility="no"/>
+            <ProgressBar android:id="@+id/bar" style="@android:style/Widget.ProgressBar.Horizontal" android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="6dp" android:max="10000" android:progressDrawable="@drawable/widget_bar" android:saveEnabled="false" android:importantForAccessibility="no"/>
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>
