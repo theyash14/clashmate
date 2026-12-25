@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One widget for all sizes. It sets its own alarms, so there is no updatePeriodMillis. Widths and heights before Android 12: 70dp a cell, less 30. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp" android:minHeight="110dp"
+    android:targetCellWidth="4" android:targetCellHeight="2"
+    android:minResizeWidth="110dp" android:minResizeHeight="40dp"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen"
+    android:description="@string/widget_description"
+    android:initialLayout="@layout/widget_empty"
+    android:previewImage="@drawable/widget_preview"
+    android:previewLayout="@layout/widget_preview"/>

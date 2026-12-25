@@ -351,7 +351,12 @@ fn slug(text: &str) -> String {
 
 /// When a timer ends in Unix seconds, never before it does.
 fn ends_at(timer: &Timer) -> i64 {
-    (timer.ends_ms + 999).div_euclid(1000)
+    seconds(timer.ends_ms)
+}
+
+/// Unix milliseconds in whole seconds, never before them.
+fn seconds(ms: i64) -> i64 {
+    (ms + 999).div_euclid(1000)
 }
 
 fn is_builder(village: &str) -> bool {

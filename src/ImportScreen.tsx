@@ -1,4 +1,4 @@
-import { cleanup, Clipboard, computed, safeArea, Scroll, signal, Text, View } from "nsh";
+import { cleanup, Clipboard, computed, effect, lifecycle, safeArea, Scroll, signal, Text, untracked, View } from "nsh";
 import type { JSX } from "nsh/types";
 import { ArrowLeft, Check, ClipboardList, ClipboardPaste, Crown, FlaskConical, Hammer, Info, PawPrint, ShieldCheck, Sparkles, TriangleAlert, Users } from "nsh-icon-lucide";
 import { catalogPhase, catalogStatus, syncCatalog } from "./catalog";
@@ -8,16 +8,20 @@ import { RemindersStep } from "./FirstRunScreen";
 import { Artwork, Icon } from "./Icon";
 import { colors, GUTTER, radius, type } from "./theme";
 import { gutter } from "./layout";
+import { askPaste, pasteAsked } from "./widget";
 
 const seconds = () => Math.floor(Date.now() / 1000);
+const saved = signal(false);
+/** The import page shows a saved import: nothing on it is lost when a link leads away. */
+export const importSaved = () => saved();
 /** How much of the pasted text the screen shows. */
 const PREVIEW = 400;
 const EMPTY = "The clipboard has no text. Copy your player data in the game first.";
 
 /**
  * Pastes the game's export, shows what is in it and saves it once the player agrees. The text goes
- * from the clipboard to Rust, and only its start stays here to be shown; nothing may log either. With `first` it came
- * from the first run: it pastes at once, as that button said, and ends with the reminders.
+ * from the clipboard to Rust, and only its start stays here to be shown; nothing may log either. After a press on Paste in
+ * the first run or on the widget (`pasteAsked`) it pastes at once. With `first` it ends with the reminders.
  */
 export function ImportScreen(props: { first?: boolean; onBack: () => void; onDone: () => void }) {
   const phase = signal<"idle" | "reading" | "saving" | "done">("idle");
@@ -29,12 +33,15 @@ export function ImportScreen(props: { first?: boolean; onBack: () => void; onDon
   let left = false;
   cleanup(() => {
     left = true;
+    saved.set(false);
     clearInterval(clock);
+    askPaste(false);
     discardImport();
   });
 
   const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
   const clear = () => {
+    saved.set(false);
     discardImport();
     error.set(null);
     review.set(null);
@@ -62,14 +69,24 @@ export function ImportScreen(props: { first?: boolean; onBack: () => void; onDon
     try {
       await saveImport(read.token);
       phase.set("done");
+      saved.set(!props.first);
     } catch (e) {
       error.set(message(e));
       phase.set("idle");
     }
   };
-  if (props.first) void paste();
   const canSave = computed(() => (review() && !review()!.alreadySaved ? review() : null));
   const busy = computed(() => phase() === "reading" || phase() === "saving");
+  effect(() => {
+    // Android gives the clipboard only to the app in front, which it is not yet while it starts.
+    if (!pasteAsked() || lifecycle() !== "active") return;
+    untracked(() => {
+      askPaste(false);
+      // What can be saved stays until the player decides; the end of the first run does too.
+      const reviewing = canSave() !== null && phase() !== "done";
+      if (!busy() && !reviewing && !(props.first && phase() === "done")) void paste();
+    });
+  });
 
   return (
     <If when={props.first && phase() === "done"} else={<Page />}>

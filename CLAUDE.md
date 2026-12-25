@@ -37,7 +37,7 @@ a side effect of work here. The Kotlin app before it, and everything up to 25 De
 reminders and deletion. **The backend owns** access to the official API, the game data and stable errors.
 
 Not wanted without a new decision: accounts, uploads or cloud sync of player data, server-side history or timers, polling
-in the background, push notifications, a planner, a paid version, a widget, iOS.
+in the background, push notifications, a planner, a paid version, iOS.
 
 - **Profiles** are local and named by the player tag. A tag is trimmed, put in capitals, `O` becomes `0`, one leading `#`
   is dropped, and 3 to 15 characters of `0289PYLQGRJCUV` must remain. It is stored and requested with the `#`. The backend
@@ -51,6 +51,8 @@ in the background, push notifications, a planner, a paid version, a widget, iOS.
   their numbers mean nothing to a player and are not shown.
 - **Timers** end at the export's time plus their seconds. Only the end is stored, in UTC.
 - **Reminders** are opt-in, and there is at most one for each deadline. Permission is asked when a reminder is turned on.
+- **The widget** shows the open profile's builders and timers and saves nothing. Its paste button leads to the same review as
+  every import; the clipboard is read only with the button's one-use token, never for a link alone.
 - **App updates** come from the newest release on GitHub. The app looks at most once a day and downloads only when the
   player presses Update; Android installs it only with the same key and the player's yes. ClashMate Dev never looks.
 - **Offline first.** Screens read the database. A failed refresh keeps what is there and says so.
@@ -68,10 +70,12 @@ but the ones listed in `nsh.json`; only its updater also asks GitHub, about the 
 ```text
 TSX screens (src/)  ->  exported Rust functions (upgrades.rs)  ->  rules and SQLite (ext/clashmate-nsh-native)
                     ->  nsh-alarms (modules/)                  ->  Android's AlarmManager
+                    ->  nsh-widget (modules/)                  ->  the home screen widget
 ```
 
 - Rules, checks and SQL belong in Rust; TSX shows what Rust returns. Don't work out progress, limits or deadlines in TSX.
-- The network is only in `src/catalog.ts`, `src/player.ts` and, through NSH's updater, `src/update.ts`. Rust checks a whole answer before it saves any of it.
+- The network is only in `src/catalog.ts`, `src/player.ts`, `src/widget.ts` (pictures for the widget, which itself never goes online) and,
+  through NSH's updater, `src/update.ts`. Rust checks a whole answer before it saves any of it.
 - After a change, `changed()` in `src/data.ts` makes the screens read again. There is no second store.
 - Colours come from `theme.json` through `src/theme.ts`; screens never name a colour themselves. Shared controls are in
   `src/controls.tsx`. Icons are Lucide, from `nsh-icon-lucide`.
@@ -112,7 +116,8 @@ libraries for the workflows: after an upgrade or a change in dependencies, copy 
 
 - Write a test with each fix or feature; it must run without network, a phone or real data ([docs/testing.md](docs/testing.md)).
 - Look at a changed screen in light and dark, and compare it with the design (`elyx render`).
-- Run `nsh check` and `nsh test` before each commit; CI runs them again and builds for Android on every pull request. After changing Java, run `modules/nsh-alarms/build-java.ps1`; after
+- Run `nsh check` and `nsh test` before each commit; CI runs them again and builds for Android on every pull request. After changing Java, run `modules/nsh-alarms/build-java.ps1` or, for the widget and
+  its layouts, `modules/nsh-widget/build-aar.ps1`; after
   changing dependencies, `python tools/licenses.py`.
 - Commit locally in small steps. Releases follow [docs/releasing.md](docs/releasing.md).
 

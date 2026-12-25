@@ -2,7 +2,7 @@
 
 ## Import
 
-`src/ImportScreen.tsx` reads the clipboard only when the player taps Paste. `import.rs` checks the text (at most 5 MB),
+`src/ImportScreen.tsx` reads the clipboard only when the player taps Paste, there or on the widget ([widget.md](widget.md)). `import.rs` checks the text (at most 5 MB),
 the screen shows what is in it, and `player.rs` saves everything in one transaction, or nothing. A review counts for half
 an hour.
 
@@ -44,6 +44,9 @@ its time; one found only by comparing is on the day of the later import, and cop
 `upgrades.sqlite`, in the app's own storage, has the game data (`catalog_*`), `profiles`, `imports` with the raw text,
 `imported_entities`, `timers`, `official_snapshots`, `official_entities`, `settings` and `moves`. `db.rs` has the tables and
 the step from each version to the next. A new step must keep every row and needs a test from the version before.
+
+Outside it, the module of the widget keeps what the widget shows now, without the player's tag, and its pictures
+([widget.md](widget.md)). It goes with the last profile.
 
 Deleting a profile deletes everything of it in one transaction. The newest import of a profile cannot be deleted alone.
 
