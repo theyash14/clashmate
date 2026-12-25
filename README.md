@@ -111,7 +111,7 @@ Run it once from the version's own folder instead of the link `latest`:
 
 ## License
 
-Copyright © 2026 Yash ([theyash14](https://github.com/theyash14)). The code is free software under the
+Copyright © 2026 Yashwanth R ([theyash14](https://github.com/theyash14)). The code is free software under the
 [GNU General Public License, version 3](LICENSE): you may use, study, change and share it, and whoever shares a changed
 version has to share its source under the same license.
 
