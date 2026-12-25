@@ -37,8 +37,10 @@ const SECTIONS: [(&str, &str, bool); 14] = [
     ("heroes2", "hero", true),
 ];
 /// In real exports, and not used: they give no warning.
-const IGNORED: [&str; 9] =
-    ["decos", "decos2", "obstacles2", "house_parts", "skins", "skins2", "sceneries", "sceneries2", "boosts"];
+const IGNORED: [&str; 12] = [
+    "decos", "decos2", "obstacles2", "house_parts", "skins", "skins2", "building_variants", "building_variants2",
+    "sceneries", "sceneries2", "emotes", "boosts",
+];
 const TOP_LEVEL: [&str; 7] =
     ["tag", "timestamp", "name", "townHallLevel", "builderHallLevel", "experienceLevel", "trophies"];
 const ENTRY_KEYS: [&str; 7] = ["data", "lvl", "cnt", "timer", "name", "gear_up", "weapon"];
@@ -388,7 +390,8 @@ mod tests {
         let import = ok(
             r##"{"tag":"#28PYLQGRJ","timestamp":1772793347,"buildings":[{"data":1000001,"lvl":16}],
               "decos":[{"data":18000000,"cnt":2}],"decos2":[],"obstacles2":[],"house_parts":[82000000],"skins":[],
-              "skins2":[],"sceneries":[],"sceneries2":[],"boosts":{},"future_section":[]}"##,
+              "skins2":[],"building_variants":[110000000],"building_variants2":[],"sceneries":[],"sceneries2":[],
+              "emotes":[111000000],"boosts":{},"future_section":[]}"##,
         );
         assert_eq!(count(&import, Warning::UnknownSection), 1);
         assert_eq!(import.warning_count(), 1);
