@@ -1,6 +1,6 @@
 //! The app's Rust, an nshm of its own (`nsh.json` `"dependencies"`): what
-//! `App.tsx` imports from `clashmate-nsh-native`. Their TypeScript declarations are
-//! generated from these types into `.nsh/types/clashmate-nsh-native.d.ts`.
+//! `App.tsx` imports from `clashmate-core`. Their TypeScript declarations are
+//! generated from these types into `.nsh/types/clashmate-core.d.ts`.
 
 mod catalog;
 mod db;
@@ -16,8 +16,8 @@ mod village;
 use nsh_core::prelude::*;
 use upgrades::{Catalog, History, Licenses, Move, Official, Overview, PlayerData, Profiles, Reminders, Settings, Upgrades};
 
-/// What the nshm exports to TSX, imported from `clashmate-nsh-native`.
-#[native_module("clashmate-nsh-native")]
+/// What the nshm exports to TSX, imported from `clashmate-core`.
+#[native_module("clashmate-core")]
 fn native(registry: &mut Registry) {
     registry
         .module::<Catalog>()

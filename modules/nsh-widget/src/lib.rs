@@ -17,7 +17,7 @@ pub struct Widget;
 
 #[module]
 impl Widget {
-    /// Keeps `plan`, the JSON of `Overview.widget` in clashmate-nsh-native, and draws every placed widget from it;
+    /// Keeps `plan`, the JSON of `Overview.widget` in clashmate-core, and draws every placed widget from it;
     /// "null" takes everything about the player away. `exact`: redraw at the exact end of a timer, where Android
     /// allows it. "" on success, else the error.
     pub fn update(plan: String, exact: bool) -> String {

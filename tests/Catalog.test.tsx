@@ -1,7 +1,7 @@
 // Downloading the game data, always from a stand-in of the backend.
 import { beforeEach, expect, open, test } from "nsh/test";
 import { CATALOG, empty, fresh, online, save } from "./testing";
-import catalog from "../ext/clashmate-nsh-native/tests/fixtures/catalog.json";
+import catalog from "../ext/clashmate-core/tests/fixtures/catalog.json";
 
 const android = { platform: "android", colorScheme: "dark" } as const;
 

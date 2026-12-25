@@ -1,6 +1,6 @@
 // The player's import and what the pages show of it. The network is always a stand-in and the exports are made up.
 import { beforeEach, expect, open, test } from "nsh/test";
-import { Profiles, Reminders, Settings } from "clashmate-nsh-native";
+import { Profiles, Reminders, Settings } from "clashmate-core";
 import { dir, fresh, now, offline, online, save } from "./testing";
 
 const android = { platform: "android", colorScheme: "dark" } as const;

@@ -1,6 +1,6 @@
 import { appInfo, signal } from "nsh";
 import { checkForUpdate, downloadUpdate, installAndRestart } from "nsh/updater";
-import { Settings } from "clashmate-nsh-native";
+import { Settings } from "clashmate-core";
 import { dataDir } from "./data";
 
 // New versions of the app, from its releases on GitHub. The source is in nsh.json, and NSH does the requests: they

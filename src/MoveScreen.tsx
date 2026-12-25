@@ -1,6 +1,6 @@
 import { safeArea, signal, Text, View } from "nsh";
 import { ShieldCheck } from "nsh-icon-lucide";
-import { Move } from "clashmate-nsh-native";
+import { Move } from "clashmate-core";
 import { Action, Note } from "./controls";
 import { changed, dataDir } from "./data";
 import { colors, type } from "./theme";

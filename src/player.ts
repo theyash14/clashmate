@@ -1,5 +1,5 @@
 import { effect, lifecycle, signal } from "nsh";
-import { Official } from "clashmate-nsh-native";
+import { Official } from "clashmate-core";
 import { changed, dataDir, village } from "./data";
 
 const URL = "https://clashmate.theyash.xyz/v1/players/";

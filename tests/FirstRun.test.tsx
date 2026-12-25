@@ -1,7 +1,7 @@
 // The first run, without game data: no test of this file may download it. The export is the Kotlin app's redacted fixture.
 import { beforeEach, expect, open, test } from "nsh/test";
 import { CATALOG, empty, offline } from "./testing";
-import redacted from "../ext/clashmate-nsh-native/tests/fixtures/player_import_valid.json";
+import redacted from "../ext/clashmate-core/tests/fixtures/player_import_valid.json";
 
 const android = { platform: "android", colorScheme: "dark" } as const;
 

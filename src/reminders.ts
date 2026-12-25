@@ -1,5 +1,5 @@
 import { effect, lifecycle, Notifications, signal, untracked } from "nsh";
-import { Reminders } from "clashmate-nsh-native";
+import { Reminders } from "clashmate-core";
 import { Alarms } from "nsh-alarms";
 import { changed, dataDir, parse, revision } from "./data";
 import { attempt } from "./Snackbar";

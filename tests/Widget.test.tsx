@@ -1,6 +1,6 @@
 // What the app gives the home screen widget, and the widget's paste button. How the widget looks is Android's: docs/widget.md.
 import { beforeEach, expect, open, test } from "nsh/test";
-import { Profiles } from "clashmate-nsh-native";
+import { Profiles } from "clashmate-core";
 import { dir, empty, fresh, now, offline, save } from "./testing";
 
 const TOKEN = "0123456789abcdef0123456789abcdef";

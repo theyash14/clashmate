@@ -5,7 +5,7 @@ import { fresh, online, save } from "./testing";
 beforeEach(() => fresh());
 
 const start = (run: () => void) =>
-  open("../App.tsx", { platform: "android", network: online, modules: { "clashmate-nsh-native": { "Move.needed": "yes", "Move.run": run } } });
+  open("../App.tsx", { platform: "android", network: online, modules: { "clashmate-core": { "Move.needed": "yes", "Move.run": run } } });
 
 test("moves the old data, then shows it", async () => {
   await save({ name: "Vega", buildings: [{ data: 1000001, lvl: 14 }] });

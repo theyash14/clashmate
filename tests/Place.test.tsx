@@ -1,6 +1,6 @@
 // Opening the app again where it was left, as after Android closed it in the background.
 import { beforeEach, expect, open, test } from "nsh/test";
-import { Settings } from "clashmate-nsh-native";
+import { Settings } from "clashmate-core";
 import { dir, fresh, online, save } from "./testing";
 
 const start = () => open("../App.tsx", { platform: "android", network: online, width: 412, height: 900 });

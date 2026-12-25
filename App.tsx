@@ -1,7 +1,7 @@
 import { effect, lifecycle, mount, safeArea, setColorScheme, signal, untracked, UrlScheme, View } from "nsh";
 import { createNavStack, NavPage, NavStack } from "nsh/base";
 import { Window } from "nsh/desktop";
-import { Move } from "clashmate-nsh-native";
+import { Move } from "clashmate-core";
 import { syncCatalog } from "./src/catalog";
 import { dataDir, profiles, theme } from "./src/data";
 import { FirstRunScreen } from "./src/FirstRunScreen";

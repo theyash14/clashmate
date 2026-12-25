@@ -1,5 +1,5 @@
 import { signal } from "nsh";
-import { Catalog } from "clashmate-nsh-native";
+import { Catalog } from "clashmate-core";
 import { changed, dataDir, parse } from "./data";
 
 const URL = "https://clashmate.theyash.xyz/v1/catalog";

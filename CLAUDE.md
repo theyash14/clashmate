@@ -68,7 +68,7 @@ but the ones listed in `nsh.json`; only its updater also asks GitHub, about the 
 ## Architecture
 
 ```text
-TSX screens (src/)  ->  exported Rust functions (upgrades.rs)  ->  rules and SQLite (ext/clashmate-nsh-native)
+TSX screens (src/)  ->  exported Rust functions (upgrades.rs)  ->  rules and SQLite (ext/clashmate-core)
                     ->  nsh-alarms (modules/)                  ->  Android's AlarmManager
                     ->  nsh-widget (modules/)                  ->  the home screen widget
 ```

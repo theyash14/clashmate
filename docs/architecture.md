@@ -21,7 +21,7 @@ src/                         the screens, their rows and sheets, and access to d
   theme.ts, layout.ts        colours, and widths for larger screens
 theme.json                   the design's colours, light and dark
 assets/                      the Geist fonts and the launcher icon
-ext/clashmate-nsh-native/    Rust: data and rules
+ext/clashmate-core/    Rust: data and rules
   src/upgrades.rs            what TSX can call
   src/import.rs, player.rs   checks an export; saves it
   src/catalog.rs, official.rs  check and save the game data and the official data

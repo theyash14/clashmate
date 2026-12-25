@@ -1,5 +1,5 @@
 // The app's own updates, always from a stand-in of NSH's updater: a test never asks GitHub.
-import { Settings } from "clashmate-nsh-native";
+import { Settings } from "clashmate-core";
 import { beforeEach, expect, open, test } from "nsh/test";
 import manifest from "../nsh.json";
 import { dir, fresh, online, save } from "./testing";
