@@ -222,3 +222,11 @@ test("with slightly larger text, the progress rows stand below the ring in the f
   expect(beside!.x).toBeGreaterThan(144);
   expect(below!.x).toBeLessThan(60);
 });
+
+test("on a narrow phone the progress has room for the names of its parts", async () => {
+  const app = await start({ width: 360 });
+  await app.waitFor("Defenses");
+  // "Defenses" is 63 wide in Geist, which these tests don't measure with.
+  const { width } = app.layout("text:Defenses")!;
+  if (width < 66) throw new Error(`only ${width}`);
+});

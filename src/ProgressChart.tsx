@@ -4,6 +4,7 @@ import { plural } from "./BuilderStrip";
 import { amount, type Overview, type Tab } from "./data";
 import { GlassRing, type Part } from "./GlassRing";
 import { Icon } from "./Icon";
+import { narrow } from "./layout";
 import { colors, pressRow, ripple, type } from "./theme";
 
 type Category = Overview["categories"][number];
@@ -14,6 +15,8 @@ const CATEGORIES: Record<Category["id"], { title: string; opens: Tab | "heroes";
   heroes: { title: "Heroes", opens: "heroes", color: 2 },
 };
 const SIZE = 148;
+/** On a narrow phone, so that "Defenses" and "100%" fit on one line beside it. */
+const SMALL = 128;
 /** Between two parts, in points along the middle of the ring. */
 const GAP = 4;
 /** What a part measures at least there. */
@@ -27,9 +30,10 @@ const STACKED = 1.15;
  * they are done. The rows beside it name the parts and open them. It draws itself in for each village (`of`).
  */
 export function ProgressChart(props: { categories: Category[]; percent: number; of: string; onDetails: (page: Tab | "heroes") => void }) {
+  const size = computed(() => (narrow() ? SMALL : SIZE));
   const parts = computed(() => {
     const all = props.categories.reduce((sum, c) => sum + c.maximum, 0);
-    const radius = (SIZE - THICKNESS) / 2;
+    const radius = (size() - THICKNESS) / 2;
     const gap = GAP / radius;
     let at = 0;
     return props.categories.flatMap((c): Part[] => {
@@ -47,8 +51,8 @@ export function ProgressChart(props: { categories: Category[]; percent: number; 
   });
   const stacked = computed(() => fontScale() >= STACKED);
   return (
-    <View style={{ flexDirection: stacked() ? "column" : "row", alignItems: "center", gap: 20 }}>
-      <GlassRing parts={parts()} of={props.of} size={SIZE} thickness={THICKNESS} accessibilityLabel={`${props.percent}% of all levels done`}>
+    <View style={{ flexDirection: stacked() ? "column" : "row", alignItems: "center", gap: narrow() ? 16 : 20 }}>
+      <GlassRing parts={parts()} of={props.of} size={size()} thickness={THICKNESS} accessibilityLabel={`${props.percent}% of all levels done`}>
         <View style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center", justifyContent: "center" }}>
           <Text maxFontSizeMultiplier={1.3} style={[type.headlineLarge, { color: colors().textHigh }]}>{`${props.percent}%`}</Text>
         </View>
