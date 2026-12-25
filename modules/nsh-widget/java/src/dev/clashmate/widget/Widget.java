@@ -118,7 +118,8 @@ public final class Widget {
         long look = Math.max(now + APART_MS, Math.min(now + BARS_MS, plan.nextHour(now)));
         AlarmManager alarms = ctx.getSystemService(AlarmManager.class);
         PendingIntent refresh = refresh(ctx, PendingIntent.FLAG_UPDATE_CURRENT);
-        if (end <= look && prefs(ctx).getBoolean(EXACT, false) && (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms())) {
+        // The other one may come at the end of its window; a timer that ends before that has to be on time.
+        if (end <= look + WINDOW_MS && prefs(ctx).getBoolean(EXACT, false) && (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms())) {
             try {
                 alarms.setExact(AlarmManager.RTC, end, refresh);
                 return;
