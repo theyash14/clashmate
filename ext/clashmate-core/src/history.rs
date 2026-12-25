@@ -109,7 +109,7 @@ fn kind(kind: &str) -> &'static str {
         "hero" => "hero",
         "troop" | "spell" | "siege" | "siege_machine" | "laboratory" => "lab",
         "pet" => "pet",
-        "building" | "trap" | "helper" | "upgrade" | "wall" => "builder",
+        "building" | "trap" | "guardian" | "helper" | "upgrade" | "wall" => "builder",
         _ => "other",
     }
 }

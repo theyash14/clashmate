@@ -47,7 +47,7 @@ pub fn place(conn: &Connection, timer: u32) -> rusqlite::Result<Option<Place>> {
 
 /// Whether an upgrade of this kind takes a builder.
 pub fn uses_builder(kind: &str) -> bool {
-    matches!(kind.to_lowercase().as_str(), "building" | "trap" | "hero" | "helper" | "upgrade" | "wall")
+    matches!(kind.to_lowercase().as_str(), "building" | "trap" | "guardian" | "hero" | "helper" | "upgrade" | "wall")
 }
 
 /// The notifications of every profile's current timers (the newest export's and the ones started

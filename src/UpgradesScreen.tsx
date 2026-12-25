@@ -16,6 +16,7 @@ import { UpgradeRow } from "./UpgradeRow";
 
 const TITLES: Partial<Record<Section, string>> = {
   defenses: "Defenses",
+  guardians: "Guardians",
   resources: "Resources",
   helpers: "Helpers",
   troops: "Troops",

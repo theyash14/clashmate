@@ -286,6 +286,7 @@ impl Village {
             let member = match item.kind.as_str() {
                 "building" => id == "defenses" && tab(item) == Some("defenses"),
                 "troop" | "siege" | "siege_machine" | "spell" => id == "army",
+                "guardian" => id == "defenses",
                 "hero" => id == "heroes",
                 _ => false,
             };

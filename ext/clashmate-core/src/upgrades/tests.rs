@@ -510,6 +510,54 @@ fn only_what_a_page_would_show_counts_as_missing() {
 }
 
 #[test]
+fn guardians_stand_after_the_defenses_and_take_a_builder() {
+    let dir = Dir::new("guardians");
+    let mut catalog: Value = serde_json::from_str(CATALOG).unwrap();
+    let levels: Vec<Value> = (1..=3)
+        .map(|n| json!({ "level": n, "cost": n * 5, "resource": "Elixir", "costs": [], "durationSeconds": 900, "requiredHallLevel": 14 }))
+        .collect();
+    let items = catalog["items"].as_array_mut().unwrap();
+    items.push(json!({
+        "dataId": 107000000, "catalogId": "home:guardian:longshot", "type": "guardian", "name": "Longshot", "village": "home", "levels": levels
+    }));
+    items.push(json!({
+        "dataId": 1000106, "catalogId": "home:building:squad_barracks", "type": "building", "name": "Squad Barracks", "village": "home", "levels": levels
+    }));
+    dir.catalog(&catalog.to_string(), "\"one\"").unwrap();
+    let village = |guardians: Value| {
+        export(json!({
+            "buildings": [{ "data": 1000001, "lvl": 14 }, { "data": 1000008, "lvl": 1 }, { "data": 1000106, "lvl": 1 }],
+            "guardians": guardians
+        }))
+    };
+    let defenses = |dir: &Dir| {
+        let overview: Value = serde_json::from_str(&super::Overview::get(dir.d(), false)).unwrap();
+        overview["categories"].as_array().unwrap().iter().find(|c| c["id"] == "defenses").unwrap().clone()
+    };
+    let mut earlier = village(json!([]));
+    earlier["timestamp"] = json!(db::now() - 7200);
+    dir.import(&earlier);
+    let before = defenses(&dir);
+
+    let read = dir.import(&village(json!([{ "data": 107000000, "lvl": 1, "timer": 7200 }])));
+    assert_eq!(read["unknown"], json!([]));
+    assert_eq!(read["timers"][0]["queue"], "builder");
+    let rows = dir.rows(false, "defenses", "");
+    let shown: Vec<_> = rows.iter().map(|r| (r["name"].as_str().unwrap(), r["section"].as_str().unwrap())).collect();
+    assert_eq!(shown, [("Cannon", "defenses"), ("Longshot", "guardians")]);
+    assert_eq!((&rows[1]["state"], &rows[1]["next"], &rows[1]["usesBuilder"]), (&json!("running"), &json!(2), &json!(true)));
+    assert_eq!(plan(&dir), ["60: A builder is free, Longshot is finished."]);
+    // It counts to the progress of the defenses.
+    let after = defenses(&dir);
+    let grown = |key: &str| after[key].as_i64().unwrap() - before[key].as_i64().unwrap();
+    assert_eq!((grown("current"), grown("maximum"), grown("running")), (1, 3, 1));
+
+    let army = dir.rows(false, "army", "squad");
+    assert_eq!(army[0]["name"], "Squad Barracks");
+    assert!(dir.rows(false, "army", "").iter().any(|r| r["name"] == "Squad Barracks" && r["section"] == "armyBuildings"));
+}
+
+#[test]
 fn an_update_put_off_is_remembered() {
     let dir = Dir::new("later");
     assert_eq!(Settings::later(dir.d()), "");
