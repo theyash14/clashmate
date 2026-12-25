@@ -28,6 +28,7 @@ your village is. It works offline and without an account.
 ## What it does
 
 - **Timers:** reminds you when an upgrade ends or a builder is free
+- **Widget:** free builders and the next timers on your home screen, with a button to paste new data
 - **Upgrades:** the cost, time and requirements of every next level, in the Home Village and the Builder Base
 - **Progress:** how much of your defenses, army and heroes is done at your Town Hall
 - **History:** every import, and what was upgraded between them

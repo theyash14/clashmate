@@ -18,7 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / "target/aarch64-linux-android/runner/build"
 OUT = ROOT / "ext/clashmate-nsh-native/data/licenses.json"
-OWN = {"clashmate-nsh-native", "nsh-alarms"}
+OWN = {"clashmate-nsh-native", "nsh-alarms", "nsh-widget"}
 # Its Java part is in every NSH package, also where the crate itself is not.
 JAVA = {"rustls-platform-verifier-android"}
 
