@@ -6,12 +6,12 @@ import { Icon } from "./Icon";
 import { colors, divider, motion, pressRow, radius, ripple, type } from "./theme";
 import { largeText } from "./layout";
 
-/** A line of explanation after its icon. */
-export function Note(props: { icon: string; text: string }) {
+/** A line of explanation after its icon; `strong` for what went wrong. */
+export function Note(props: { icon: string; text: string; strong?: boolean }) {
   return (
     <View style={{ flexDirection: "row", gap: 8 }}>
       <Icon icon={props.icon} size={18} tone="medium" />
-      <Text style={[type.bodySmall, { flex: 1, color: colors().textMedium }]}>{props.text}</Text>
+      <Text style={[type.bodySmall, { flex: 1, color: props.strong ? colors().textHigh : colors().textMedium }]}>{props.text}</Text>
     </View>
   );
 }
@@ -145,7 +145,7 @@ export function SwitchRow(props: { icon?: string; label: string; detail?: string
         <View style={{ flex: 1 }}>
           <Text style={[type.bodyLarge, { color: colors().textHigh }]}>{props.label}</Text>
           <If when={props.detail}>
-            {(detail) => <Text style={[type.bodySmall, { color: colors().textMedium }]}>{detail()}</Text>}
+            {(detail) => <Text style={[type.bodySmall, { color: colors().textLow }]}>{detail()}</Text>}
           </If>
         </View>
       </View>
@@ -167,7 +167,7 @@ export function Group(props: { title?: string; note?: string; children?: JSX.Ele
         <View style={{ marginTop: -1 }}>{props.children}</View>
       </View>
       <If when={props.note}>
-        {(note) => <Text style={[type.bodySmall, { color: colors().textMedium }]}>{note()}</Text>}
+        {(note) => <Text style={[type.bodySmall, { color: colors().textLow }]}>{note()}</Text>}
       </If>
     </View>
   );
@@ -199,7 +199,7 @@ export function SettingRow(props: {
         <View style={{ flex: 1 }}>
           <Text style={[type.bodyLarge, { color: props.danger ? colors().error : colors().textHigh }]}>{props.title}</Text>
           <If when={props.detail}>
-            {(detail) => <Text style={[type.bodySmall, { color: colors().textMedium }]}>{detail()}</Text>}
+            {(detail) => <Text style={[type.bodySmall, { color: colors().textLow }]}>{detail()}</Text>}
           </If>
         </View>
         <If when={props.value}>

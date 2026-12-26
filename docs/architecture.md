@@ -64,4 +64,4 @@ once the page is there (`GlassRing.tsx`), and a finished timer turns green (`fin
 as they would move while scrolling. With animations off in Android all of it is at once.
 
 On purpose not as designed: values the data does not have are left out or replaced by true ones (clan role, when an
-upgrade began, storage size). Backup and restore are not in the design yet.
+upgrade began, storage size).

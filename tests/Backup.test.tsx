@@ -79,6 +79,8 @@ test("a cancelled choice goes back, and another file says what is wrong", async 
   app.onPick(() => [{ name: "photo.json", data: new TextEncoder().encode('{"tag":"#P0Y8"}') }]);
   await app.press("Restore backup");
   await app.waitFor("This file isn’t a ClashMate backup.");
+  // As strong as the errors of an import: the colour text-high.
+  expect(app.spanStyle("text:This file isn’t a ClashMate backup.").color).toBe("#f5f5f6ff");
   // Cancelled now, what was wrong stays.
   app.onPick(() => null);
   await app.press("Choose another file");
@@ -90,6 +92,8 @@ test("a backup that is cancelled or fails says so", async () => {
   const cancelled = await settings(phone(false).options);
   await cancelled.press("Save backup");
   await cancelled.waitFor("Everything in one private file");
+  // The small lines of Settings are quieter than the text of a page: the colour text-low.
+  expect(cancelled.spanStyle("text:Everything in one private file").color).toBe("#8a8a91ff");
   const failed = await settings(phone(new Error("disk full")).options);
   await failed.press("Save backup");
   await failed.waitFor("Couldn’t save the backup");
