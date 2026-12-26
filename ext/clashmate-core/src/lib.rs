@@ -2,6 +2,7 @@
 //! `App.tsx` imports from `clashmate-core`. Their TypeScript declarations are
 //! generated from these types into `.nsh/types/clashmate-core.d.ts`.
 
+mod backup;
 mod catalog;
 mod db;
 mod history;
@@ -14,12 +15,13 @@ mod upgrades;
 mod village;
 
 use nsh_core::prelude::*;
-use upgrades::{Catalog, History, Licenses, Move, Official, Overview, PlayerData, Profiles, Reminders, Settings, Upgrades};
+use upgrades::{Backup, Catalog, History, Licenses, Move, Official, Overview, PlayerData, Profiles, Reminders, Settings, Upgrades};
 
 /// What the nshm exports to TSX, imported from `clashmate-core`.
 #[native_module("clashmate-core")]
 fn native(registry: &mut Registry) {
     registry
+        .module::<Backup>()
         .module::<Catalog>()
         .module::<PlayerData>()
         .module::<History>()

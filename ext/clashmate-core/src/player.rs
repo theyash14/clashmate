@@ -92,7 +92,7 @@ pub struct Review {
 }
 
 /// The saved import of the same export: the same text, or the same time.
-fn saved(conn: &Connection, p: &Pending) -> rusqlite::Result<Option<i64>> {
+pub fn saved(conn: &Connection, p: &Pending) -> rusqlite::Result<Option<i64>> {
     conn.query_row(
         "SELECT id FROM imports WHERE tag = ?1 AND (hash = ?2 OR payload_ms = ?3) ORDER BY id DESC LIMIT 1",
         params![p.import.tag, p.hash, p.import.payload_ms],
@@ -261,15 +261,6 @@ pub fn save(conn: &mut Connection, p: &Pending, now_ms: i64) -> rusqlite::Result
         select(&tx, &import.tag, now_ms)?;
         return tx.commit();
     }
-    // The reminders of the export that was the newest: the same upgrade keeps its reminder.
-    let reminders: Vec<(i64, bool, Option<i64>, i64)> = tx
-        .prepare(
-            "SELECT data_id, builder, from_level, ends_ms FROM timers
-             WHERE reminder AND data_id IS NOT NULL AND ends_ms > ?2 AND import_id =
-                (SELECT id FROM imports WHERE tag = ?1 ORDER BY payload_ms DESC, id DESC LIMIT 1)",
-        )?
-        .query_map(params![import.tag, now_ms], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
-        .collect::<rusqlite::Result<_>>()?;
     // Real exports carry no name, so a profile keeps the one it has.
     let name = import.name.clone().or(profile_name(&tx, &import.tag)?).unwrap_or_else(|| import.tag.clone());
     tx.execute(
@@ -280,13 +271,29 @@ pub fn save(conn: &mut Connection, p: &Pending, now_ms: i64) -> rusqlite::Result
         ),
         params![now_ms, import.tag, name],
     )?;
+    add(&tx, p, now_ms, now_ms)?;
+    tx.commit()
+}
+
+/// The export as it was, its rows and its timers, for a profile that is there. `imported_ms`: when it was imported.
+pub fn add(tx: &Connection, p: &Pending, imported_ms: i64, now_ms: i64) -> rusqlite::Result<()> {
+    let import = &p.import;
+    // The reminders of the export that was the newest: the same upgrade keeps its reminder.
+    let reminders: Vec<(i64, bool, Option<i64>, i64)> = tx
+        .prepare(
+            "SELECT data_id, builder, from_level, ends_ms FROM timers
+             WHERE reminder AND data_id IS NOT NULL AND ends_ms > ?2 AND import_id =
+                (SELECT id FROM imports WHERE tag = ?1 ORDER BY payload_ms DESC, id DESC LIMIT 1)",
+        )?
+        .query_map(params![import.tag, now_ms], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+        .collect::<rusqlite::Result<_>>()?;
     tx.execute(
         "INSERT INTO imports (tag, payload_ms, imported_ms, raw_json, hash, parser_version, warnings, town_hall,
             builder_hall, experience, trophies) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
         params![
             import.tag,
             import.payload_ms,
-            now_ms,
+            imported_ms,
             p.raw,
             p.hash,
             PARSER_VERSION,
@@ -344,6 +351,15 @@ pub fn save(conn: &mut Connection, p: &Pending, now_ms: i64) -> rusqlite::Result
                 WHERE import_id = ?1 AND data_id = ?2 AND builder = ?3 AND from_level IS ?4 AND NOT reminder AND ends_ms > 0
                 ORDER BY abs(ends_ms - ?5), id LIMIT 1)",
         )?;
+        // An older export says nothing about what runs now.
+        let newest: bool = tx.query_row(
+            "SELECT NOT EXISTS (SELECT 1 FROM imports WHERE tag = ?1 AND payload_ms > ?2)",
+            params![import.tag, import.payload_ms],
+            |r| r.get(0),
+        )?;
+        if !newest {
+            return Ok(());
+        }
         timers.sort_by_key(|(ends, _)| (ends.is_none(), *ends));
         for (ends, e) in timers {
             if let Some(level) = e.level {
@@ -359,5 +375,5 @@ pub fn save(conn: &mut Connection, p: &Pending, now_ms: i64) -> rusqlite::Result
             remind.execute(params![id, data_id, builder, level, ends])?;
         }
     }
-    tx.commit()
+    Ok(())
 }

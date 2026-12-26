@@ -12,7 +12,7 @@ import { gutter } from "./layout";
 const crown = iconImage(Crown, 40);
 
 /** Shows while there is no profile: the welcome, then how to copy the export. The reminders follow the first import. */
-export function FirstRunScreen(props: { top: boolean; onPaste: () => void }) {
+export function FirstRunScreen(props: { top: boolean; onPaste: () => void; onRestore: () => void }) {
   const adding = signal(false);
   BackHandler.on("press", () => {
     if (!props.top || !adding()) return false;
@@ -27,7 +27,12 @@ export function FirstRunScreen(props: { top: boolean; onPaste: () => void }) {
           icon={Crown}
           title="ClashMate"
           body="Track upgrades, heroes and timers for all your Clash of Clans accounts."
-          actions={<Action label="Get started" primary onPress={() => adding.set(true)} />}
+          actions={
+            <>
+              <Action label="Get started" primary onPress={() => adding.set(true)} />
+              <TextAction label="Restore backup" onPress={props.onRestore} />
+            </>
+          }
         >
           <GameData />
           <Example />

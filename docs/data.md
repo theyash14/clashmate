@@ -23,6 +23,10 @@ tap on Game data in Settings. It sends the stored ETag, so unchanged data is not
 answer and replaces the old data in one transaction; after a failure the old data stays. Names and pictures are never
 copied into a player's rows but looked up by ID.
 
+A level without a picture gets that of the level before it. ClashKing's server has none for Blacksmith level 11 and the
+Blizzard Axe, so the app brings both (`assets/art`, `OWN_ART` in `src/data.ts`, `own_art` in `catalog.rs`). They were taken
+from the game's files of version 19.32.20 with the extractor that ClashKing's own pictures come from.
+
 ## Official data
 
 `src/player.ts` asks for `/v1/players/{tag}` at the start, for another profile or import, and on a return after five
@@ -49,6 +53,23 @@ Outside it, the module of the widget keeps what the widget shows now, without th
 ([widget.md](widget.md)). It goes with the last profile.
 
 Deleting a profile deletes everything of it in one transaction. The newest import of a profile cannot be deleted alone.
+
+## Backup
+
+Settings › Save backup writes one JSON file with what cannot be had again otherwise: each profile with its name, builders and
+exports as the game made them, the timers started in the app, the reminders, and the settings for appearance and
+notifications. What the exports say is worked out again from their text; the game data and the official data are
+downloaded. `backup.rs` makes the text and reads it back before it is saved, and `nsh-save` lets Android ask where it goes.
+
+Restoring checks the whole file first, each export with the rules of an import, and shows what each profile would get. For
+that it restores everything and takes it back, so the review cannot differ from the result. Then it saves all of it in one
+transaction, or nothing.
+
+- An import that is here already (the same text or time) is skipped. Nothing here is changed or removed.
+- Timers and reminders come along only when the backup's newest export of the profile is newer than what is here.
+- The settings and the profile that is open come along only when the app has no profile yet.
+- `format` is 1. Raise it only when an older app would read the file wrongly: that one then asks for an update. A new
+  optional field needs a default, so that files from before it stay readable.
 
 ## The move from the Kotlin app
 

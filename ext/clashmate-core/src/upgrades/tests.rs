@@ -1309,3 +1309,132 @@ fn an_official_level_below_the_exports_does_not_show() {
         serde_json::from_str(&Upgrades::heroes(dir.d(), false, "upgrading".into(), ALL.into())).unwrap();
     assert_eq!((&heroes["heroes"][0]["level"], &heroes["heroes"][0]["exportedLevel"]), (&json!(5), &Value::Null));
 }
+
+impl Dir {
+    fn backup(&self) -> String {
+        db::write(&self.d(), |c| backup::make(c, db::now_ms())).unwrap().unwrap()
+    }
+
+    /// What the review said, after restoring.
+    fn restore(&self, text: &str) -> Value {
+        let read = backup::read(text, db::now_ms()).map_err(|e| panic!("{e}")).unwrap();
+        let before = self.count("imports");
+        let review = db::write(&self.d(), |c| backup::review(c, &read, db::now_ms())).unwrap();
+        assert_eq!(self.count("imports"), before, "a review changes nothing");
+        db::write(&self.d(), |c| backup::restore(c, &read, db::now_ms())).unwrap();
+        serde_json::to_value(review).unwrap()
+    }
+
+    /// Everything a backup has to bring back, without the IDs.
+    fn content(&self) -> Vec<String> {
+        let queries = [
+            "SELECT tag || name || created_ms || selected_ms || ifnull(builders, '-') || ifnull(builders_source, '-') FROM profiles",
+            "SELECT tag || payload_ms || imported_ms || raw_json || hash || warnings || ifnull(town_hall, '-') FROM imports",
+            "SELECT data_id || type || builder || ifnull(level, '-') || count || source_path FROM imported_entities",
+            "SELECT tag || (import_id IS NULL) || data_id || kind || builder || ifnull(from_level, '-') ||
+                ifnull(target_level, '-') || ends_ms || reminder FROM timers",
+            "SELECT key || value FROM settings",
+        ];
+        db::with(&self.d(), |o| {
+            let mut all = Vec::new();
+            for query in queries {
+                all.extend(o.conn.prepare(&format!("{query} ORDER BY 1"))?.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<Vec<String>>>()?);
+            }
+            Ok(all)
+        })
+        .unwrap()
+    }
+}
+
+/// Two profiles, two exports of the first, a timer of each kind with its reminder, builders and settings.
+fn filled(name: &str) -> Dir {
+    let dir = Dir::new(name);
+    dir.catalog(CATALOG, "e").unwrap();
+    dir.import(&json!({ "tag": "#P0Y8", "timestamp": db::now() - 9000, "buildings": [{ "data": 1000008, "lvl": 2 }] }));
+    dir.import(&export(json!({ "buildings": [{ "data": 1000001, "lvl": 15 }, { "data": 1000008, "lvl": 3, "timer": 90000 }, { "data": 1000007, "lvl": 2 }], "units": [{ "data": 4000001, "lvl": 1 }] })));
+    db::with(&dir.d(), |o| o.conn.execute("UPDATE timers SET reminder = 1", [])).unwrap();
+    let row = dir.rows(false, "army", "archer").remove(0);
+    assert!(!dir.start(row["id"].as_str().unwrap()).is_null());
+    assert_eq!(Overview::set_builders(dir.d(), 5), "");
+    dir.import(&json!({ "tag": "#QQQ", "timestamp": db::now() - 60, "heroes": [{ "data": 28000000, "lvl": 9 }] }));
+    assert_eq!(Profiles::select(dir.d(), "#P0Y8".into()), "");
+    assert_eq!(Settings::set_theme(dir.d(), "dark".into()), "");
+    assert_eq!(Settings::set_place(dir.d(), "here".into()), "");
+    assert_eq!(dir.count("timers"), 2);
+    dir
+}
+
+#[test]
+fn a_backup_brings_everything_back_on_another_phone() {
+    let dir = filled("backup");
+    let text = dir.backup();
+    let place = "placehere".to_owned();
+    let before: Vec<String> = dir.content().into_iter().filter(|c| *c != place).collect();
+    let phone = Dir::new_unlocked("backup-phone");
+    phone.catalog(CATALOG, "e").unwrap();
+    let review = phone.restore(&text);
+    assert_eq!(phone.content(), before);
+    let brief: Vec<_> = review["profiles"].as_array().unwrap().iter().map(|p| (p["tag"].clone(), p["newProfile"].clone(), p["imports"].clone(), p["townHall"].clone())).collect();
+    assert_eq!(brief, [(json!("#P0Y8"), json!(true), json!(2), json!(15)), (json!("#QQQ"), json!(true), json!(1), Value::Null)]);
+    // The same again adds nothing.
+    let again = phone.restore(&text);
+    assert!(again["profiles"].as_array().unwrap().iter().all(|p| p["newProfile"] == false && p["imports"] == 0));
+    assert_eq!(phone.content(), before);
+}
+
+#[test]
+fn a_backup_only_adds_to_what_is_here() {
+    let dir = filled("backup-merge");
+    let text = dir.backup();
+    let phone = Dir::new_unlocked("backup-merge-phone");
+    phone.catalog(CATALOG, "e").unwrap();
+    // A newer export of one profile, which has no timer any more, and a profile that the backup lacks.
+    phone.import(&json!({ "tag": "#P0Y8", "timestamp": db::now() - 30, "buildings": [{ "data": 1000008, "lvl": 4 }] }));
+    phone.import(&json!({ "tag": "#LLL", "timestamp": db::now() - 30, "buildings": [{ "data": 1000008, "lvl": 1 }] }));
+    let review = phone.restore(&text);
+    assert_eq!((review["profiles"][0]["newProfile"].clone(), review["profiles"][0]["imports"].clone()), (json!(false), json!(2)));
+    assert_eq!((phone.count("profiles"), phone.count("imports")), (3, 5));
+    // The newer export says what runs now: the backup's own timer is left out.
+    assert_eq!(phone.count("timers WHERE import_id IS NULL"), 0);
+    // The profile shown and the settings stay.
+    let active: Value = serde_json::from_str(&PlayerData::village(phone.d())).unwrap();
+    assert_eq!((active["tag"].clone(), Settings::theme(phone.d())), (json!("#LLL"), "system".into()));
+}
+
+#[test]
+fn a_file_that_is_no_whole_backup_changes_nothing() {
+    let dir = filled("backup-bad");
+    let text = dir.backup();
+    let why = |text: &str| backup::read(text, db::now_ms()).err().unwrap();
+    for foreign in ["", "[]", "{}", "{ not json", r#"{"app":"Other","format":1}"#, &export(json!({})).to_string()] {
+        assert!(why(foreign).contains("isn’t a ClashMate backup"), "{foreign}");
+    }
+    assert!(why(&text.replacen("\"format\":1", "\"format\":2", 1)).contains("newer version"));
+    for damaged in [&text[..text.len() / 2], &text.replace("#QQQ", "#Q!"), &text.replacen("\"tag\":\"#QQQ\"", "\"tag\":\"#QQL\"", 1)] {
+        assert!(why(damaged).contains("damaged"));
+    }
+}
+
+#[test]
+fn an_older_export_leaves_a_timer_that_was_started_here() {
+    let dir = Dir::new("older-timer");
+    dir.catalog(CATALOG, "e").unwrap();
+    dir.import(&export(json!({ "buildings": [{ "data": 1000001, "lvl": 15 }, { "data": 1000008, "lvl": 3 }] })));
+    let row = dir.rows(false, "defenses", "cannon").remove(0);
+    assert!(!dir.start(row["id"].as_str().unwrap()).is_null());
+    dir.import(&json!({ "tag": "#P0Y8", "timestamp": db::now() - 9000, "buildings": [{ "data": 1000008, "lvl": 3, "timer": 60 }] }));
+    assert_eq!(dir.count("timers WHERE import_id IS NULL"), 1);
+}
+
+#[test]
+fn a_level_without_a_picture_has_the_one_before_or_the_apps_own() {
+    let dir = Dir::new("level-art");
+    let levels: Vec<Value> = [(9, Some("a/9.webp")), (10, None), (11, None)].iter().map(|(n, art)| json!({ "level": n, "assetPath": art })).collect();
+    let item = |id: i64, name: &str| json!({ "dataId": id, "catalogId": name, "type": "building", "name": name, "village": "home", "assetPath": "a/1.webp", "heroDataId": null, "levels": levels });
+    dir.catalog(&json!({ "version": "v", "items": [item(1000070, "blacksmith"), item(5, "other")] }).to_string(), "e").unwrap();
+    let art: Vec<String> = db::with(&dir.d(), |o| {
+        o.conn.prepare("SELECT asset_path FROM catalog_levels ORDER BY data_id, level")?.query_map([], |r| r.get(0))?.collect()
+    })
+    .unwrap();
+    assert_eq!(art, ["a/9.webp", "a/9.webp", "a/9.webp", "a/9.webp", "a/9.webp", "buildings/home-village/blacksmith/level_11.webp"]);
+}

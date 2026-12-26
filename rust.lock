@@ -2615,7 +2615,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "nsh-app-clashmate-core-2061383c-android"
+name = "nsh-app-clashmate-core-c2499700-android"
 version = "0.0.0"
 dependencies = [
  "clashmate-core",
@@ -2625,28 +2625,30 @@ dependencies = [
  "nsh-icon",
  "nsh-icon-lucide",
  "nsh-platform-android",
+ "nsh-save",
  "nsh-widget",
 ]
 
 [[package]]
-name = "nsh-app-clashmate-core-2061383c-describe"
+name = "nsh-app-clashmate-core-c2499700-describe"
 version = "0.0.0"
 dependencies = [
  "clashmate-core",
  "nsh-alarms",
- "nsh-app-clashmate-core-2061383c-hack",
+ "nsh-app-clashmate-core-c2499700-hack",
  "nsh-core",
  "nsh-icon",
  "nsh-icon-lucide",
+ "nsh-save",
  "nsh-widget",
 ]
 
 [[package]]
-name = "nsh-app-clashmate-core-2061383c-hack"
+name = "nsh-app-clashmate-core-c2499700-hack"
 version = "0.0.0"
 
 [[package]]
-name = "nsh-app-clashmate-core-2061383c-ios-app"
+name = "nsh-app-clashmate-core-c2499700-ios-app"
 version = "0.0.0"
 dependencies = [
  "clashmate-core",
@@ -2657,27 +2659,29 @@ dependencies = [
  "nsh-icon-lucide",
  "nsh-ios-app",
  "nsh-platform-ios",
+ "nsh-save",
  "nsh-widget",
 ]
 
 [[package]]
-name = "nsh-app-clashmate-core-2061383c-ios-host"
+name = "nsh-app-clashmate-core-c2499700-ios-host"
 version = "0.0.0"
 dependencies = [
  "clashmate-core",
  "nsh-alarms",
- "nsh-app-clashmate-core-2061383c-hack",
+ "nsh-app-clashmate-core-c2499700-hack",
  "nsh-base",
  "nsh-core",
  "nsh-icon",
  "nsh-icon-lucide",
  "nsh-ios-host",
  "nsh-platform-ios",
+ "nsh-save",
  "nsh-widget",
 ]
 
 [[package]]
-name = "nsh-app-clashmate-core-2061383c-linux-app"
+name = "nsh-app-clashmate-core-c2499700-linux-app"
 version = "0.0.0"
 dependencies = [
  "clashmate-core",
@@ -2688,27 +2692,29 @@ dependencies = [
  "nsh-icon-lucide",
  "nsh-linux-app",
  "nsh-platform-linux",
+ "nsh-save",
  "nsh-widget",
 ]
 
 [[package]]
-name = "nsh-app-clashmate-core-2061383c-linux-host"
+name = "nsh-app-clashmate-core-c2499700-linux-host"
 version = "0.0.0"
 dependencies = [
  "clashmate-core",
  "nsh-alarms",
- "nsh-app-clashmate-core-2061383c-hack",
+ "nsh-app-clashmate-core-c2499700-hack",
  "nsh-base",
  "nsh-core",
  "nsh-icon",
  "nsh-icon-lucide",
  "nsh-linux-host",
  "nsh-platform-linux",
+ "nsh-save",
  "nsh-widget",
 ]
 
 [[package]]
-name = "nsh-app-clashmate-core-2061383c-macos-app"
+name = "nsh-app-clashmate-core-c2499700-macos-app"
 version = "0.0.0"
 dependencies = [
  "clashmate-core",
@@ -2719,42 +2725,45 @@ dependencies = [
  "nsh-icon-lucide",
  "nsh-macos-app",
  "nsh-platform-macos",
+ "nsh-save",
  "nsh-widget",
 ]
 
 [[package]]
-name = "nsh-app-clashmate-core-2061383c-macos-host"
+name = "nsh-app-clashmate-core-c2499700-macos-host"
 version = "0.0.0"
 dependencies = [
  "clashmate-core",
  "nsh-alarms",
- "nsh-app-clashmate-core-2061383c-hack",
+ "nsh-app-clashmate-core-c2499700-hack",
  "nsh-base",
  "nsh-core",
  "nsh-icon",
  "nsh-icon-lucide",
  "nsh-macos-host",
  "nsh-platform-macos",
+ "nsh-save",
  "nsh-widget",
 ]
 
 [[package]]
-name = "nsh-app-clashmate-core-2061383c-test"
+name = "nsh-app-clashmate-core-c2499700-test"
 version = "0.0.0"
 dependencies = [
  "clashmate-core",
  "nsh-alarms",
- "nsh-app-clashmate-core-2061383c-hack",
+ "nsh-app-clashmate-core-c2499700-hack",
  "nsh-base",
  "nsh-core",
  "nsh-icon",
  "nsh-icon-lucide",
+ "nsh-save",
  "nsh-testing",
  "nsh-widget",
 ]
 
 [[package]]
-name = "nsh-app-clashmate-core-2061383c-web"
+name = "nsh-app-clashmate-core-c2499700-web"
 version = "0.0.0"
 dependencies = [
  "clashmate-core",
@@ -2764,11 +2773,12 @@ dependencies = [
  "nsh-icon",
  "nsh-icon-lucide",
  "nsh-platform-web",
+ "nsh-save",
  "nsh-widget",
 ]
 
 [[package]]
-name = "nsh-app-clashmate-core-2061383c-windows-app"
+name = "nsh-app-clashmate-core-c2499700-windows-app"
 version = "0.0.0"
 dependencies = [
  "clashmate-core",
@@ -2778,22 +2788,24 @@ dependencies = [
  "nsh-icon",
  "nsh-icon-lucide",
  "nsh-platform-windows",
+ "nsh-save",
  "nsh-widget",
  "nsh-windows-app",
 ]
 
 [[package]]
-name = "nsh-app-clashmate-core-2061383c-windows-host"
+name = "nsh-app-clashmate-core-c2499700-windows-host"
 version = "0.0.0"
 dependencies = [
  "clashmate-core",
  "nsh-alarms",
- "nsh-app-clashmate-core-2061383c-hack",
+ "nsh-app-clashmate-core-c2499700-hack",
  "nsh-base",
  "nsh-core",
  "nsh-icon",
  "nsh-icon-lucide",
  "nsh-platform-windows",
+ "nsh-save",
  "nsh-widget",
  "nsh-windows-host",
 ]
@@ -3283,6 +3295,15 @@ dependencies = [
  "windows",
  "windows-core",
  "windows-numerics",
+]
+
+[[package]]
+name = "nsh-save"
+version = "0.1.0"
+dependencies = [
+ "ndk-context",
+ "nsh-core",
+ "nsh-platform-android",
 ]
 
 [[package]]

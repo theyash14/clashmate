@@ -1,0 +1,16 @@
+[package]
+name = "nsh-save"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Saves a text as a file where the player chooses, with Android's own dialog."
+keywords = ["nshm"]
+
+[workspace]
+
+[dependencies]
+nsh-core = "0.11.0"
+
+[target.'cfg(target_os = "android")'.dependencies]
+ndk-context = "0.1.1"
+nsh-platform-android = "0.11.0"

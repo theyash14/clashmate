@@ -33,10 +33,11 @@ your village is. It works offline and without an account.
 - **Progress:** how much of your defenses, army and heroes is done at your Town Hall
 - **History:** every import, and what was upgraded between them
 - **Profiles:** several players on one phone
+- **Backup:** everything in one file, to keep or to move to another phone
 
 ## Your data
 
-What you import stays on your phone. ClashMate's server gets only the player tag, to look up the official stats. Pictures
+What you import stays on your phone, unless you save a backup: that file is private too, and goes only where you choose. ClashMate's server gets only the player tag, to look up the official stats. Pictures
 come from ClashKing, and league icons from Supercell. New versions of the app come from GitHub.
 
 ## Install
@@ -118,7 +119,8 @@ version has to share its source under the same license.
 The license does not cover:
 
 - the name ClashMate and its logo: give your own version another name and icon
-- the game's art, names and data, which belong to Supercell; they show in the screenshots here, and the app downloads its pictures
+- the game's art, names and data, which belong to Supercell; they show in the screenshots here, and the app downloads its pictures,
+  apart from the two in `assets/art`
 - the [Geist](assets/fonts/GEIST-OFL.txt) font, under the SIL Open Font License, and other people's code, whose files name its license
 
 ---
