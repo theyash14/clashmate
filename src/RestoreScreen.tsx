@@ -86,7 +86,7 @@ export function RestoreScreen(props: { first?: boolean; onBack: () => void; onDo
           <If when={error()}>
             {(text) => (
               <View role="alert" style={{ padding: 16, borderRadius: radius.lg, backgroundColor: colors().errorContainer }}>
-                <Note icon={TriangleAlert} text={text()} />
+                <Note icon={TriangleAlert} text={text()} strong />
               </View>
             )}
           </If>
