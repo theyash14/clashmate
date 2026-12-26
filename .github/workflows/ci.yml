@@ -39,6 +39,7 @@ jobs:
             target
             ext/clashmate-core/target
             modules/nsh-alarms/target
+            modules/nsh-save/target
             modules/nsh-widget/target
           key: test-0.11.0-${{ hashFiles('nsh.lock', 'rust.lock', 'ext/*/Cargo.lock', 'modules/*/Cargo.lock') }}
       # NSH keeps these versions out of Git, and a build from nothing would take newer ones.

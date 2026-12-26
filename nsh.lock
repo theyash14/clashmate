@@ -36,6 +36,12 @@
       ]
     },
     {
+      "name": "nsh-save",
+      "version": "0.1.0",
+      "path": "modules/nsh-save",
+      "module": "nsh-save"
+    },
+    {
       "name": "nsh-widget",
       "version": "0.1.0",
       "path": "modules/nsh-widget",

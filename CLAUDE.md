@@ -56,6 +56,8 @@ in the background, push notifications, a planner, a paid version, iOS.
   every import; the clipboard is read only with the button's one-use token, never for a link alone.
 - **App updates** come from the newest release on GitHub. The app looks at most once a day and downloads only when the
   player presses Update; Android installs it only with the same key and the player's yes. ClashMate Dev never looks.
+- **Backup** is a file the player saves where they choose, and restores by choosing it. It is as private as an export, so nothing
+  logs it. Restoring only adds what is missing, after a review, in one transaction.
 - **Offline first.** Screens read the database. A failed refresh keeps what is there and says so.
 
 ## Backend
@@ -71,6 +73,7 @@ but the ones listed in `nsh.json`; only its updater also asks GitHub, about the 
 ```text
 TSX screens (src/)  ->  exported Rust functions (upgrades.rs)  ->  rules and SQLite (ext/clashmate-core)
                     ->  nsh-alarms (modules/)                  ->  Android's AlarmManager
+                    ->  nsh-save (modules/)                    ->  Android's dialog to save a file
                     ->  nsh-widget (modules/)                  ->  the home screen widget
 ```
 
@@ -89,7 +92,8 @@ More: [docs/architecture.md](docs/architecture.md).
 ## Storage
 
 The database is SQLite through `rusqlite`; `SCHEMA_VERSION` is in `db.rs`. For a change, raise it, add a step to `upgrade`
-that keeps every row, and add a test that starts from the version before. Never drop or remake a player's data.
+that keeps every row, and add a test that starts from the version before. Never drop or remake a player's data. What the player
+cannot get back otherwise also belongs in the backup (`backup.rs`); a file from an earlier version must stay readable.
 `allowBackup` stays `false`.
 
 The files of the Kotlin app stay on the phone after the update for now. `legacy.rs` moves them once and only ever

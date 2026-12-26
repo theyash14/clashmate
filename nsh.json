@@ -28,6 +28,7 @@
       ]
     },
     "clipboard": true,
+    "picker": true,
     "notifications": true,
     "application": true,
     "statusBar": true
@@ -49,6 +50,9 @@
     },
     "nsh-alarms": {
       "path": "modules/nsh-alarms"
+    },
+    "nsh-save": {
+      "path": "modules/nsh-save"
     },
     "nsh-widget": {
       "path": "modules/nsh-widget"

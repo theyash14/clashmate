@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::{
-    catalog, db, history,
+    backup, catalog, db, history,
     import::{self, Fatal},
     legacy::{self, Forget},
     official,
@@ -113,6 +113,50 @@ impl PlayerData {
     /// The imported village as JSON, or `null` before the first import.
     pub fn village(dir: String) -> String {
         json(db::with(&dir, |o| o.village()).map(|v| v.map_or("null".into(), |v| to_json(&v.info))))
+    }
+}
+
+/// A file with every profile, to move to another phone or to keep.
+#[module]
+pub struct Backup;
+
+#[module]
+impl Backup {
+    /// The text of the file. Private: only the place the player chooses may get it.
+    pub async fn make(dir: String) -> Result<String, String> {
+        off_thread(move || db::write(&dir, |c| backup::make(c, db::now_ms()))?).await
+    }
+
+    /// Reads a backup and keeps it in memory until it is restored or discarded:
+    /// `{token, madeAt, profiles: [{tag, name, townHall, hallArt, newProfile, imports}]}`, with what restoring would add.
+    /// Rejects with what is wrong with it.
+    pub async fn review(dir: String, text: String) -> Result<String, String> {
+        off_thread(move || {
+            let now = db::now_ms();
+            let read = backup::read(&text, now)?;
+            let review = db::write(&dir, |c| backup::review(c, &read, now))?;
+            *backup::pending() = Some(read);
+            Ok(to_json(&review))
+        })
+        .await
+    }
+
+    /// Restores the reviewed backup, all of it or nothing.
+    pub async fn restore(dir: String, token: u32) -> Result<(), String> {
+        off_thread(move || {
+            let mut read = backup::pending();
+            let backup = read.as_ref().filter(|b| b.token == token).ok_or("This backup is no longer open. Choose it again.")?;
+            db::write(&dir, |c| backup::restore(c, backup, db::now_ms()))
+                .map_err(|_| "The backup couldn’t be restored. Nothing was changed.")?;
+            *read = None;
+            Ok(())
+        })
+        .await
+    }
+
+    /// Forgets the reviewed backup.
+    pub fn discard() {
+        *backup::pending() = None;
     }
 }
 
@@ -258,7 +302,7 @@ impl Licenses {
     }
 }
 
-fn set(conn: &rusqlite::Connection, key: &str, value: &str) -> rusqlite::Result<usize> {
+pub fn set(conn: &rusqlite::Connection, key: &str, value: &str) -> rusqlite::Result<usize> {
     conn.execute(
         "INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
         params![key, value],

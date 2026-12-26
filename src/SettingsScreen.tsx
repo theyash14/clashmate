@@ -1,7 +1,8 @@
-import { computed, safeArea, Scroll, setColorScheme, signal, Text, View } from "nsh";
+import { cleanup, computed, safeArea, Scroll, setColorScheme, signal, Text, View } from "nsh";
 import { Move } from "clashmate-core";
-import { ClipboardList, ClipboardPaste, Database, Info, Trash2 } from "nsh-icon-lucide";
+import { ArchiveRestore, ClipboardList, ClipboardPaste, Database, Info, Save, Trash2 } from "nsh-icon-lucide";
 import manifest from "../nsh.json";
+import { backupStep, forgetBackup, saveBackup } from "./backup";
 import { catalogPhase, catalogStatus, syncCatalog } from "./catalog";
 import { Group, RadioMark, SettingRow } from "./controls";
 import { dataDir, deleteAllProfiles, profiles, setTheme, theme, type Theme } from "./data";
@@ -23,7 +24,7 @@ const FAN_CONTENT =
   "This material is unofficial and is not endorsed by Supercell. For more information see Supercell’s Fan Content Policy: www.supercell.com/fan-content-policy.";
 
 /** Appearance, notifications, data and about. */
-export function SettingsScreen(props: { onBack: () => void; onImport: () => void; onLicenses: () => void; onDeleted: () => void }) {
+export function SettingsScreen(props: { onBack: () => void; onImport: () => void; onRestore: () => void; onLicenses: () => void; onDeleted: () => void }) {
   const deleting = signal(false);
   const updating = signal(false);
   const count = computed(() => profiles().length);
@@ -50,6 +51,13 @@ export function SettingsScreen(props: { onBack: () => void; onImport: () => void
     if (failure) return { detail: failure, value: "Retry" };
     if (version) return { detail: `${own} · ${version} is available`, value: step === "downloaded" ? "Install" : "Update" };
     return { detail: step === "current" ? `${own} · Up to date` : own, value: step === "current" ? "" : "Check now" };
+  });
+  cleanup(forgetBackup);
+  const backup = computed(() => {
+    const step = backupStep();
+    if (step === "saving") return { value: "Saving…" };
+    if (step === "failed") return { value: "Retry", detail: "Couldn’t save the backup" };
+    return { value: "", detail: step === "saved" ? "Saved" : "Everything in one private file" };
   });
   return (
     <SubPage title="Settings" onBack={props.onBack}>
@@ -88,6 +96,15 @@ export function SettingsScreen(props: { onBack: () => void; onImport: () => void
           note="Profiles, history and timers stay on this device. Only your player tag is sent, to fetch official stats."
         >
           <SettingRow icon={ClipboardPaste} title="Import player data" onPress={props.onImport} />
+          <SettingRow
+            icon={Save}
+            title="Save backup"
+            detail={backup().detail}
+            value={backup().value}
+            live
+            onPress={() => void saveBackup()}
+          />
+          <SettingRow icon={ArchiveRestore} title="Restore backup" onPress={props.onRestore} />
           <SettingRow
             icon={Trash2}
             title="Delete all data"

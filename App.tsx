@@ -14,6 +14,7 @@ import { follow, keepPlace, page, reopen } from "./src/place";
 import { keepOfficial } from "./src/player";
 import { ReminderScreen } from "./src/ReminderScreen";
 import { keepReminders } from "./src/reminders";
+import { RestoreScreen } from "./src/RestoreScreen";
 import { SettingsScreen } from "./src/SettingsScreen";
 import { colors } from "./src/theme";
 import { syncUpdate } from "./src/update";
@@ -43,7 +44,7 @@ function App() {
   );
 }
 
-type Route = "home" | "import" | "first-import" | "reminders" | "history" | "settings" | "licenses" | { license: string };
+type Route = "home" | "import" | "first-import" | "restore" | "first-restore" | "reminders" | "history" | "settings" | "licenses" | { license: string };
 
 function Main() {
   const above = untracked(profiles).length > 0 ? reopen() : null;
@@ -84,12 +85,15 @@ function Main() {
           {route === "import" || route === "first-import" ? (
             // From History or the settings too: the saved import shows on the Overview.
             <ImportScreen first={route === "first-import"} onBack={() => stack.pop()} onDone={restart} />
+          ) : route === "restore" || route === "first-restore" ? (
+            <RestoreScreen first={route === "first-restore"} onBack={() => stack.pop()} onDone={restart} />
           ) : route === "reminders" ? (
             <ReminderScreen onBack={() => stack.pop()} />
           ) : route === "settings" ? (
             <SettingsScreen
               onBack={() => stack.pop()}
               onImport={() => stack.push("import")}
+              onRestore={() => stack.push("restore")}
               onLicenses={() => stack.push("licenses")}
               onDeleted={restart}
             />
@@ -109,6 +113,7 @@ function Main() {
                     askPaste();
                     stack.push("first-import");
                   }}
+                  onRestore={() => stack.push("first-restore")}
                 />
               }
             >

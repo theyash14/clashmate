@@ -9,6 +9,7 @@ src/                         the screens, their rows and sheets, and access to d
   data.ts                    reads from Rust, with types and text formats; changed() makes the screens read again
   catalog.ts, player.ts      the network: game data and official data
   update.ts, UpdateSheet.tsx  new versions of the app, with NSH's updater; their button on the Overview and the sheet it opens
+  backup.ts, RestoreScreen.tsx  saves a backup where the player chooses; reads, reviews and restores one
   reminders.ts               schedules what the timers ask for
   widget.ts                  gives the home screen widget its plan and pictures; its paste link
   place.ts                   the page and filters shown, to reopen them after Android closed the app
@@ -20,16 +21,18 @@ src/                         the screens, their rows and sheets, and access to d
   CollapsingHeader.tsx, RefreshIndicator.tsx  a header that folds away; pull to refresh (both after shadcn-nsh, MIT)
   theme.ts, layout.ts        colours, and widths for larger screens
 theme.json                   the design's colours, light and dark
-assets/                      the Geist fonts and the launcher icon
+assets/                      the Geist fonts, the launcher icon, and in art/ the pictures of the game that ClashKing's server lacks
 ext/clashmate-core/          Rust: data and rules
   src/upgrades.rs            what TSX can call
   src/import.rs, player.rs   checks an export; saves it
+  src/backup.rs              the text of a backup, its checks and what restoring adds
   src/catalog.rs, official.rs  check and save the game data and the official data
   src/village.rs             joins an import to the game data: rows, limits, locks, queues; overview.rs has the progress
   src/history.rs             imports, and the upgrades between them
   src/reminders.rs           which timers get a notification
   src/db.rs, legacy.rs       the database and its versions; the move from the Kotlin app
 modules/nsh-alarms/          Rust and Java around Android's AlarmManager
+modules/nsh-save/            Android's dialog to save a file, in Rust alone
 modules/nsh-widget/          the home screen widget: Rust, Java and Android layouts (docs/widget.md)
 tests/                       screen tests
 tools/                       the release script and the license list
@@ -61,4 +64,4 @@ once the page is there (`GlassRing.tsx`), and a finished timer turns green (`fin
 as they would move while scrolling. With animations off in Android all of it is at once.
 
 On purpose not as designed: values the data does not have are left out or replaced by true ones (clan role, when an
-upgrade began, storage size), and there is no backup or restore.
+upgrade began, storage size). Backup and restore are not in the design yet.

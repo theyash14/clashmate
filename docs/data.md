@@ -54,6 +54,23 @@ Outside it, the module of the widget keeps what the widget shows now, without th
 
 Deleting a profile deletes everything of it in one transaction. The newest import of a profile cannot be deleted alone.
 
+## Backup
+
+Settings › Save backup writes one JSON file with what cannot be had again otherwise: each profile with its name, builders and
+exports as the game made them, the timers started in the app, the reminders, and the settings for appearance and
+notifications. What the exports say is worked out again from their text; the game data and the official data are
+downloaded. `backup.rs` makes the text and reads it back before it is saved, and `nsh-save` lets Android ask where it goes.
+
+Restoring checks the whole file first, each export with the rules of an import, and shows what each profile would get. For
+that it restores everything and takes it back, so the review cannot differ from the result. Then it saves all of it in one
+transaction, or nothing.
+
+- An import that is here already (the same text or time) is skipped. Nothing here is changed or removed.
+- Timers and reminders come along only when the backup's newest export of the profile is newer than what is here.
+- The settings and the profile that is open come along only when the app has no profile yet.
+- `format` is 1. Raise it only when an older app would read the file wrongly: that one then asks for an update. A new
+  optional field needs a default, so that files from before it stay readable.
+
 ## The move from the Kotlin app
 
 ClashMate up to 0.6.0 was a Kotlin app with a Room database. At the first start after the update, `legacy.rs` copies that
