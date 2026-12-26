@@ -1,6 +1,8 @@
 import { computed, signal } from "nsh";
 import { History, Licenses, Overview as Overviews, PlayerData, Profiles, Reminders, Settings, Upgrades } from "clashmate-core";
 import process from "process";
+import blacksmith11 from "../assets/art/blacksmith_11.webp";
+import blizzardAxe from "../assets/art/blizzard_axe.webp";
 
 /** The app's private directory, where Rust keeps the SQLite files. */
 export const dataDir = process.dataDir ?? "";
@@ -317,7 +319,12 @@ export async function saveImport(token: number) {
 export const discardImport = () => PlayerData.discard();
 
 const ASSETS = "https://assets.clashk.ing/";
-export const artUrl = (path: string) => ASSETS + path;
+/** Pictures that server lacks, taken from the game's own files. */
+const OWN_ART: Record<string, string> = {
+  "buildings/home-village/blacksmith/level_11.webp": blacksmith11.url,
+  "equipment/blizzard_axe.webp": blizzardAxe.url,
+};
+export const artUrl = (path: string) => OWN_ART[path] ?? ASSETS + path;
 
 /** "99,999", then "350.5K" and "1.5M", as in ClashMate. */
 export function amount(n: number): string {

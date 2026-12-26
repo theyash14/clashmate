@@ -23,6 +23,10 @@ tap on Game data in Settings. It sends the stored ETag, so unchanged data is not
 answer and replaces the old data in one transaction; after a failure the old data stays. Names and pictures are never
 copied into a player's rows but looked up by ID.
 
+A level without a picture gets that of the level before it. ClashKing's server has none for Blacksmith level 11 and the
+Blizzard Axe, so the app brings both (`assets/art`, `OWN_ART` in `src/data.ts`, `own_art` in `catalog.rs`). They were taken
+from the game's files of version 19.32.20 with the extractor that ClashKing's own pictures come from.
+
 ## Official data
 
 `src/player.ts` asks for `/v1/players/{tag}` at the start, for another profile or import, and on a return after five

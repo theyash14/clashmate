@@ -124,6 +124,12 @@ pub fn parse(body: &str) -> Result<Catalog, String> {
     if valid(&response) { Ok(Catalog(response)) } else { Err("The game data failed its checks".into()) }
 }
 
+/// The picture of a level that the picture server lacks and the app has itself: `OWN_ART` in `src/data.ts`.
+fn own_art(data_id: i64, level: i64) -> Option<&'static str> {
+    const BLACKSMITH: i64 = 1000070;
+    (data_id == BLACKSMITH && level == 11).then_some("buildings/home-village/blacksmith/level_11.webp")
+}
+
 /// Replaces the stored catalogue in one transaction; the number of its items.
 pub fn replace(conn: &mut Connection, catalog: &Catalog, etag: Option<&str>, now_ms: i64) -> rusqlite::Result<usize> {
     let tx = conn.transaction()?;
@@ -134,7 +140,10 @@ pub fn replace(conn: &mut Connection, catalog: &Catalog, etag: Option<&str>, now
         let mut cost = tx.prepare("INSERT INTO catalog_level_costs VALUES (?1, ?2, ?3, ?4, ?5)")?;
         for i in &catalog.0.items {
             item.execute(params![i.data_id, i.catalog_id, i.kind, i.name, i.village, i.asset_path, i.hero_data_id])?;
+            let mut art = None;
             for l in &i.levels {
+                // A level whose picture is missing looks like the one before it.
+                art = own_art(i.data_id, l.level).or(l.asset_path.as_deref()).or(art);
                 let need = l.required_building_level.as_ref();
                 level.execute(params![
                     i.data_id,
@@ -145,7 +154,7 @@ pub fn replace(conn: &mut Connection, catalog: &Catalog, etag: Option<&str>, now
                     l.required_hall_level,
                     need.map(|n| &n.catalog_id),
                     need.map(|n| n.level),
-                    l.asset_path
+                    art
                 ])?;
                 for (ordinal, c) in l.costs.iter().enumerate() {
                     cost.execute(params![i.data_id, l.level, c.resource, c.amount, ordinal as i64])?;

@@ -1309,3 +1309,16 @@ fn an_official_level_below_the_exports_does_not_show() {
         serde_json::from_str(&Upgrades::heroes(dir.d(), false, "upgrading".into(), ALL.into())).unwrap();
     assert_eq!((&heroes["heroes"][0]["level"], &heroes["heroes"][0]["exportedLevel"]), (&json!(5), &Value::Null));
 }
+
+#[test]
+fn a_level_without_a_picture_has_the_one_before_or_the_apps_own() {
+    let dir = Dir::new("level-art");
+    let levels: Vec<Value> = [(9, Some("a/9.webp")), (10, None), (11, None)].iter().map(|(n, art)| json!({ "level": n, "assetPath": art })).collect();
+    let item = |id: i64, name: &str| json!({ "dataId": id, "catalogId": name, "type": "building", "name": name, "village": "home", "assetPath": "a/1.webp", "heroDataId": null, "levels": levels });
+    dir.catalog(&json!({ "version": "v", "items": [item(1000070, "blacksmith"), item(5, "other")] }).to_string(), "e").unwrap();
+    let art: Vec<String> = db::with(&dir.d(), |o| {
+        o.conn.prepare("SELECT asset_path FROM catalog_levels ORDER BY data_id, level")?.query_map([], |r| r.get(0))?.collect()
+    })
+    .unwrap();
+    assert_eq!(art, ["a/9.webp", "a/9.webp", "a/9.webp", "a/9.webp", "a/9.webp", "buildings/home-village/blacksmith/level_11.webp"]);
+}
