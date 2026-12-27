@@ -21,7 +21,7 @@ const SMALL = 128;
 const GAP = 4;
 /** What a part measures at least there. */
 const LEAST = 8;
-const THICKNESS = 17;
+const THICKNESS = 18;
 /** From this text size on, the rows stand below the ring: beside it, "≈ 120 builder days" no longer fits on a line. */
 const STACKED = 1.15;
 
@@ -54,7 +54,7 @@ export function ProgressChart(props: { categories: Category[]; percent: number; 
     <View style={{ flexDirection: stacked() ? "column" : "row", alignItems: "center", gap: narrow() ? 16 : 20 }}>
       <GlassRing parts={parts()} of={props.of} size={size()} thickness={THICKNESS} accessibilityLabel={`${props.percent}% of all levels done`}>
         <View style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center", justifyContent: "center" }}>
-          <Text maxFontSizeMultiplier={1.3} style={[type.headlineLarge, { color: colors().textHigh }]}>{`${props.percent}%`}</Text>
+          <Text maxFontSizeMultiplier={1.3} style={[type.headlineLarge, { fontWeight: 400, color: colors().textHigh }]}>{`${props.percent}%`}</Text>
         </View>
       </GlassRing>
       <View style={{ flex: stacked() ? undefined : 1, alignSelf: "stretch", justifyContent: "center" }}>
