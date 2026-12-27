@@ -206,7 +206,11 @@ function Destination(props: { icon: string; title: string; selected: boolean; on
       </View>
       <Text
         maxFontSizeMultiplier={BAR_TEXT}
-        style={[type.labelMedium, { color: props.selected ? colors().textHigh : railed() ? colors().textLow : colors().glassText }]}
+        style={[
+          type.labelMedium,
+          { color: props.selected ? colors().textHigh : railed() ? colors().textLow : colors().glassText },
+          !railed() && { textShadow: `0 0 4px ${colors().glassHalo}` },
+        ]}
       >
         {props.title}
       </Text>

@@ -60,8 +60,8 @@ and 120%, as they have no room; a screen reader has both in full. With animation
 moving; NSH's own sheets, dialogs and messages were not checked for that.
 
 The navigation bar is glass and floats over the pages, which scroll under it (`Bar` in `HomeScreen.tsx`). It is NSH's own clear
-glass from Android 13, a blur on Android 12 and solid before that. The colour laid over the glass is dense enough that the names
-can be read over anything; a test keeps it so. What ends a page, or floats there, stays `pageBottom()` above the edge.
+glass from Android 13, a blur on Android 12 and solid before that. The colour laid over the glass is thin, so that the page shows
+through; the names have a soft edge around them so that they can be read over anything, and a test keeps it so. What ends a page, or floats there, stays `pageBottom()` above the edge.
 
 Motion is short and says something: a page of the bar fades in (`HomeScreen.tsx`), the ring draws itself in for each village
 once the page is there (`GlassRing.tsx`), and a finished timer turns green (`finishing` in `theme.ts`). Rows that a list reuses never animate,

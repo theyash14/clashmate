@@ -31,11 +31,13 @@ export const colors = computed(() => ({
   inverseText: token("inverse-text"),
   inverseAccent: token("inverse-accent"),
   scrim: token("scrim"),
-  /** The glass bar: what is laid over the blurred page, dense enough that its names can be read over anything. */
+  /** The glass bar: what is laid over the page behind it, thin enough to see the page and dense enough for the icons over anything. */
   glass: token("glass"),
   glassEdge: token("glass-edge"),
   glassSelected: token("glass-selected"),
   glassText: token("glass-text"),
+  /** A soft edge around the names, which need more contrast than the icons. */
+  glassHalo: token("glass-halo"),
   glassShadow: token("glass-shadow"),
   /** The resource most spent on defenses, army and heroes: gold, elixir and dark elixir. `light` is for its edges. None of them means a state. */
   chart: [

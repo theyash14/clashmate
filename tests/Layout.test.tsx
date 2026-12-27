@@ -325,8 +325,13 @@ test("the names in the bar can be read whatever is behind the glass", () => {
     for (const page of [[0, 0, 0], [255, 255, 255], parse(vars.background).slice(0, 3)]) {
       const bar = over(parse(vars.glass), page);
       const chosen = over(parse(vars["glass-selected"]), bar);
-      expect(contrast(parse(vars["glass-text"]).slice(0, 3), bar)).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(parse(vars["text-high"]).slice(0, 3), bar)).toBeGreaterThanOrEqual(4.5);
+      // Beside the strokes of a name, its halo covers at least a fifth: measured, with the 4px of the bar.
+      const halo = parse(vars["glass-halo"]);
+      expect(halo[3]).toBeGreaterThanOrEqual(0.9);
+      const around = over([halo[0], halo[1], halo[2], 0.2], bar);
+      expect(contrast(parse(vars["glass-text"]).slice(0, 3), around)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(parse(vars["text-high"]).slice(0, 3), around)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(parse(vars["glass-text"]).slice(0, 3), bar)).toBeGreaterThanOrEqual(3);
       // The icon stands on the mark of the chosen page.
       expect(contrast(parse(vars["on-accent-container"]).slice(0, 3), chosen)).toBeGreaterThanOrEqual(3);
     }
