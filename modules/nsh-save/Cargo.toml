@@ -13,4 +13,5 @@ nsh-core = "0.11.0"
 
 [target.'cfg(target_os = "android")'.dependencies]
 ndk-context = "0.1.1"
-nsh-platform-android = "0.11.0"
+# Without its default features, as NSH itself asks for it: they add 10 MB to the app.
+nsh-platform-android = { version = "0.11.0", default-features = false }

@@ -95,3 +95,11 @@ jobs:
           CARGO_PROFILE_RUNNER_CODEGEN_UNITS: "16"
       - name: Check the files a release takes
         run: ls -l ".nsh/out/ClashMate Dev.apk" .nsh/rust-describe/android-release/symbols/arm64-v8a/libnsh.so
+      # A module that asks for all of NSH once added 10 MB without anyone noticing. This build is about 15 MB.
+      - name: Check the size of the app
+        run: |
+          size=$(stat -c %s ".nsh/out/ClashMate Dev.apk")
+          if [ "$size" -gt 18000000 ]; then
+            echo "::error::The app has $size bytes, over the limit of 18,000,000. Find out what made it bigger before raising the limit."
+            exit 1
+          fi
