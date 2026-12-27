@@ -7,7 +7,7 @@ import { changed, overview, village, type Timer } from "./data";
 import { Icon } from "./Icon";
 import { removed, started } from "./Snackbar";
 import { colors, divider, radius, type } from "./theme";
-import { low, pageGutter } from "./layout";
+import { low, pageBottom, pageGutter } from "./layout";
 import { TimerRow } from "./TimerRow";
 import { StartTimerSheet, TimerSheet } from "./TimerSheets";
 
@@ -67,7 +67,7 @@ export function TimersScreen(props: { builderBase: Signal<boolean>; onImport: ()
           ]}
         />
       </View>
-      <Scroll ref={(node) => (scroll = node)} testID="timers" style={{ flex: 1 }} contentStyle={{ paddingHorizontal: pageGutter(640), paddingBottom: 24, gap: 12 }}>
+      <Scroll ref={(node) => (scroll = node)} testID="timers" style={{ flex: 1 }} contentStyle={{ paddingHorizontal: pageGutter(640), paddingBottom: 24 + pageBottom(), gap: 12 }}>
         <If when={data()}>
           {(d) => (
             <View style={{ gap: 12 }}>

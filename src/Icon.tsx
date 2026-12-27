@@ -11,6 +11,7 @@ const tones = {
   accent: "text-accent",
   onAccent: "text-on-accent",
   onAccentContainer: "text-on-accent-container",
+  glass: "text-glass-text",
   upgrading: "text-upgrading",
   ready: "text-ready",
   error: "text-error",

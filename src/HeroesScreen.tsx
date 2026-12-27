@@ -7,7 +7,7 @@ import { amount, artUrl, duration, listHeroes, spokenDuration, village, type Upg
 import { Artwork, createArtwork, Icon, imageOff } from "./Icon";
 import { createSheet } from "./sheet";
 import { colors, divider, pressRow, radius, ripple, type } from "./theme";
-import { heroColumns, largeText, pageGutter } from "./layout";
+import { heroColumns, largeText, pageBottom, pageGutter } from "./layout";
 import { Levels, Ores, Pair, Progress } from "./UpgradeRow";
 
 /** The heroes of one village as cards, two to four in a row, then the Home Village's equipment. */
@@ -58,7 +58,7 @@ export function HeroesScreen(props: { builderBase: Signal<boolean>; onImport: ()
         keyExtractor={(u) => u.id}
         estimatedItemSize={120}
         style={{ flex: 1 }}
-        contentStyle={{ paddingHorizontal: pageGutter(960), paddingBottom: 24 }}
+        contentStyle={{ paddingHorizontal: pageGutter(960), paddingBottom: 24 + pageBottom() }}
         header={
           <View style={{ gap: 8 }}>
             <If when={hasBuilderBase()}>

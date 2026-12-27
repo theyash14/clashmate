@@ -11,7 +11,7 @@ import { artUrl, listUpgrades, TABS, village, type Queue, type Section, type Tab
 import { prefetchArtwork } from "./Icon";
 import { createSheet } from "./sheet";
 import { colors, motion, radius, ripple, type } from "./theme";
-import { pageGutter } from "./layout";
+import { pageBottom, pageGutter } from "./layout";
 import { UpgradeRow } from "./UpgradeRow";
 
 const TITLES: Partial<Record<Section, string>> = {
@@ -214,7 +214,7 @@ export function UpgradesScreen(props: {
             for (const { art } of rows().slice(first, last + 1)) if (art) prefetchArtwork(artUrl(art));
           }}
           style={{ flex: 1 }}
-          contentStyle={{ paddingHorizontal: pageGutter(720), paddingTop: 8 + collapse.height(), paddingBottom: 32 + safeArea().bottom }}
+          contentStyle={{ paddingHorizontal: pageGutter(720), paddingTop: 8 + collapse.height(), paddingBottom: 32 + pageBottom() }}
           header={
             <View style={{ gap: 12, paddingBottom: 8 }}>
               <Outdated now={now()} />

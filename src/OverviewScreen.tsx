@@ -11,7 +11,7 @@ import { DeleteProfileDialog, ProfilesSheet } from "./ProfileSheets";
 import { ProgressChart } from "./ProgressChart";
 import { PULL, RefreshIndicator } from "./RefreshIndicator";
 import { colors, radius, ripple, type } from "./theme";
-import { largeText, pageGutter, twoColumns } from "./layout";
+import { largeText, pageBottom, pageGutter, twoColumns } from "./layout";
 import { TimerRow } from "./TimerRow";
 import { UpdateButton, UpdateSheet } from "./UpdateSheet";
 
@@ -100,7 +100,7 @@ export function OverviewScreen(props: {
           ref={(node) => (scroll = node)}
           testID="overview"
           style={{ flex: 1 }}
-          contentStyle={{ paddingHorizontal: pageGutter(1040), paddingBottom: 24, gap: 24 }}
+          contentStyle={{ paddingHorizontal: pageGutter(1040), paddingBottom: 24 + pageBottom(), gap: 24 }}
           refreshing={pulled()}
           onRefresh={village() ? refresh : undefined}
           pullValue={pull}
