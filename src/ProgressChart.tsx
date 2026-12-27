@@ -21,7 +21,7 @@ const SMALL = 128;
 const GAP = 4;
 /** What a part measures at least there. */
 const LEAST = 8;
-const THICKNESS = 20;
+const THICKNESS = 17;
 /** From this text size on, the rows stand below the ring: beside it, "≈ 120 builder days" no longer fits on a line. */
 const STACKED = 1.15;
 

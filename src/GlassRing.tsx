@@ -5,9 +5,9 @@ export type Part = { from: number; to: number; color: { base: string; light: str
 
 /** It waits for the page to be there first, or a slow first frame would swallow most of it. */
 const DRAW_IN = { duration: 900, delay: 250, easing: "easeInOut" } as const;
-const CORNER = 4.5;
-/** From the rim to the fine line inside it. */
-const INSET = 2;
+const CORNER = 5;
+/** How wide the light along the edge is, in strokes over each other: it fades out towards the middle. */
+const EDGE = [10, 8, 6.5, 5, 3.5];
 const TURN = 2 * Math.PI;
 
 type Context = Parameters<Parameters<typeof Canvas>[0]["draw"]>[0];
@@ -29,6 +29,9 @@ function outline(cx: Context, x: number, y: number, inner: number, outer: number
   cx.closePath();
 }
 
+/** Not below 1%: nothing of a colour is black, which would show in the middle of a gradient. */
+const faint = (color: string, percent: number) => `color-mix(in srgb, ${color} ${percent}%, transparent)`;
+
 /** Goes from 0 to 1 at first, and again each time that `of` gives another text. */
 export function createDrawIn(of: () => string): AnimatedValue {
   const shown = createAnimatedValue(0);
@@ -44,7 +47,8 @@ export function createDrawIn(of: () => string): AnimatedValue {
 }
 
 /**
- * A ring of glass: each part is lit along its edges and has a bright rim with a fine line inside, and what is left is dim glass of the same colour.
+ * A ring of glass under one light from the top left: each part is lighter there and deeper on the far side, and its edges shine
+ * where the light comes in and where it leaves. What is left is empty glass of the same colour.
  * It draws itself in once for each `of`.
  */
 export function GlassRing(props: { parts: Part[]; of: string; size: number; thickness: number; accessibilityLabel: string; children: JSX.Element }) {
@@ -58,40 +62,37 @@ export function GlassRing(props: { parts: Part[]; of: string; size: number; thic
           const outer = c - 1;
           const inner = outer - props.thickness;
           const start = -Math.PI / 2;
-          const glass = (color: Part["color"]) => {
-            // The light falls off from the inner rim to the middle, and rises again a little to the outer one.
-            const fill = cx.createRadialGradient(c, c, inner, c, c, inner + 2 * props.thickness);
-            fill.addColorStop(0, color.light);
-            fill.addColorStop(0.2, color.base);
-            fill.addColorStop(0.3, color.base);
-            fill.addColorStop(0.8, color.light);
+          /** Colours across the whole ring, from the side of the light to the far one, so that its parts belong together. */
+          const lit = (...stops: [number, string][]) => {
+            const fill = cx.createLinearGradient(c - outer * 0.525, c - outer * 0.75, c + outer * 0.525, c + outer * 0.75);
+            for (const [at, color] of stops) fill.addColorStop(at, color);
             return fill;
           };
-          const paint = ({ from, to, color, left }: Part) => {
-            const strength = left ? 0.22 : 1;
+          const paint = ({ from, to, color: { base, light }, left }: Part) => {
             cx.save();
             outline(cx, c, c, inner, outer, start + from, start + to, CORNER);
-            cx.save();
+            // Half of each stroke is cut off, so nothing stands out of the shape.
             cx.clip();
-            cx.globalAlpha = strength;
-            cx.fillStyle = glass(color);
+            cx.fillStyle = left ? faint(base, 18) : base;
             cx.fill();
-            cx.strokeStyle = color.light;
-            // A pale border, with a brighter rim.
-            cx.globalAlpha = 0.4 * strength;
-            cx.lineWidth = 2 * INSET;
-            cx.stroke();
-            if (left) cx.strokeStyle = color.base;
-            cx.globalAlpha = left ? 0.45 : 0.6;
-            cx.lineWidth = 1.5;
-            cx.stroke();
-            cx.restore();
-            // The fine line inside the border, where there is room for it.
-            if ((to - from) * inner > 4 * INSET) {
-              outline(cx, c, c, inner + INSET, outer - INSET, start + from + INSET / outer, start + to - INSET / outer, CORNER - INSET / 2);
-              cx.strokeStyle = "#FFFFFF";
-              cx.globalAlpha = 0.6 * strength;
-              cx.lineWidth = 0.75;
+            if (left) {
+              cx.strokeStyle = lit([0, faint(base, 70)], [0.5, faint(base, 25)], [1, faint(base, 60)]);
+              cx.lineWidth = 2;
+              cx.stroke();
+            } else {
+              cx.fillStyle = lit([0, faint(light, 25)], [0.45, faint(light, 1)], [0.55, faint("#000000", 1)], [1, faint("#000000", 14)]);
+              cx.fill();
+              cx.strokeStyle = lit([0, faint(light, 24)], [0.42, faint(light, 5)], [0.68, faint(light, 4)], [1, faint(light, 26)]);
+              for (const wide of EDGE) {
+                cx.lineWidth = wide;
+                cx.stroke();
+              }
+              cx.strokeStyle = lit([0, light], [0.4, faint(light, 45)], [0.7, faint(light, 35)], [1, light]);
+              cx.lineWidth = 2.5;
+              cx.stroke();
+              // A hairline of white where the light meets the glass.
+              cx.strokeStyle = lit([0, faint("#FFFFFF", 85)], [0.4, faint("#FFFFFF", 8)], [0.75, faint("#FFFFFF", 4)], [1, faint("#FFFFFF", 55)]);
+              cx.lineWidth = 1.5;
               cx.stroke();
             }
             cx.restore();
