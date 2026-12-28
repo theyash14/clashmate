@@ -65,7 +65,7 @@ in the background, push notifications, a planner, a paid version, iOS.
 `https://clashmate.theyash.xyz` answers `GET /v1/catalog` (with an ETag) and `GET /v1/players/{tag}`. `/health` and
 `/ready` are for diagnosis; the app never calls them. Errors are `{ "error": { "code", "message", "requestId" } }` with the
 codes in `src/player.ts`. Only the tag is ever sent. Pictures come from `https://assets.clashk.ing`,
-and the league's icon from Supercell's `https://api-assets.clashofclans.com`, as the official data names it. NSH allows no hosts
+and the league's icon and the clan's badge from Supercell's `https://api-assets.clashofclans.com`, as the official data names them. NSH allows no hosts
 but the ones listed in `nsh.json`; only its updater also asks GitHub, about the repository named there.
 
 ## Architecture
