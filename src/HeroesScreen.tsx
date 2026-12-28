@@ -1,13 +1,15 @@
 import { computed, effect, signal, Image, List, safeArea, Text, View, type ListRef, type Signal } from "nsh";
 import { Bell, ChevronRight, ClipboardPaste, Crown, Info, SlidersHorizontal } from "nsh-icon-lucide";
+import { plural } from "./BuilderStrip";
 import { arrangement, FilterSheet, untouched, UPGRADE_CHOICES } from "./arrange";
 import { catalogPhase, syncCatalog } from "./catalog";
 import { Action, Bar, IconButton, MoreMenu, VillageSwitch } from "./controls";
-import { amount, artUrl, duration, listHeroes, spokenDuration, village, type Upgrade } from "./data";
+import { amount, artUrl, duration, figureUrl, listHeroes, spokenDuration, village, type Upgrade } from "./data";
 import { Artwork, createArtwork, Icon, imageOff } from "./Icon";
+import { Glow } from "./Glow";
 import { createSheet } from "./sheet";
 import { colors, divider, pressRow, radius, ripple, type } from "./theme";
-import { heroColumns, largeText, pageGutter } from "./layout";
+import { heroColumns, largeText, pageBottom, pageGutter } from "./layout";
 import { Levels, Ores, Pair, Progress } from "./UpgradeRow";
 
 /** The heroes of one village as cards, two to four in a row, then the Home Village's equipment. */
@@ -58,7 +60,7 @@ export function HeroesScreen(props: { builderBase: Signal<boolean>; onImport: ()
         keyExtractor={(u) => u.id}
         estimatedItemSize={120}
         style={{ flex: 1 }}
-        contentStyle={{ paddingHorizontal: pageGutter(960), paddingBottom: 24 }}
+        contentStyle={{ paddingHorizontal: pageGutter(960), paddingBottom: 24 + pageBottom() }}
         header={
           <View style={{ gap: 8 }}>
             <If when={hasBuilderBase()}>
@@ -66,12 +68,12 @@ export function HeroesScreen(props: { builderBase: Signal<boolean>; onImport: ()
             </If>
             <View>
               <Each of={lines()} key={(l) => l.id}>
-                {(line, i) => (
+                {(line) => (
                   <View style={{ flexDirection: "row", gap: 24 }}>
                     <Each of={line().cells} key={(c) => c.column}>
                       {(cell) => (
-                        <If when={cell().hero} else={<View style={[divider(i() > 0), { flex: 1 }]} />}>
-                          {(hero) => <HeroCard item={hero()} first={i() === 0} now={sheet.now()} onOpen={() => sheet.open(hero())} />}
+                        <If when={cell().hero} else={<View style={{ flex: 1 }} />}>
+                          {(hero) => <HeroCard item={hero()} now={sheet.now()} onOpen={() => sheet.open(hero())} />}
                         </If>
                       )}
                     </Each>
@@ -144,8 +146,8 @@ function None(props: { filtered: boolean; onImport: () => void }) {
   );
 }
 
-/** Artwork, name and a large level, then the timer or how far the level is from the hall's maximum. */
-function HeroCard(props: { item: Upgrade; first: boolean; now: number; onOpen: () => void }) {
+/** The hero's figure, name and a large level, then the timer or how far the level is from the hall's maximum. */
+function HeroCard(props: { item: Upgrade; now: number; onOpen: () => void }) {
   const max = computed(() => props.item.state === "max");
   const timed = computed(() => props.item.state === "running" || props.item.state === "ready");
   const beside = computed(() => {
@@ -154,7 +156,11 @@ function HeroCard(props: { item: Upgrade; first: boolean; now: number; onOpen: (
     return props.item.hallMax === null ? "" : `/ ${props.item.hallMax}`;
   });
   const over = computed(() => (props.item.endsAt ?? 0) <= props.now);
-  const status = computed(() => props.item.reason ?? "Upgrade available");
+  const status = computed(() => {
+    const { reason, hallMax, level } = props.item;
+    if (reason !== null) return reason;
+    return hallMax === null ? "Upgrade available" : `${plural(hallMax - level, "level")} left`;
+  });
   const spoken = computed(() => {
     if (!timed()) return status();
     const left = (props.item.endsAt ?? 0) - props.now;
@@ -164,31 +170,39 @@ function HeroCard(props: { item: Upgrade; first: boolean; now: number; onOpen: (
     if (max() || !props.item.hallMax) return max() ? 100 : 0;
     return Math.min(100, (props.item.level / props.item.hallMax) * 100);
   });
-  const art = createArtwork(() => props.item.art && artUrl(props.item.art));
+  const figure = createArtwork(() => props.item.art && figureUrl(props.item.art));
+  const icon = createArtwork(() => props.item.art && artUrl(props.item.art));
+  const art = computed(() => figure.url() ?? icon.url());
   return (
-    <View style={[divider(!props.first), { flex: 1 }]}>
+    <View style={{ flex: 1 }}>
       <View
         role="button"
         accessibilityLabel={`${props.item.name}, level ${props.item.level}. ${spoken()}`}
         onPress={props.onOpen}
         android={ripple()}
-        style={[pressRow, { gap: 8, paddingVertical: 16 }]}
+        style={[pressRow, { gap: 8, paddingVertical: 12 }]}
       >
-        <Image
-          src={art.url() ?? imageOff}
-          fadeDuration={0}
-          onError={art.fail}
-          style={{
-            height: 120,
-            borderRadius: radius.lg,
-            backgroundColor: art.url() ? "transparent" : colors().surface3,
-            objectFit: art.url() ? "contain" : "none",
-            tintColor: art.url() ? undefined : colors().textLow,
-          }}
-        />
+        <View style={{ height: 172 }}>
+          <If when={art()}>
+            <Glow x={16} y={12} />
+          </If>
+          <Image
+            testID={figure.url() ? "hero-figure" : "hero-icon"}
+            src={art() ?? imageOff}
+            fadeDuration={0}
+            onError={() => (figure.url() ? figure.fail() : icon.fail())}
+            style={{
+              flex: 1,
+              borderRadius: radius.lg,
+              backgroundColor: art() ? "transparent" : colors().surface3,
+              objectFit: art() ? "contain" : "none",
+              tintColor: art() ? undefined : colors().textLow,
+            }}
+          />
+        </View>
         <Text style={[type.titleSmall, { color: colors().textMedium, numberOfLines: largeText() ? 2 : 1 }]}>{props.item.name}</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: 4 }}>
-          <Text style={[type.displaySmall, { color: max() ? colors().textMedium : colors().textHigh }]}>
+          <Text style={[type.displaySmall, { fontWeight: 400, color: max() ? colors().textMedium : colors().textHigh }]}>
             {`${props.item.level}`}
           </Text>
           <Text style={[type.numeralSmall, { color: max() ? colors().textMedium : colors().textLow }]}>{beside()}</Text>
@@ -196,10 +210,10 @@ function HeroCard(props: { item: Upgrade; first: boolean; now: number; onOpen: (
         <If
           when={timed()}
           else={
-            <Bar percent={percent()} color={max() ? colors().textMedium : colors().accent} height={4} moves />
+            <Bar percent={percent()} color={max() ? colors().textMedium : colors().chart[2].base} height={6} moves />
           }
         >
-          <Progress item={props.item} now={props.now} height={4} />
+          <Progress item={props.item} now={props.now} height={6} />
         </If>
         <Text style={[timed() ? type.numeralSmall : type.labelMedium, { color: timed() ? (over() ? colors().ready : colors().upgrading) : colors().textMedium }]}>
           {timed() ? (over() ? "Ready" : duration((props.item.endsAt ?? 0) - props.now)) : status()}

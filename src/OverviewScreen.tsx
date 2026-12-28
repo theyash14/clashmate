@@ -1,17 +1,18 @@
-import { cleanup, computed, createAnimatedValue, effect, safeArea, Scroll, signal, Text, View, type ScrollRef, type Signal } from "nsh";
+import { cleanup, computed, createAnimatedValue, effect, Image, safeArea, Scroll, signal, Text, View, type ScrollRef, type Signal } from "nsh";
 import { ChevronDown, ClipboardPaste, History, Info, Settings as SettingsIcon } from "nsh-icon-lucide";
 import { catalogPhase, syncCatalog } from "./catalog";
 import { BuilderStrip, Outdated } from "./BuilderStrip";
 import { FocusCard } from "./FocusCard";
+import { Glow } from "./Glow";
 import { Action, IconButton, Note, VillageSwitch } from "./controls";
 import { amount, artUrl, changed, dayTitle, duration, moment, overview, spokenDuration, updated, village, type Overview, type Profile, type Tab } from "./data";
-import { Artwork, createArtwork, Icon } from "./Icon";
+import { Artwork, createArtwork, Icon, ResourceIcon } from "./Icon";
 import { failureText, officialState, refreshOfficial } from "./player";
 import { DeleteProfileDialog, ProfilesSheet } from "./ProfileSheets";
 import { ProgressChart } from "./ProgressChart";
 import { PULL, RefreshIndicator } from "./RefreshIndicator";
 import { colors, radius, ripple, type } from "./theme";
-import { largeText, pageGutter, twoColumns } from "./layout";
+import { largeText, pageBottom, pageGutter, twoColumns } from "./layout";
 import { TimerRow } from "./TimerRow";
 import { UpdateButton, UpdateSheet } from "./UpdateSheet";
 
@@ -100,7 +101,7 @@ export function OverviewScreen(props: {
           ref={(node) => (scroll = node)}
           testID="overview"
           style={{ flex: 1 }}
-          contentStyle={{ paddingHorizontal: pageGutter(1040), paddingBottom: 24, gap: 24 }}
+          contentStyle={{ paddingHorizontal: pageGutter(1040), paddingBottom: 24 + pageBottom(), gap: 24 }}
           refreshing={pulled()}
           onRefresh={village() ? refresh : undefined}
           pullValue={pull}
@@ -299,20 +300,6 @@ function Timers(props: { timers: Overview["timers"]; now: number; onAll: () => v
 }
 
 function Stats(props: { stats: Overview["stats"]; now: number }) {
-  const rows = computed(() => {
-    const s = props.stats;
-    if (!s) return [];
-    const row = (label: string, value: string | null, detail: string | null = null) => ({ label, value, detail });
-    const number = (n: number | null) => (n === null ? null : amount(n));
-    return [
-      row("Trophies", number(s.trophies), s.league),
-      row("Best trophies", number(s.bestTrophies)),
-      row("Clan", s.clan),
-      row("War stars", number(s.warStars)),
-      row("Capital gold given", number(s.capitalGold)),
-      row("Clan war", s.warOptedIn === null ? null : s.warOptedIn ? "Opted in" : "Opted out"),
-    ].filter((r) => r.value !== null);
-  });
   return (
     <View style={{ gap: 12 }}>
       <SectionHeader
@@ -335,23 +322,89 @@ function Stats(props: { stats: Overview["stats"]; now: number }) {
           </If>
         }
       >
-        <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-          <Each of={rows()} key={(r) => r.label}>
-            {(r) => (
-              <View
-                accessible
-                accessibilityLabel={[r().label, r().value, r().detail].filter(Boolean).join(", ")}
-                style={{ width: largeText() ? "100%" : "50%", gap: 2, paddingVertical: 12, paddingRight: 12, borderTopWidth: 1, borderColor: colors().outlineSubtle }}
-              >
-                <Text style={[type.bodySmall, { color: colors().textMedium }]}>{r().label}</Text>
-                <Text style={[type.numeralMedium, { color: colors().textHigh }]}>{r().value}</Text>
-                <If when={r().detail}>
-                  {(detail) => <Text style={[type.bodySmall, { color: colors().textMedium }]}>{detail()}</Text>}
-                </If>
-              </View>
-            )}
-          </Each>
+        {(stats) => <Poster stats={stats()} />}
+      </If>
+    </View>
+  );
+}
+
+/** How wide the picture of the league stands beside its name. */
+const PICTURE = 164;
+
+/** The league with its troop, the player's records and the clan. */
+function Poster(props: { stats: NonNullable<Overview["stats"]> }) {
+  const troop = createArtwork(() => (props.stats.picture ? artUrl(props.stats.picture) : null));
+  const icon = createArtwork(() => (troop.url() ? null : props.stats.leagueIcon));
+  const badge = createArtwork(() => props.stats.clanBadge);
+  const trophies = computed(() => `${amount(props.stats.trophies)} trophies`);
+  const records = computed(() => {
+    const s = props.stats;
+    const record = (label: string, n: number | null, art: string) => (n === null ? [] : [{ label, value: amount(n), art: artUrl(art) }]);
+    return [
+      ...record("Best trophies", s.bestTrophies, "bot/icons/trophy.png"),
+      ...record("War stars", s.warStars, "bot/icons/war_star.png"),
+      ...record("Capital gold given", s.capitalGold, "resources/capital_gold.webp"),
+    ];
+  });
+  return (
+    <View style={{ gap: 24 }}>
+      <View style={{ flexDirection: largeText() ? "column-reverse" : "row", alignItems: largeText() ? "stretch" : "center" }}>
+        <View accessible accessibilityLabel={[props.stats.league, trophies()].filter(Boolean).join(", ")} style={{ flex: largeText() ? undefined : 1, gap: 4 }}>
+          {/* Beside the picture, the longest names just fit a narrow phone. */}
+          <Text maxFontSizeMultiplier={largeText() ? undefined : 1.15} style={[type.headlineLarge, { color: colors().textHigh }]}>
+            {/* The kind of league on its own line, as "Titan" over "League 25". */}
+            {props.stats.league?.replace(" League", "\nLeague") ?? trophies()}
+          </Text>
+          <If when={props.stats.league}>
+            <Text style={[type.bodyLarge, { color: colors().textMedium }]}>{trophies()}</Text>
+          </If>
         </View>
+        <If when={troop.url() ?? icon.url()}>
+          {(url) => (
+            <View style={{ width: PICTURE, height: PICTURE, marginRight: largeText() ? 0 : -16, alignSelf: "center", alignItems: "center", justifyContent: "center" }}>
+              <Glow x={40} y={32} />
+              <Image
+                testID={troop.url() ? "league-troop" : "league-icon"}
+                src={url()}
+                fadeDuration={0}
+                onError={troop.url() ? troop.fail : icon.fail}
+                style={{
+                  width: troop.url() ? PICTURE : PICTURE / 2,
+                  height: troop.url() ? PICTURE : PICTURE / 2,
+                  objectFit: "contain",
+                }}
+              />
+            </View>
+          )}
+        </If>
+      </View>
+      <View style={{ flexDirection: largeText() ? "column" : "row", flexWrap: largeText() ? "nowrap" : "wrap", justifyContent: records().length > 2 ? "space-between" : "flex-start", columnGap: 12, rowGap: 16 }}>
+        <Each of={records()} key={(r) => r.label}>
+          {(r) => (
+            <View accessible accessibilityLabel={`${r().label}, ${r().value}`} style={{ gap: 2 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <ResourceIcon url={r().art} size={22} />
+                <Text style={[type.headlineSmall, { fontWeight: 400, color: colors().textHigh }]}>{r().value}</Text>
+              </View>
+              <Text style={[type.bodySmall, { color: colors().textMedium }]}>{r().label}</Text>
+            </View>
+          )}
+        </Each>
+      </View>
+      <If when={props.stats.clan}>
+        {(clan) => (
+          <View accessible style={{ flexDirection: largeText() ? "column" : "row", alignItems: largeText() ? "stretch" : "center", justifyContent: "space-between", columnGap: 12, rowGap: 4 }}>
+            <View style={{ flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <If when={badge.url()}>
+                {(url) => <Image testID="clan-badge" src={url()} fadeDuration={0} onError={badge.fail} style={{ width: 32, height: 32, objectFit: "contain" }} />}
+              </If>
+              <Text style={[type.titleMedium, { flexShrink: 1, color: colors().textHigh }]}>{clan()}</Text>
+            </View>
+            <If when={props.stats.warOptedIn !== null}>
+              <Text style={[type.bodyMedium, { color: colors().textMedium }]}>{`Opted ${props.stats.warOptedIn ? "in to" : "out of"} clan war`}</Text>
+            </If>
+          </View>
+        )}
       </If>
     </View>
   );

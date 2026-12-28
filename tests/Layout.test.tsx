@@ -3,6 +3,7 @@ import { beforeEach, expect, open, test } from "nsh/test";
 import type { App } from "nsh/test";
 import { Overview } from "clashmate-core";
 import { dir, fresh, online, save } from "./testing";
+import theme from "../theme.json";
 
 const PAGES = ["Overview", "Upgrades", "Heroes", "Timers"];
 
@@ -70,6 +71,9 @@ test("the bars on Timers have one length, whatever the time beside them", async 
   });
   const app = await start({ width: 390 });
   await app.press("label:Timers page");
+  await app.press("label:Sort and filter");
+  await app.press("label:Name");
+  await app.press("Apply");
   const [first, second] = [0, 1].map((i) => app.layout(`id:timer-bar >> nth=${i}`)!);
   expect(first.width > 200 && first.width === second.width && first.x === second.x).toBe(true);
 });
@@ -134,7 +138,7 @@ test("sheets stay in the middle of a wide window", async () => {
   const app = await start({ width: 1100 });
   await app.press("label:Heroes page");
   await app.press("text:Archer Queen >> nth=0");
-  await app.waitFor("Next levels");
+  await app.waitFor("Builder time");
   const button = app.layout("role:button[Start timer]")!;
   expect([button.x + button.width / 2, button.width]).toEqual([550, 592]);
 });
@@ -154,11 +158,11 @@ for (const [width, fontScale] of [[360, 1], [360, 2], [412, 2], [700, 2], [1100,
     }
     await app.press("label:Heroes page");
     await app.press("text:Archer Queen >> nth=0");
-    await app.waitFor("Next levels");
+    await app.waitFor("Builder time");
     check("Hero sheet");
     // The page behind a sheet cannot be pressed until it has slid away.
     await app.back();
-    await app.waitUntil(() => !app.shows("Next levels"));
+    await app.waitUntil(() => !app.shows("Builder time"));
     await app.press("label:Sort and filter");
     check("Sort and filter");
     await app.back();
@@ -211,7 +215,7 @@ test("the first upgrade starts below the header, and nothing of the header cover
     await app.press("label:Upgrades page");
     // The tabs of the categories end the header; the pages at the bottom are tabs too.
     const tab = app.layout("role:tab >> text:Traps")!;
-    const heading = app.layout("id:upgrades >> role:header")!;
+    const heading = app.layout("id:upgrades >> role:header >> nth=0")!;
     expect(heading.y).toBeGreaterThan(tab.y + tab.height);
   }
 });
@@ -273,4 +277,66 @@ test("on a tablet a message stands above Android's gesture bar", async () => {
   await app.waitFor("Timer started for Cannon #2");
   const message = app.layout("role:status >> nth=0")!;
   expect(message.y + message.height).toBeLessThanOrEqual(1280 - 24 - 12);
+});
+
+test("the bar floats over the page, and the end of every page can be scrolled clear of it", async () => {
+  const HEIGHT = 380;
+  const app = await start({ width: 390, height: HEIGHT, safeArea: { bottom: 24 } });
+  const bar = app.layout("role:tablist >> label:Overview page")!;
+  // 72 high, 28 above the edge, and the page goes on behind it.
+  expect([bar.y > HEIGHT - 28 - 72, bar.y + bar.height < HEIGHT - 28]).toEqual([true, true]);
+  type Node = ReturnType<App["layoutTree"]>[number];
+  const find = (nodes: Node[], id: string): Node | undefined => nodes.find((n) => n.testID === id) ?? nodes.map((n) => find(n.children, id)).find(Boolean);
+  const ends = (n: Node): number[] => [...(n.type === "text" ? [n.frame.y + n.frame.height] : []), ...n.children.flatMap(ends)];
+  for (const page of PAGES) {
+    await app.press(`label:${page} page`);
+    const id = page.toLowerCase();
+    expect([page, app.layout(`id:${id}`)!.y + app.layout(`id:${id}`)!.height]).toEqual([page, HEIGHT]);
+    await app.scroll(`id:${id}`, 4000);
+    const last = Math.max(...ends(find(app.layoutTree(), id)!));
+    expect([page, last > 100, last <= HEIGHT - 28 - 72]).toEqual([page, true, true]);
+  }
+});
+
+test("a message stands above the floating bar", async () => {
+  const app = await start({ width: 390, safeArea: { bottom: 24 } });
+  await app.press("label:Upgrades page");
+  await app.press("label:Start timer for Cannon #2");
+  await app.press("start-timer");
+  await app.waitFor("Timer started for Cannon #2");
+  const message = app.layout("role:status >> nth=0")!;
+  expect(message.y + message.height).toBe(900 - 28 - 72 - 12);
+});
+
+test("the names in the bar can be read whatever is behind the glass", () => {
+  type Rgba = [number, number, number, number];
+  const parse = (c: string): Rgba =>
+    c[0] === "#"
+      ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)).concat(1) as Rgba
+      : c.match(/[\d.]+/g)!.map(Number) as Rgba;
+  const over = (top: Rgba, below: number[]) => below.map((b, i) => top[i] * top[3] + b * (1 - top[3]));
+  const light = (c: number[]) => {
+    const [r, g, b] = c.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a: number[], b: number[]) => {
+    const [x, y] = [light(a), light(b)];
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  };
+  for (const vars of [theme.cssVars.light, theme.cssVars.dark]) {
+    // NSH's clear glass only makes what is behind it lighter, up to white, as a plain blur can be too.
+    for (const page of [[0, 0, 0], [255, 255, 255], parse(vars.background).slice(0, 3)]) {
+      const bar = over(parse(vars.glass), page);
+      const chosen = over(parse(vars["glass-selected"]), bar);
+      // Beside the strokes of a name, its halo covers at least a fifth: measured, with the 4px of the bar.
+      const halo = parse(vars["glass-halo"]);
+      expect(halo[3]).toBeGreaterThanOrEqual(0.9);
+      const around = over([halo[0], halo[1], halo[2], 0.2], bar);
+      expect(contrast(parse(vars["glass-text"]).slice(0, 3), around)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(parse(vars["text-high"]).slice(0, 3), around)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(parse(vars["glass-text"]).slice(0, 3), bar)).toBeGreaterThanOrEqual(3);
+      // The icon stands on the mark of the chosen page.
+      expect(contrast(parse(vars["on-accent-container"]).slice(0, 3), chosen)).toBeGreaterThanOrEqual(3);
+    }
+  }
 });

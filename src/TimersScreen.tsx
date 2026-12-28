@@ -3,17 +3,19 @@ import { Bell, ClipboardPaste, Plus, SlidersHorizontal, TimerOff } from "nsh-ico
 import { BuilderStrip, Outdated } from "./BuilderStrip";
 import { arrangeTimers, FilterSheet, timerArrangement, TIMER_CHOICES, untouched } from "./arrange";
 import { Action, IconButton, MoreMenu, TextAction, VillageSwitch } from "./controls";
-import { changed, overview, village, type Timer } from "./data";
-import { Icon } from "./Icon";
+import { artUrl, changed, comingDay, duration, moment, overview, village, type Timer } from "./data";
+import { Glow } from "./Glow";
+import { Artwork, Icon } from "./Icon";
 import { removed, started } from "./Snackbar";
-import { colors, divider, radius, type } from "./theme";
-import { low, pageGutter } from "./layout";
-import { TimerRow } from "./TimerRow";
+import { colors, divider, pressRow, radius, ripple, type } from "./theme";
+import { largeText, low, pageBottom, pageGutter } from "./layout";
+import { spokenTimer, TimerRow } from "./TimerRow";
 import { StartTimerSheet, TimerSheet } from "./TimerSheets";
+import { Progress, TimeText } from "./UpgradeRow";
 
 const seconds = () => Math.floor(Date.now() / 1000);
 
-/** The timers of one village: what is ready, then what is in progress, soonest first. */
+/** The timers of one village: what is ready, then the next to finish, large, and the rest by the day they end. */
 export function TimersScreen(props: { builderBase: Signal<boolean>; onImport: () => void; onReminders: () => void }) {
   const hasBuilderBase = computed(() => (village()?.builderHall ?? null) !== null);
   const builderBase = computed(() => props.builderBase() && hasBuilderBase());
@@ -67,7 +69,7 @@ export function TimersScreen(props: { builderBase: Signal<boolean>; onImport: ()
           ]}
         />
       </View>
-      <Scroll ref={(node) => (scroll = node)} testID="timers" style={{ flex: 1 }} contentStyle={{ paddingHorizontal: pageGutter(640), paddingBottom: 24, gap: 12 }}>
+      <Scroll ref={(node) => (scroll = node)} testID="timers" style={{ flex: 1 }} contentStyle={{ paddingHorizontal: pageGutter(640), paddingBottom: 24 + pageBottom(), gap: 12 }}>
         <If when={data()}>
           {(d) => (
             <View style={{ gap: 12 }}>
@@ -88,7 +90,16 @@ export function TimersScreen(props: { builderBase: Signal<boolean>; onImport: ()
           </Text>
         </If>
         <Part title="Ready" timers={ready()} now={now()} onOpen={(t) => selectedId.set(t.id)} />
-        <Part title="In progress" timers={running()} now={now()} onOpen={(t) => selectedId.set(t.id)} />
+        {/* By name, the days have no order. */}
+        <If
+          when={timerArrangement().sort === "time"}
+          else={<Part title="In progress" timers={running()} now={now()} onOpen={(t) => selectedId.set(t.id)} />}
+        >
+          <If when={running()[0]}>{(t) => <Next timer={t()} now={now()} onOpen={() => selectedId.set(t().id)} />}</If>
+          <If when={running().length > 1}>
+            <Later timers={running().slice(1)} now={now()} onOpen={(t) => selectedId.set(t.id)} />
+          </If>
+        </If>
       </Scroll>
       <TimerSheet
         open={found() !== null}
@@ -123,6 +134,126 @@ export function TimersScreen(props: { builderBase: Signal<boolean>; onImport: ()
         onClose={() => arranging.set(false)}
         onApply={(to) => timerArrangement.set(to)}
       />
+    </View>
+  );
+}
+
+const levels = (timer: Timer) => (timer.from === null ? "" : `Level ${timer.from} → ${timer.to}`);
+
+/** The next upgrade to finish: its time, what it is and when it is done. */
+function Next(props: { timer: Timer; now: number; onOpen: () => void }) {
+  const done = computed(() => {
+    const day = comingDay(props.timer.endsAt, props.now);
+    return `Done ${/^To/.test(day) ? day.toLowerCase() : day} at ${moment(props.timer.endsAt).time}`;
+  });
+  return (
+    <View
+      role="button"
+      accessibilityLabel={`Next to finish: ${spokenTimer(props.timer, props.now)}. ${done()}`}
+      onPress={props.onOpen}
+      android={ripple()}
+      style={[pressRow, { gap: 12, paddingVertical: 8 }]}
+    >
+      <View style={{ flexDirection: largeText() ? "column-reverse" : "row", alignItems: largeText() ? "stretch" : "center" }}>
+        <View style={{ flex: largeText() ? undefined : 1, gap: 4 }}>
+          <Text style={[type.labelMedium, { color: colors().textMedium }]}>Next to finish</Text>
+          <Text maxFontSizeMultiplier={1.4} style={[type.displaySmall, { fontWeight: 400, color: colors().textHigh }]}>
+            {duration(props.timer.endsAt - props.now)}
+          </Text>
+          <Text style={[type.titleMedium, { color: colors().textHigh }]}>{props.timer.title}</Text>
+          <If when={levels(props.timer)}>
+            {(text) => <Text style={[type.bodyMedium, { color: colors().textMedium }]}>{text()}</Text>}
+          </If>
+        </View>
+        <View style={{ width: 136, height: 136, alignSelf: "center", alignItems: "center", justifyContent: "center" }}>
+          <Glow x={40} y={40} />
+          <Artwork url={props.timer.art && artUrl(props.timer.art)} size={128} corner={radius.lg} bare />
+        </View>
+      </View>
+      <If when={props.timer.seconds}>
+        <Progress item={props.timer} now={props.now} height={6} />
+      </If>
+      <Text style={[type.bodySmall, { color: colors().textMedium }]}>{done()}</Text>
+    </View>
+  );
+}
+
+/** The width of a day's mark. */
+const MARK = 12;
+
+/** What finishes after that, soonest first, on a line with a mark for each day. */
+function Later(props: { timers: Timer[]; now: number; onOpen: (timer: Timer) => void }) {
+  const rows = computed(() =>
+    props.timers.map((timer, i, all) => {
+      const day = comingDay(timer.endsAt, props.now);
+      const before = all[i - 1];
+      return { timer, day: before && comingDay(before.endsAt, props.now) === day ? null : day, last: i === all.length - 1 };
+    }),
+  );
+  return (
+    <View>
+      <View style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <Text role="header" style={[type.titleMedium, { color: colors().textHigh }]}>After that</Text>
+        <Text style={[type.numeralSmall, { color: colors().textLow }]}>{`${props.timers.length}`}</Text>
+      </View>
+      <Each of={rows()} key={(r) => r.timer.id}>
+        {(row, i) => (
+          <View style={{ flexDirection: "row", gap: 16 }}>
+            <View style={{ width: MARK, alignItems: "center" }}>
+              {/* From the first mark to the last row. */}
+              <If when={rows().length > 1 && !(row().last && row().day === null)}>
+                <View
+                  style={{
+                    position: "absolute",
+                    top: i() === 0 ? MARK : 0,
+                    bottom: row().last ? undefined : 0,
+                    height: row().last ? MARK / 2 : undefined,
+                    width: 2,
+                    backgroundColor: colors().outline,
+                  }}
+                />
+              </If>
+              <If when={row().day}>
+                <View
+                  style={{
+                    marginTop: 2,
+                    width: MARK,
+                    height: MARK,
+                    borderRadius: radius.full,
+                    borderWidth: 2,
+                    borderColor: colors().upgrading,
+                    backgroundColor: colors().background,
+                  }}
+                />
+              </If>
+            </View>
+            <View style={{ flex: 1, paddingBottom: 8 }}>
+              <If when={row().day}>
+                {(day) => <Text style={[type.labelMedium, { color: colors().textMedium }]}>{day()}</Text>}
+              </If>
+              <View
+                role="button"
+                accessibilityLabel={`${spokenTimer(row().timer, props.now)}, ${comingDay(row().timer.endsAt, props.now)} at ${moment(row().timer.endsAt).time}`}
+                onPress={() => props.onOpen(row().timer)}
+                android={ripple()}
+                style={[pressRow, { minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8 }]}
+              >
+                <Artwork url={row().timer.art && artUrl(row().timer.art!)} size={44} corner={radius.md} bare />
+                <View style={{ flex: 1 }}>
+                  <Text style={[type.titleSmall, { color: colors().textHigh, numberOfLines: largeText() ? 4 : 2 }]}>{row().timer.title}</Text>
+                  <If when={levels(row().timer)}>
+                    {(text) => <Text style={[type.bodySmall, { color: colors().textMedium }]}>{text()}</Text>}
+                  </If>
+                </View>
+                <View style={{ alignItems: "flex-end" }}>
+                  <TimeText endsAt={row().timer.endsAt} now={props.now} />
+                  <Text style={[type.numeralSmall, { color: colors().textMedium }]}>{moment(row().timer.endsAt).time}</Text>
+                </View>
+              </View>
+            </View>
+          </View>
+        )}
+      </Each>
     </View>
   );
 }

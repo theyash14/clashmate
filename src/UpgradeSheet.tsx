@@ -1,11 +1,12 @@
 import { computed, Text, View } from "nsh";
 import { Info, Lock, Timer } from "nsh-icon-lucide";
 import { Action, Note } from "./controls";
-import { amount, artUrl, duration, spokenDuration, levelsAfter, type Level, type Overview, type Timer as RunningTimer, type Upgrade } from "./data";
-import { Artwork, Icon } from "./Icon";
+import { amount, duration, spokenDuration, levelsAfter, type Level, type Overview, type Timer as RunningTimer, type Upgrade } from "./data";
+import { Icon } from "./Icon";
 import { Panel, PanelContent } from "./Panel";
-import { colors, divider, radius, type } from "./theme";
-import { Figures, StartTime, Stat, TimerDetails } from "./TimerSheets";
+import { Fact, Facts, levelsLeft, SheetHead } from "./SheetHead";
+import { colors, radius, tabColor, type } from "./theme";
+import { StartTime, TimerDetails } from "./TimerSheets";
 import { Cost, itemIcon, price } from "./UpgradeRow";
 
 export function UpgradeSheet(props: {
@@ -65,45 +66,50 @@ const running = (u: Upgrade): RunningTimer => ({
 
 function Details(props: { item: Upgrade; onStart: () => void }) {
   const path = computed(() => levelsAfter(props.item));
-  const toMax = computed(() => (props.item.hallMax ?? props.item.level) - props.item.level);
+  const max = computed(() => props.item.state === "max");
+  /** The levels up to the maximum that the list below has no room for. */
+  const more = computed(() => (props.item.hallMax ?? 0) - (path().at(-1)?.level ?? 0));
+  const workTime = computed(() => (props.item.worker ? `${props.item.worker} time` : "Time"));
   return (
     <>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
-        <Artwork url={props.item.art && artUrl(props.item.art)} placeholder={itemIcon(props.item)} size={96} corner={radius.xl} bare />
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text role="header" style={[type.headlineSmall, { color: colors().textHigh }]}>
-            {props.item.name}
-          </Text>
-          <If when={props.item.equipment?.hero}>
-            {(hero) => <Text style={[type.bodyMedium, { color: colors().textLow }]}>{hero()}</Text>}
-          </If>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: 8 }}>
-            <Text style={[type.headlineMedium, { color: colors().textHigh, fontVariant: ["tabular-nums"] }]}>
-              {props.item.next === null ? `${props.item.level}` : `${props.item.level} → ${props.item.next}`}
-            </Text>
-            <If when={props.item.hallMax}>
-              {(max) => <Text style={[type.numeralMedium, { color: colors().textLow }]}>{`/ ${max()}`}</Text>}
-            </If>
-          </View>
-        </View>
-      </View>
+      <SheetHead
+        name={props.item.name}
+        of={props.item.equipment?.hero}
+        level={props.item.level}
+        to={props.item.next}
+        detail={max() ? props.item.reason : levelsLeft(props.item.level, props.item.hallMax)}
+        art={props.item.art}
+        placeholder={itemIcon(props.item)}
+      />
 
       <If when={props.item.equipment?.costs.length}>
-        <Figures>
+        <Facts>
           <Each of={props.item.equipment?.costs.slice(0, 3) ?? []} key={(c) => c.name}>
-            {(c) => <Stat label={c().name} value={amount(c().amount)} art={c().art} />}
+            {(c) => <Fact label={c().name} value={amount(c().amount)} spoken={`${c().name}, ${amount(c().amount)}`} art={c().art} />}
           </Each>
-        </Figures>
+        </Facts>
       </If>
-      <If when={props.item.state === "max" ? props.item.reason : null}>
-        {(reason) => <Note icon={Info} text={reason()} />}
-      </If>
-      <If when={props.item.state !== "helper" && props.item.state !== "max" && !props.item.equipment}>
-        <Figures>
-          <Stat label="Cost" value={props.item.cost === null ? "None" : amount(props.item.cost)} art={props.item.resourceArt} resource={props.item.cost === null ? null : props.item.resource} />
-          <Stat label="Time" value={props.item.seconds ? duration(props.item.seconds) : "None"} />
-          <Stat label="To max" value={toMax() === 1 ? "1 level" : `${toMax()} levels`} />
-        </Figures>
+      <If when={props.item.state !== "helper" && !max() && !props.item.equipment}>
+        <Facts>
+          <If
+            when={props.item.cost}
+            else={<Fact label="Cost" value="None" spoken="No cost" />}
+          >
+            {(cost) => (
+              <Fact
+                label={props.item.resource ?? "Cost"}
+                value={amount(cost())}
+                spoken={`Cost, ${price(cost(), props.item.resource)}`}
+                art={props.item.resource && props.item.resourceArt}
+              />
+            )}
+          </If>
+          <If when={props.item.seconds}>
+            {(seconds) => (
+              <Fact icon={Timer} label={workTime()} value={duration(seconds())} spoken={`${workTime()}, ${spokenDuration(seconds())}`} />
+            )}
+          </If>
+        </Facts>
       </If>
 
       <If when={props.item.state === "locked" ? props.item.reason : null}>
@@ -117,19 +123,59 @@ function Details(props: { item: Upgrade; onStart: () => void }) {
         <Note icon={Info} text="This doesn’t start the upgrade in the game." />
         <Action icon={Timer} label="Start timer" primary onPress={props.onStart} />
       </If>
-      <If when={path().length > 0 && !props.item.equipment}>
+      {/* A single one is the upgrade above. */}
+      <If when={path().length > 1 && !props.item.equipment}>
         <View>
           <Text role="header" style={[type.titleMedium, { color: colors().textHigh }]}>Next levels</Text>
           <Each of={path()} key={(l) => l.level}>
             {(level, i) => (
-              <View style={divider(i() > 0)}>
+              <View style={{ flexDirection: "row", gap: 16 }}>
+                <Mark first={i() === 0} last={i() === path().length - 1} locked={level().lock !== null} color={tabColor(props.item.tab)} />
                 <PathRow level={level()} />
               </View>
             )}
           </Each>
+          <If when={more() > 0}>
+            <Text style={[type.bodyMedium, { paddingLeft: MARK + 16, paddingTop: 4, color: colors().textMedium }]}>
+              {`And ${more()} more, up to level ${props.item.hallMax}`}
+            </Text>
+          </If>
         </View>
       </If>
     </>
+  );
+}
+
+/** The width of a level's mark, and its distance from the top of its row. */
+const MARK = 12;
+const ABOVE = 18;
+
+/** A level's mark on the line through all of them; a level that needs something first has an empty one. */
+function Mark(props: { first: boolean; last: boolean; locked: boolean; color: string }) {
+  return (
+    <View style={{ width: MARK, alignItems: "center" }}>
+      <View
+        style={{
+          position: "absolute",
+          top: props.first ? ABOVE : 0,
+          bottom: props.last ? undefined : 0,
+          height: props.last ? ABOVE : undefined,
+          width: 2,
+          backgroundColor: colors().outline,
+        }}
+      />
+      <View
+        style={{
+          marginTop: ABOVE,
+          width: MARK,
+          height: MARK,
+          borderRadius: radius.full,
+          borderWidth: 2,
+          borderColor: props.locked ? colors().textLow : props.color,
+          backgroundColor: props.locked ? colors().surface1 : props.color,
+        }}
+      />
+    </View>
   );
 }
 
@@ -144,6 +190,7 @@ function PathRow(props: { level: Level }) {
       accessible
       accessibilityLabel={spoken()}
       style={{
+        flex: 1,
         flexDirection: "row",
         alignItems: "center",
         gap: 12,

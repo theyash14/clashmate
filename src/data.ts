@@ -3,6 +3,7 @@ import { History, Licenses, Overview as Overviews, PlayerData, Profiles, Reminde
 import process from "process";
 import blacksmith11 from "../assets/art/blacksmith_11.webp";
 import blizzardAxe from "../assets/art/blizzard_axe.webp";
+import electroTitan from "../assets/art/electro_titan.webp";
 
 /** The app's private directory, where Rust keeps the SQLite files. */
 export const dataDir = process.dataDir ?? "";
@@ -42,6 +43,8 @@ export interface Upgrade {
   copies: number;
   /** A builder does it, not the Laboratory or Pet House. */
   usesBuilder: boolean;
+  /** Whose time it takes. */
+  worker: Worker | null;
   /** When its timer ends, in Unix seconds; `null` without one. */
   endsAt: number | null;
   /** Its timer came with the import. */
@@ -54,7 +57,11 @@ export interface Upgrade {
   equipment: { hero: string | null; costs: { name: string; amount: number; art: string | null }[] } | null;
   /** The heading it stands under. */
   section: Section;
+  /** The tab it is on, also in the matches of a search. */
+  tab: Tab | "heroes" | "equipment";
 }
+
+export type Worker = "Builder" | "Lab" | "Star Lab" | "Pet House";
 
 export type Section = Tab | "guardians" | "troops" | "darkTroops" | "spells" | "sieges" | "pets" | "armyBuildings" | "helpers" | "heroes" | "equipment" | "results";
 
@@ -67,6 +74,8 @@ export interface UpgradePage {
   pets: Queue | null;
   /** On the Walls tab: all of them, whatever the filter shows. */
   walls: { maxed: number; total: number } | null;
+  /** How far the tab is, whatever the filter shows: the levels left and the days they take. `null` for walls. */
+  progress: { percent: number; left: number; days: number | null; worker: Worker | null } | null;
 }
 export interface Queue {
   timer: Timer | null;
@@ -157,6 +166,18 @@ export interface Comparison {
   changes: { name: string; before: Copies; after: Copies }[];
 }
 
+/** The levels an item gains, as many copies of it together. */
+export interface Gain {
+  name: string;
+  from: number;
+  to: number;
+  copies: number;
+  /** Its artwork at the new level. */
+  art: string | null;
+  /** It is in the Builder Base. */
+  builder: boolean;
+}
+
 /** An export that was read, before it is saved. */
 export interface Review {
   token: number;
@@ -170,10 +191,10 @@ export interface Review {
   townHall: number | null;
   builderHall: number | null;
   hallArt: string | null;
-  /** What it raises over the newest import; empty for a new profile or an older export. */
-  heroes: { name: string; from: number; to: number }[];
-  /** How many other items gain levels. */
-  others: number;
+  /** What it raises over the newest import, the greatest first; empty for a new profile or an older export. */
+  gains: Gain[];
+  /** How many upgrades that are; walls count as one, whatever their number. */
+  finished: number;
   timers: { name: string; level: number | null; endsAt: number | null; queue: "builder" | "lab" | "pet" }[];
   catalogReady: boolean;
   unknown: { type: string; dataId: number }[];
@@ -220,8 +241,14 @@ export interface Overview {
     updatedAt: number;
     trophies: number;
     league: string | null;
+    /** The path of the league's troop, or of the Builder Hall. */
+    picture: string | null;
+    /** The URL of the league's own icon. */
+    leagueIcon: string | null;
     bestTrophies: number | null;
     clan: string | null;
+    /** The URL of the clan's badge. */
+    clanBadge: string | null;
     warStars: number | null;
     capitalGold: number | null;
     warOptedIn: boolean | null;
@@ -319,12 +346,16 @@ export async function saveImport(token: number) {
 export const discardImport = () => PlayerData.discard();
 
 const ASSETS = "https://assets.clashk.ing/";
-/** Pictures that server lacks, taken from the game's own files. */
+/** Pictures that server lacks, taken from the game's own files, and its Electro Titan without the smoke, which is a grey box on a light page. */
 const OWN_ART: Record<string, string> = {
   "buildings/home-village/blacksmith/level_11.webp": blacksmith11.url,
   "equipment/blizzard_axe.webp": blizzardAxe.url,
+  "troops/electro_titan/portrait.webp": electroTitan.url,
 };
 export const artUrl = (path: string) => OWN_ART[path] ?? ASSETS + path;
+
+/** A hero's whole figure, where the server has one beside the icon; the artwork itself of anything else. */
+export const figureUrl = (path: string) => artUrl(path.replace(/^(heroes\/.+)\/icon\.webp$/, "$1/portrait.webp"));
 
 /** "99,999", then "350.5K" and "1.5M", as in ClashMate. */
 export function amount(n: number): string {
@@ -373,6 +404,18 @@ export function dayTitle(at: number, now: number): string {
   const { weekday, day: date } = moment(at);
   const year = new Date(at * 1000).getFullYear();
   return `${weekday}, ${date}${year === new Date(now * 1000).getFullYear() ? "" : ` ${year}`}`;
+}
+
+/** The day something ends: "Today", "Tomorrow", then "Fri, 1 Jan". No upgrade takes long enough to need the year. */
+export function comingDay(at: number, now: number): string {
+  const days = (seconds: number, on = 0) => {
+    const d = new Date(seconds * 1000);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + on).getTime();
+  };
+  if (days(at) === days(now)) return "Today";
+  if (days(at) === days(now, 1)) return "Tomorrow";
+  const { weekday, day } = moment(at);
+  return `${weekday}, ${day}`;
 }
 
 /** "Wed", "23 Dec" and "15:36" in the device's time zone. */

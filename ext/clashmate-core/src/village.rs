@@ -215,6 +215,19 @@ pub struct Page {
     pets: Option<Strip>,
     /// The Walls tab's walls, whatever the filter shows.
     walls: Option<Walls>,
+    /// How far the tab is, whatever the filter shows; the Overview says the same of Defenses and Army.
+    progress: Option<Progress>,
+}
+
+#[derive(Serialize)]
+struct Progress {
+    percent: i64,
+    /// The levels that are left until the maximum of the hall.
+    left: i64,
+    /// The time they take together, in whole days.
+    days: Option<i64>,
+    /// Whose time that is.
+    worker: Option<&'static str>,
 }
 
 /// A queue that holds one upgrade: `null` while it is free.
@@ -261,6 +274,8 @@ pub struct Row {
     pub copies: i64,
     /// A builder does it, not the Laboratory or Pet House.
     pub uses_builder: bool,
+    /// Whose time it takes, such as "Builder" or "Lab"; `None` when it takes nobody's.
+    pub worker: Option<&'static str>,
     pub ends_at: Option<i64>,
     /// Its timer came with the import.
     pub imported: bool,
@@ -271,7 +286,7 @@ pub struct Row {
     pub equipment: Option<Equipment>,
     /// The heading it stands under.
     pub section: &'static str,
-    #[serde(skip)]
+    /// The tab of the Upgrades screen it is on, or "heroes" or "equipment".
     tab: &'static str,
     #[serde(skip)]
     order: (String, i64),
@@ -359,7 +374,7 @@ fn seconds(ms: i64) -> i64 {
     (ms + 999).div_euclid(1000)
 }
 
-fn is_builder(village: &str) -> bool {
+pub fn is_builder(village: &str) -> bool {
     village.to_lowercase().contains("builder")
 }
 
@@ -417,6 +432,16 @@ pub fn queue(kind: &str, builder: bool) -> Option<Queue> {
         "troop" | "spell" | "siege" | "siege_machine" | "laboratory" => Some(Queue::Laboratory),
         "pet" => Some(Queue::PetHouse),
         _ => None,
+    }
+}
+
+/// Who is busy with an upgrade.
+fn worker(kind: &str, builder: bool) -> Option<&'static str> {
+    match queue(kind, builder) {
+        Some(Queue::Laboratory) => Some("Lab"),
+        Some(Queue::StarLaboratory) => Some("Star Lab"),
+        Some(Queue::PetHouse) => Some("Pet House"),
+        None => uses_builder(kind).then_some("Builder"),
     }
 }
 
@@ -790,6 +815,7 @@ impl Village {
                     can_start: false,
                     copies: 1,
                     uses_builder: uses_builder(&item.kind),
+                    worker: worker(&item.kind, builder),
                     ends_at: None,
                     imported: false,
                     timer: None,
@@ -895,6 +921,7 @@ impl Village {
             lab: army.then(|| strip(if builder { Queue::StarLaboratory } else { Queue::Laboratory })),
             pets: pets.then(|| strip(Queue::PetHouse)),
             walls,
+            progress: search.is_empty().then(|| self.progress(tab, builder)).flatten(),
         }
     }
 

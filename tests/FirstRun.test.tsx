@@ -52,8 +52,7 @@ test("the first run retries the game data, imports without it and asks for remin
   await app.press("Get started");
   await app.press("Paste from clipboard");
   await app.waitFor("Test Chief");
-  expect(app.shows("#28PYLQGRJ")).toBe(true);
-  expect(app.shows("Town Hall 14")).toBe(true);
+  expect(app.shows("Town Hall 14 · #28PYLQGRJ")).toBe(true);
   await app.press("Add profile");
   await app.waitFor("Get notified");
   expect(app.shows("Import complete")).toBe(false);

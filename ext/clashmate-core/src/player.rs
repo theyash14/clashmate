@@ -8,7 +8,7 @@ use sha2::{Digest, Sha256};
 
 use crate::history;
 use crate::import::{Import, Timer, Warning};
-use crate::village::{Queue, queue};
+use crate::village::{Queue, is_builder, queue};
 
 const PARSER_VERSION: i64 = 1;
 const PENDING_MS: i64 = 30 * 60 * 1000;
@@ -40,12 +40,18 @@ impl Pending {
     }
 }
 
-/// The levels a hero gains.
+/// The levels an item gains, as many copies of it together.
 #[derive(Serialize)]
-pub struct HeroGain {
+pub struct Gain {
     name: String,
     from: i64,
     to: i64,
+    copies: i64,
+    /// Its artwork at the new level.
+    art: Option<String>,
+    builder: bool,
+    #[serde(skip)]
+    wall: bool,
 }
 
 #[derive(Serialize)]
@@ -81,10 +87,10 @@ pub struct Review {
     town_hall: Option<i64>,
     builder_hall: Option<i64>,
     hall_art: Option<String>,
-    /// What it raises over the newest import; empty for a new profile or an older export.
-    heroes: Vec<HeroGain>,
-    /// How many other items gain levels.
-    others: usize,
+    /// What it raises over the newest import, the greatest first; empty for a new profile or an older export.
+    gains: Vec<Gain>,
+    /// How many upgrades that are; walls count as one, whatever their number.
+    finished: i64,
     timers: Vec<ReviewTimer>,
     catalog_ready: bool,
     unknown: Vec<UnknownItem>,
@@ -103,6 +109,30 @@ pub fn saved(conn: &Connection, p: &Pending) -> rusqlite::Result<Option<i64>> {
 
 fn profile_name(conn: &Connection, tag: &str) -> rusqlite::Result<Option<String>> {
     conn.query_row("SELECT name FROM profiles WHERE tag = ?1", [tag], |r| r.get(0)).optional()
+}
+
+/// What an export raises over a saved import. A hall comes first, then heroes, then what took longest. Items
+/// that are not in the game data are left out: the review names them as unknown.
+fn gains(conn: &Connection, since: i64, import: &Import) -> rusqlite::Result<Vec<Gain>> {
+    let mut item = conn.prepare(
+        "SELECT i.name, coalesce(l.asset_path, i.asset_path), i.village, i.catalog_id LIKE '%:wall',
+                CASE WHEN i.data_id IN (?4, ?5) THEN 0 WHEN lower(i.type) = 'hero' THEN 1 ELSE 2 END,
+                coalesce((SELECT sum(seconds) FROM catalog_levels WHERE data_id = ?1 AND level > ?2 AND level <= ?3), 0)
+         FROM catalog_items i LEFT JOIN catalog_levels l ON l.data_id = i.data_id AND l.level = ?3
+         WHERE i.data_id = ?1",
+    )?;
+    let halls = (crate::import::TOWN_HALL, crate::import::BUILDER_HALL);
+    let mut gains: Vec<((i64, i64), Gain)> = Vec::new();
+    for (id, from, to, copies) in history::gains(conn, since, &import.entities)? {
+        let gain = item.query_row(params![id, from, to, halls.0, halls.1], |r| {
+            let builder = is_builder(&r.get::<_, String>(2)?);
+            let gain = Gain { name: r.get(0)?, from, to, copies, art: r.get(1)?, builder, wall: r.get(3)? };
+            Ok(((r.get(4)?, -r.get::<_, i64>(5)?), gain))
+        });
+        gains.extend(gain.optional()?);
+    }
+    gains.sort_by(|(a, x), (b, y)| (a, &x.name, x.from).cmp(&(b, &y.name, y.from)));
+    Ok(gains.into_iter().map(|(_, gain)| gain).collect())
 }
 
 pub fn review(conn: &Connection, p: &Pending) -> rusqlite::Result<Review> {
@@ -140,19 +170,10 @@ pub fn review(conn: &Connection, p: &Pending) -> rusqlite::Result<Review> {
             |r| Ok((r.get(0)?, r.get(1)?)),
         )
         .optional()?;
-    let (mut heroes, mut others) = (Vec::new(), 0);
-    if let Some((id, _)) = newest.filter(|(_, ms)| *ms < import.payload_ms) {
-        for (data_id, kind, levels) in history::gains(conn, id, &import.entities)? {
-            match (data_id, levels.as_slice()) {
-                (Some(id), [first, ..]) if kind == "hero" => heroes.push(HeroGain {
-                    name: name_of(id)?.unwrap_or_else(|| "Hero".into()),
-                    from: first - 1,
-                    to: *levels.last().unwrap_or(first),
-                }),
-                _ => others += 1,
-            }
-        }
-    }
+    let gains = match newest.filter(|(_, ms)| *ms < import.payload_ms) {
+        Some((id, _)) => gains(conn, id, import)?,
+        None => Vec::new(),
+    };
     Ok(Review {
         token: p.token,
         tag: import.tag.clone(),
@@ -171,8 +192,8 @@ pub fn review(conn: &Connection, p: &Pending) -> rusqlite::Result<Review> {
             )
             .optional()?
             .flatten(),
-        heroes,
-        others,
+        finished: gains.iter().map(|g| if g.wall { 1 } else { g.copies }).sum(),
+        gains,
         timers,
         catalog_ready: conn.query_row("SELECT EXISTS (SELECT 1 FROM catalog_items)", [], |r| r.get(0))?,
         unknown,

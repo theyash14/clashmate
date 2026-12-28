@@ -13,6 +13,16 @@ const width = computed(() => windowSize().width - safeArea().left - safeArea().r
 
 /** Whether the navigation is a rail beside the page rather than a bar below it. */
 export const railed = computed(() => width() >= MEDIUM);
+/** The height of the navigation bar, which floats over the end of the page. */
+export const BAR = 72;
+/** A destination in the bar is at most this wide. */
+const DESTINATION = 108;
+/** The space the bar leaves at its sides and under it. */
+export const barSide = computed(() => Math.max(16, (width() - 4 * DESTINATION - 16) / 2));
+export const barBottom = computed(() => Math.max(16, safeArea().bottom + 4));
+/** How far what floats at the end of a page has to stay above the edge of the screen: clear of the bar, if there is one. */
+export const pageBottom = computed(() => (railed() ? safeArea().bottom : barBottom() + BAR));
+
 /** What a page of `HomeScreen` has beside the rail. */
 const pageWidth = computed(() => width() - (railed() ? RAIL : 0));
 

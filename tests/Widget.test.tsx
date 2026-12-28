@@ -54,8 +54,7 @@ test("the paste button opens the review, and saves nothing by itself", async () 
   const app = await start({ "Widget.takePaste": true });
   await app.waitFor("Player stats");
   await app.openWithUrl(PASTE);
-  await app.waitFor("What will change");
-  expect(app.shows("Updates #P0Y8")).toBe(true);
+  await app.waitFor("Finished");
   expect(JSON.parse(Profiles.list(dir))[0].exportedAt < now() - 30).toBe(true);
   await app.press("Import to #P0Y8");
   await app.waitFor("Import complete");
@@ -72,7 +71,7 @@ test("a link without the widget's token opens the page but leaves the clipboard 
   await app.openWithUrl(PASTE);
   await app.waitFor("Import player data");
   expect(app.shows("Paste from clipboard")).toBe(true);
-  expect(app.shows("What will change")).toBe(false);
+  expect(app.shows("Finished")).toBe(false);
   await app.press("label:Back");
   await app.waitFor("Player stats");
   for (const url of ["clashmate://paste", "clashmate://paste/short", `${PASTE}0`]) await app.openWithUrl(url);
@@ -83,9 +82,9 @@ test("what is under review stays, and so does a page without the token", async (
   await save(VILLAGE);
   const app = await start({ "Widget.takePaste": true });
   await app.openWithUrl(PASTE);
-  await app.waitFor("What will change");
+  await app.waitFor("Finished");
   await app.openWithUrl(PASTE);
-  expect(app.shows("What will change")).toBe(true);
+  expect(app.shows("Finished")).toBe(true);
   await app.press("label:Back");
   // One page, not two.
   await app.waitFor("Player stats");
@@ -95,33 +94,33 @@ test("a tap on a timer leaves a saved import, but not a review", async () => {
   await save(VILLAGE);
   const app = await start({ "Widget.takePaste": true });
   await app.openWithUrl(PASTE);
-  await app.waitFor("What will change");
+  await app.waitFor("Finished");
   await app.openWithUrl("clashmate://timers");
-  expect(app.shows("What will change")).toBe(true);
+  expect(app.shows("Finished")).toBe(true);
   await app.press("Import to #P0Y8");
   await app.waitFor("Import complete");
   await app.openWithUrl("clashmate://timers");
-  await app.waitUntil(() => !app.shows("Import complete") && app.shows("In progress"));
+  await app.waitUntil(() => !app.shows("Import complete") && app.shows("Next to finish"));
 });
 
 test("the paste button can start the app, and waits until the clipboard may be read", async () => {
   await save(VILLAGE);
   const app = await start({ "Widget.takePaste": true }, { urlScheme: PASTE });
-  await app.waitFor("What will change");
+  await app.waitFor("Finished");
   await app.press("label:Back");
   await app.waitFor("Player stats");
   await app.setLifecycle("inactive");
   await app.openWithUrl(PASTE);
   await app.waitFor("Paste from clipboard");
-  expect(app.shows("What will change")).toBe(false);
+  expect(app.shows("Finished")).toBe(false);
   await app.setLifecycle("active");
-  await app.waitFor("What will change");
+  await app.waitFor("Finished");
 });
 
 test("without a profile the paste button adds the first one", async () => {
   empty();
   const app = await start({ "Widget.takePaste": true }, { urlScheme: PASTE });
-  await app.waitFor("What will change");
+  await app.waitFor("label:New profile");
   await app.press("Add profile");
   await app.waitFor("Get notified");
   await app.press("Not now");

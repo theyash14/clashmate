@@ -1,6 +1,6 @@
 // Downloading the game data, always from a stand-in of the backend.
 import { beforeEach, expect, open, test } from "nsh/test";
-import { artUrl } from "../src/data";
+import { artUrl, figureUrl } from "../src/data";
 import { CATALOG, empty, fresh, online, save } from "./testing";
 import catalog from "../ext/clashmate-core/tests/fixtures/catalog.json";
 
@@ -123,7 +123,9 @@ test("more taps during a check ask nothing more", async () => {
 
 test("the pictures that the picture server lacks come with the app", () => {
   expect(artUrl("heroes/archer_queen/icon.webp")).toBe("https://assets.clashk.ing/heroes/archer_queen/icon.webp");
-  for (const path of ["equipment/blizzard_axe.webp", "buildings/home-village/blacksmith/level_11.webp"]) {
+  expect(figureUrl("heroes/archer_queen/icon.webp")).toBe("https://assets.clashk.ing/heroes/archer_queen/portrait.webp");
+  expect(figureUrl("heroes/battle_machine/portrait.webp")).toBe("https://assets.clashk.ing/heroes/battle_machine/portrait.webp");
+  for (const path of ["equipment/blizzard_axe.webp", "buildings/home-village/blacksmith/level_11.webp", "troops/electro_titan/portrait.webp"]) {
     expect(artUrl(path).startsWith("asset:/")).toBe(true);
   }
 });

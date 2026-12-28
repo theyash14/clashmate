@@ -42,12 +42,14 @@ test("reviews, saves and shows an import with its hall, locks and timers", async
   await app.press("label:Settings");
   await app.press("Import player data");
   await app.press("Paste from clipboard");
-  await app.waitFor("Copied from the game 1 hour ago");
-  expect(app.shows("New profile")).toBe(true);
-  expect(app.shows("1 running")).toBe(true);
-  expect(app.shows("1 item isn’t recognized yet. It’s saved and will appear after a game data update.")).toBe(true);
+  await app.waitFor("Copied 1 hour ago");
+  expect([app.count("label:New profile"), app.count("label:1 upgrade running")]).toEqual([1, 1]);
+  expect(app.shows("1 item isn’t in the game data. It’s saved, but not shown.")).toBe(true);
   await app.press("Add profile");
-  await app.waitFor("#P0Y8 · Town Hall 14 is up to date. 1 timer is running.");
+  await app.waitFor("Import complete");
+  // Nothing to compare with: the hall and the progress.
+  expect([app.shows("Town Hall 14"), app.shows("All levels"), app.shows("Also finished")]).toEqual([true, true, false]);
+  expect(app.shows("1 builder busy")).toBe(true);
   await app.press("Go to overview");
   // The overview of the import, then its defenses.
   await app.waitFor("Town Hall 14");
@@ -69,7 +71,7 @@ test("reviews, saves and shows an import with its hall, locks and timers", async
   await app.press("Home Village");
   await app.press("Details");
   await app.waitFor("Cannon #1");
-  expect(app.shows("1 item will appear after a game data update.")).toBe(true);
+  expect(app.shows("Home Village: 1 item isn’t in the game data, so this page leaves it out.")).toBe(true);
 
   // An imported timer cannot be removed here, a timer started here can.
   await app.press("Cannon #1");
@@ -180,8 +182,8 @@ test("shows heroes as cards and equipment with its ores, for each village", asyn
   await app.press("label:Heroes progress, 55%, 5 of 9 levels. 1 running");
   await app.waitFor("Barbarian King");
   expect(app.shows("→ 3")).toBe(true);
-  expect(app.shows("Upgrade available")).toBe(true);
-  expect(app.shows("2 → 3 / 3")).toBe(true);
+  expect(app.shows("1 level left")).toBe(true);
+  expect(app.shows("Level 2 → 3")).toBe(true);
   expect(app.shows("3,000")).toBe(true);
   expect(app.shows("Max")).toBe(true);
 
@@ -194,18 +196,57 @@ test("shows heroes as cards and equipment with its ores, for each village", asyn
   await app.back();
 
   // A hero's timer starts and stops here.
-  await app.press("label:Archer Queen, level 3. Upgrade available");
+  await app.press("label:Archer Queen, level 3. 1 level left");
   await app.press("Start timer");
   await app.press("start-timer");
   await app.press("text:Archer Queen >> nth=0");
   await app.press("Remove timer");
-  await app.waitFor("Upgrade available");
+  await app.waitFor("1 level left");
 
   await app.press("Builder Base");
   await app.waitFor("Battle Machine");
   expect(app.shows("Equipment")).toBe(false);
   await app.back();
   expect(app.shows("Builder Hall 9")).toBe(true);
+});
+
+test("an import says what finished since the last one, and what it adds up to", async () => {
+  const village = (queen: number, cannon: number, at: number) => ({
+    tag: "#P0Y8",
+    timestamp: now() - at,
+    buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: cannon, cnt: 2 }],
+    heroes: [{ data: 28000001, lvl: queen }],
+    ...(queen === 1 ? {} : { buildings2: [{ data: 1000034, lvl: 9 }] }),
+  });
+  await save(village(1, 1, 7200));
+  const steps = [village(3, 2, 3600), village(3, 2, 1800)].map((v) => JSON.stringify(v));
+  const importing = async (text: string) => {
+    const app = await open("../App.tsx", { ...android, network: offline, clipboard: text });
+    await app.press("label:Settings");
+    await app.press("Import player data");
+    await app.press("Paste from clipboard");
+    await app.waitFor("Finished");
+    return app;
+  };
+  const app = await importing(steps[0]);
+  expect(app.count("label:3 upgrades finished")).toBe(1);
+  expect([app.count("label:Archer Queen, level 1 to 3"), app.count("label:Cannon × 2, level 1 to 2")]).toEqual([1, 1]);
+  expect(app.shows("New profile")).toBe(false);
+  await app.press("Import to #P0Y8");
+  await app.waitFor("Import complete");
+  // The hero is the large one, the cannons follow, and the progress went up.
+  expect([app.shows("1 → 3"), app.shows("Also finished"), app.shows("Cannon × 2")]).toEqual([true, true, true]);
+  const progress = JSON.stringify(app.accessibility()).match(/(\d+)% of all levels done, (\d+)% before/)!;
+  expect(Number(progress[1])).toBeGreaterThan(Number(progress[2]));
+  expect(app.texts().some((t) => t.startsWith("4 levels gained · "))).toBe(true);
+  await app.press("Go to overview");
+
+  const same = await importing(steps[1]);
+  expect(same.count("label:0 upgrades finished")).toBe(1);
+  expect(same.shows("Since your last import")).toBe(false);
+  await same.press("Import to #P0Y8");
+  await same.waitFor("Nothing finished since your last import");
+  expect(same.shows("Also finished")).toBe(false);
 });
 
 test("shows timers with their sheet, and starts one with the time left", async () => {
@@ -244,13 +285,13 @@ test("shows timers with their sheet, and starts one with the time left", async (
   await app.clear("label:Time left, minutes");
   await app.type("label:Time left, minutes", "90");
   await app.press("start-timer");
-  await app.waitFor("In progress");
+  await app.waitFor("Next to finish");
   await app.press("text:Archer Queen >> nth=0");
   await app.waitFor("Progress");
   expect(app.shows("50%")).toBe(true);
   await app.press("Remove timer");
   await app.waitFor("Ready");
-  expect(app.shows("In progress")).toBe(false);
+  expect(app.shows("Next to finish")).toBe(false);
 
   await app.press("Builder Base");
   await app.press("text:Battle Machine");

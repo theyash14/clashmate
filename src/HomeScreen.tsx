@@ -1,4 +1,4 @@
-import { computed, createAnimatedValue, effect, reduceMotion, safeArea, Scroll, Text, untracked, View, type JSX } from "nsh";
+import { computed, createAnimatedValue, effect, platform, reduceMotion, safeArea, Scroll, Text, untracked, View, type JSX } from "nsh";
 import { BackHandler } from "nsh/mobile";
 import { Crown, Hammer, House, Timer } from "nsh-icon-lucide";
 import { village } from "./data";
@@ -9,7 +9,7 @@ import { builderBase, page, tab, type Page } from "./place";
 import { officialState, refreshOfficial, type Failure } from "./player";
 import { refreshFailed, Snackbar } from "./Snackbar";
 import { colors, motion, radius, type } from "./theme";
-import { RAIL, railed } from "./layout";
+import { BAR, barBottom, barSide, RAIL, railed } from "./layout";
 import { TimersScreen } from "./TimersScreen";
 import { UpgradesScreen } from "./UpgradesScreen";
 
@@ -122,17 +122,30 @@ function Destinations() {
   );
 }
 
+/** Android blurs what is behind a view from version 12 (API 31); before that the bar is solid. */
+const BLURS = platform.os !== "android" || Number(platform.version) >= 31;
+
+/** Clear glass over the page, which scrolls under it. Android 12 has no glass and shows the same colour over a blur. */
 function Bar() {
   return (
     <View
       role="tablist"
       style={{
+        position: "absolute",
+        left: barSide(),
+        right: barSide(),
+        bottom: barBottom(),
+        minHeight: BAR,
         flexDirection: "row",
-        justifyContent: "center",
         paddingHorizontal: 8,
-        paddingTop: 12,
-        paddingBottom: 12 + safeArea().bottom,
-        backgroundColor: colors().surface1,
+        paddingVertical: 9,
+        borderRadius: BAR / 2,
+        backgroundColor: BLURS ? colors().glass : colors().surface1,
+        backdropFilter: BLURS ? "blur(16px)" : undefined,
+        glassEffect: BLURS ? "clear" : "none",
+        outlineWidth: 1,
+        outlineColor: colors().glassEdge,
+        boxShadow: `0 6px 20px ${colors().glassShadow}`,
       }}
     >
       <Destinations />
@@ -164,8 +177,8 @@ function Destination(props: { icon: string; title: string; selected: boolean; on
       accessibilityLabel={`${props.title} page`}
       accessibilityState={{ selected: props.selected }}
       onPress={props.onPress}
-      android={{ ripple: { color: colors().surface3, borderless: true, radius: 36 } }}
-      style={{ flex: railed() ? undefined : 1, maxWidth: railed() ? undefined : 108, minHeight: 56, alignItems: "center", gap: 4 }}
+      android={{ ripple: { color: railed() ? colors().surface3 : colors().glassSelected, borderless: true, radius: 36 } }}
+      style={{ flex: railed() ? undefined : 1, minHeight: 56, alignItems: "center", gap: 4 }}
     >
       <View
         style={{
@@ -183,15 +196,24 @@ function Destination(props: { icon: string; title: string; selected: boolean; on
             top: 0,
             bottom: 0,
             borderRadius: radius.full,
-            backgroundColor: colors().accentContainer,
+            backgroundColor: railed() ? colors().accentContainer : colors().glassSelected,
             opacity: props.selected ? 1 : 0,
             scale: props.selected ? [1, 1] : [0.5, 1],
             ...motion("transform, opacity"),
           }}
         />
-        <Icon icon={props.icon} tone={props.selected ? "onAccentContainer" : "low"} />
+        <Icon icon={props.icon} tone={props.selected ? "onAccentContainer" : railed() ? "low" : "glass"} />
       </View>
-      <Text maxFontSizeMultiplier={BAR_TEXT} style={[type.labelMedium, { color: props.selected ? colors().textHigh : colors().textLow }]}>{props.title}</Text>
+      <Text
+        maxFontSizeMultiplier={BAR_TEXT}
+        style={[
+          type.labelMedium,
+          { color: props.selected ? colors().textHigh : railed() ? colors().textLow : colors().glassText },
+          !railed() && { textShadow: `0 0 4px ${colors().glassHalo}` },
+        ]}
+      >
+        {props.title}
+      </Text>
     </View>
   );
 }

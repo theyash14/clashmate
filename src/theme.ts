@@ -31,6 +31,17 @@ export const colors = computed(() => ({
   inverseText: token("inverse-text"),
   inverseAccent: token("inverse-accent"),
   scrim: token("scrim"),
+  /** The glass bar: what is laid over the page behind it, thin enough to see the page and dense enough for the icons over anything. */
+  glass: token("glass"),
+  glassEdge: token("glass-edge"),
+  glassSelected: token("glass-selected"),
+  glassText: token("glass-text"),
+  /** A soft edge around the names, which need more contrast than the icons. */
+  glassHalo: token("glass-halo"),
+  glassShadow: token("glass-shadow"),
+  /** The light behind the league's troop, and what it fades to. */
+  stage: token("stage"),
+  stageEnd: token("stage-end"),
   /** The resource most spent on defenses, army and heroes: gold, elixir and dark elixir. `light` is for its edges. None of them means a state. */
   chart: [
     { base: token("chart-1"), light: token("chart-1-light") },
@@ -38,6 +49,12 @@ export const colors = computed(() => ({
     { base: token("chart-3"), light: token("chart-3-light") },
   ],
 }));
+
+/** The colour of a tab's levels: that of the Overview's chart where it has one. */
+export function tabColor(tab: string): string {
+  const at = ["defenses", "army", "heroes"].indexOf(tab);
+  return at < 0 ? colors().accent : colors().chart[at].base;
+}
 
 const text = (fontSize: number, lineHeight: number, fontWeight: 400 | 600 | 700) => ({
   fontFamily: Geist,

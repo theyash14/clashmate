@@ -5,9 +5,13 @@ export type Part = { from: number; to: number; color: { base: string; light: str
 
 /** It waits for the page to be there first, or a slow first frame would swallow most of it. */
 const DRAW_IN = { duration: 900, delay: 250, easing: "easeInOut" } as const;
+/** The proportions of the gauges on nsh.dev, which this ring follows. */
 const CORNER = 4.5;
-/** From the rim to the fine line inside it. */
-const INSET = 2;
+/** From the rim to the fine line inside it, and how thick both are. */
+const INSET = 1.3;
+const LINE = 0.7;
+/** What is left is this much thinner on each side, so that what is done stands out. */
+const LOWER = 1.25;
 const TURN = 2 * Math.PI;
 
 type Context = Parameters<Parameters<typeof Canvas>[0]["draw"]>[0];
@@ -29,6 +33,8 @@ function outline(cx: Context, x: number, y: number, inner: number, outer: number
   cx.closePath();
 }
 
+const faint = (color: string, percent: number) => `color-mix(in srgb, ${color} ${percent}%, transparent)`;
+
 /** Goes from 0 to 1 at first, and again each time that `of` gives another text. */
 export function createDrawIn(of: () => string): AnimatedValue {
   const shown = createAnimatedValue(0);
@@ -44,7 +50,8 @@ export function createDrawIn(of: () => string): AnimatedValue {
 }
 
 /**
- * A ring of glass: each part is lit along its edges and has a bright rim with a fine line inside, and what is left is dim glass of the same colour.
+ * A ring of glass: light comes in at the inner edge of each part, fades to its full colour and rises again a little to the outer edge.
+ * Around it run a thin rim and a fine line just inside. What is left is dark glass of the same colour, lying lower.
  * It draws itself in once for each `of`.
  */
 export function GlassRing(props: { parts: Part[]; of: string; size: number; thickness: number; accessibilityLabel: string; children: JSX.Element }) {
@@ -55,52 +62,37 @@ export function GlassRing(props: { parts: Part[]; of: string; size: number; thic
         style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }}
         draw={(cx, { width }) => {
           const c = width / 2;
-          const outer = c - 1;
-          const inner = outer - props.thickness;
           const start = -Math.PI / 2;
-          const glass = (color: Part["color"]) => {
-            // The light falls off from the inner rim to the middle, and rises again a little to the outer one.
-            const fill = cx.createRadialGradient(c, c, inner, c, c, inner + 2 * props.thickness);
-            fill.addColorStop(0, color.light);
-            fill.addColorStop(0.2, color.base);
-            fill.addColorStop(0.3, color.base);
-            fill.addColorStop(0.8, color.light);
-            return fill;
-          };
-          const paint = ({ from, to, color, left }: Part) => {
-            const strength = left ? 0.22 : 1;
-            cx.save();
-            outline(cx, c, c, inner, outer, start + from, start + to, CORNER);
-            cx.save();
-            cx.clip();
-            cx.globalAlpha = strength;
-            cx.fillStyle = glass(color);
+          const paint = ({ from, to, color: { base, light }, left }: Part) => {
+            const lower = left ? LOWER : 0;
+            const outer = c - 1 - lower;
+            const inner = c - 1 - props.thickness + lower;
+            const shape = (inset: number) =>
+              outline(cx, c, c, inner + inset, outer - inset, start + from + inset / outer, start + to - inset / outer, CORNER - inset / 2);
+            const fill = cx.createRadialGradient(c, c, inner, c, c, outer);
+            fill.addColorStop(0, left ? faint(base, 30) : light);
+            fill.addColorStop(0.32, left ? faint(base, 14) : base);
+            fill.addColorStop(0.65, left ? faint(base, 14) : base);
+            fill.addColorStop(1, left ? faint(base, 26) : `color-mix(in srgb, ${light} 50%, ${base})`);
+            shape(0);
+            cx.fillStyle = fill;
             cx.fill();
-            cx.strokeStyle = color.light;
-            // A pale border, with a brighter rim.
-            cx.globalAlpha = 0.4 * strength;
-            cx.lineWidth = 2 * INSET;
+            shape(LINE / 2);
+            cx.strokeStyle = left ? faint(base, 60) : light;
+            cx.lineWidth = LINE;
             cx.stroke();
-            if (left) cx.strokeStyle = color.base;
-            cx.globalAlpha = left ? 0.45 : 0.6;
-            cx.lineWidth = 1.5;
-            cx.stroke();
-            cx.restore();
-            // The fine line inside the border, where there is room for it.
+            // The fine line, where there is room for it.
             if ((to - from) * inner > 4 * INSET) {
-              outline(cx, c, c, inner + INSET, outer - INSET, start + from + INSET / outer, start + to - INSET / outer, CORNER - INSET / 2);
-              cx.strokeStyle = "#FFFFFF";
-              cx.globalAlpha = 0.6 * strength;
-              cx.lineWidth = 0.75;
+              shape(INSET + LINE / 2);
+              cx.strokeStyle = left ? faint(light, 22) : faint("#FFFFFF", 65);
               cx.stroke();
             }
-            cx.restore();
           };
           for (const part of props.parts) paint({ ...part, left: true });
           cx.save();
           cx.beginPath();
           cx.moveTo(c, c);
-          cx.arc(c, c, outer + 2, start, shown.mul(TURN).add(start));
+          cx.arc(c, c, c, start, shown.mul(TURN).add(start));
           cx.closePath();
           cx.clip();
           for (const part of props.parts) if (!part.left) paint(part);

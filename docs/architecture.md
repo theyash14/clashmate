@@ -16,12 +16,14 @@ src/                         the screens, their rows and sheets, and access to d
   arrange.tsx                sorting and filtering
   controls.tsx, sheet.tsx    shared controls
   FocusCard.tsx              the one large card of a page
+  Glow.tsx                   the light behind a figure without a card: the league, the heroes, the next timer, an upgrade's sheet
+  SheetHead.tsx              the top of an upgrade's or timer's sheet and of an import: name, level, picture and facts
   ProgressChart.tsx          the progress of the Overview: its ring and the rows that name the parts
   GlassRing.tsx              draws that ring on a canvas, as parts of lit and dim glass
   CollapsingHeader.tsx, RefreshIndicator.tsx  a header that folds away; pull to refresh (both after shadcn-nsh, MIT)
   theme.ts, layout.ts        colours, and widths for larger screens
 theme.json                   the design's colours, light and dark
-assets/                      the Geist fonts, the launcher icon, and in art/ the pictures of the game that ClashKing's server lacks
+assets/                      the Geist fonts, the launcher icon, and in art/ the pictures of the game that ClashKing's server lacks, or that need another cut
 ext/clashmate-core/          Rust: data and rules
   src/upgrades.rs            what TSX can call
   src/import.rs, player.rs   checks an export; saves it
@@ -58,6 +60,10 @@ the navigation is a rail, pages keep a largest width, which is one for all until
 Text follows Android's size up to 200%. Only the labels of the navigation bar and the numbers in the rings stop at 130%
 and 120%, as they have no room; a screen reader has both in full. With animations off in Android, the switches stop
 moving; NSH's own sheets, dialogs and messages were not checked for that.
+
+The navigation bar is glass and floats over the pages, which scroll under it (`Bar` in `HomeScreen.tsx`). It is NSH's own clear
+glass from Android 13, a blur on Android 12 and solid before that. The colour laid over the glass is thin, so that the page shows
+through; the names have a soft edge around them so that they can be read over anything, and a test keeps it so. What ends a page, or floats there, stays `pageBottom()` above the edge.
 
 Motion is short and says something: a page of the bar fades in (`HomeScreen.tsx`), the ring draws itself in for each village
 once the page is there (`GlassRing.tsx`), and a finished timer turns green (`finishing` in `theme.ts`). Rows that a list reuses never animate,

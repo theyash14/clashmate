@@ -3,9 +3,10 @@ import { Input } from "nsh/base";
 import { Haptics } from "nsh/mobile";
 import { Bell, Info, Timer as TimerIcon } from "nsh-icon-lucide";
 import { Action, Blocked, Note, SwitchRow, TextAction } from "./controls";
-import { artUrl, duration, moment, timerChoices, type Overview, type Timer, type Upgrade } from "./data";
-import { Artwork, ResourceIcon } from "./Icon";
+import { artUrl, duration, moment, spokenDuration, timerChoices, type Overview, type Timer, type Upgrade } from "./data";
+import { Artwork } from "./Icon";
 import { Panel, PanelContent } from "./Panel";
+import { Fact, Facts, levelsLeft, SheetHead } from "./SheetHead";
 import { colors, divider, pressRow, radius, ripple, type } from "./theme";
 import { largeText } from "./layout";
 import { allowed, permitted, setReminder, switches } from "./reminders";
@@ -30,31 +31,28 @@ export function TimerSheet(props: { open: boolean; timer: Timer | null; now: num
 export function TimerDetails(props: { timer: Timer; now: number; onRemove: () => void }) {
   const over = computed(() => props.timer.endsAt <= props.now);
   const at = computed(() => moment(props.timer.endsAt));
+  const percent = computed(() => Math.floor(progress(props.timer, props.now)));
+  const finish = computed(() => (over() ? "Finished" : "Finishes"));
   return (
     <>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
-        <Artwork url={props.timer.art && artUrl(props.timer.art)} size={96} corner={radius.xl} bare />
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text role="header" style={[type.headlineSmall, { color: colors().textHigh }]}>{props.timer.name}</Text>
-          <If when={props.timer.from !== null}>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: 8 }}>
-              <Text style={[type.headlineMedium, { color: colors().textHigh, fontVariant: ["tabular-nums"] }]}>
-                {`${props.timer.from} → ${props.timer.to}`}
-              </Text>
-              <If when={props.timer.hallMax}>
-                {(max) => <Text style={[type.numeralMedium, { color: colors().textLow }]}>{`/ ${max()}`}</Text>}
-              </If>
-            </View>
-          </If>
-        </View>
-      </View>
-      <Figures>
-        <Stat label="Time left" value={over() ? "Ready" : duration(props.timer.endsAt - props.now)} />
+      <SheetHead
+        name={props.timer.name}
+        level={props.timer.from}
+        to={props.timer.to}
+        detail={levelsLeft(props.timer.from, props.timer.hallMax)}
+        art={props.timer.art}
+      />
+      <Facts>
+        <Fact
+          label="Time left"
+          value={over() ? "Ready" : duration(props.timer.endsAt - props.now)}
+          spoken={over() ? "Ready" : `Time left, ${spokenDuration(props.timer.endsAt - props.now)}`}
+        />
         <If when={props.timer.seconds}>
-          <Stat label="Progress" value={`${Math.floor(progress(props.timer, props.now))}%`} />
+          <Fact label="Progress" value={`${percent()}%`} spoken={`Progress, ${percent()}%`} />
         </If>
-        <Stat label={over() ? "Finished" : "Finishes"} value={`${at().weekday} ${at().time}`} />
-      </Figures>
+        <Fact label={finish()} value={`${at().weekday} ${at().time}`} spoken={`${finish()}, ${at().weekday} ${at().time}`} />
+      </Facts>
       <If when={over() || props.timer.seconds}>
         <Progress item={props.timer} now={props.now} />
       </If>
@@ -104,39 +102,6 @@ function Reminder(props: { on: boolean; detail?: string; onChange: (on: boolean)
       <If when={props.on && allowed() && !switches().timerFinished}>
         <Note icon={Info} text="“Timer finished” is off in Notifications, so you won’t get this reminder." />
       </If>
-    </View>
-  );
-}
-
-/** Up to three facts beside each other, under a line. */
-export function Figures(props: { children?: JSX.Element }) {
-  return (
-    <View style={[divider(), { paddingTop: 16, flexDirection: "row", flexWrap: largeText() ? "wrap" : "nowrap", gap: 12 }]}>
-      {props.children}
-    </View>
-  );
-}
-
-/** One fact. `resource` names what a cost is in, for where the label doesn't. */
-export function Stat(props: { label: string; value: string; art?: string | null; resource?: string | null }) {
-  return (
-    <View
-      accessible
-      accessibilityLabel={`${props.label}, ${props.value}${props.resource ? ` ${props.resource}` : ""}`}
-      style={{
-        flexGrow: 1,
-        flexShrink: 1,
-        flexBasis: largeText() ? "40%" : 0,
-        gap: 4,
-      }}
-    >
-      <Text style={[type.labelMedium, { color: colors().textMedium }]}>{props.label}</Text>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 4 }}>
-        <If when={props.art || props.resource}>
-          <ResourceIcon url={props.art ? artUrl(props.art) : null} size={20} name={props.resource} />
-        </If>
-        <Text style={[type.numeralMedium, { color: colors().textHigh, numberOfLines: largeText() ? 2 : 1, flexShrink: 1 }]}>{props.value}</Text>
-      </View>
     </View>
   );
 }

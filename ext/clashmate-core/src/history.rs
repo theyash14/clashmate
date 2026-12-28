@@ -78,30 +78,40 @@ fn owned(conn: &Connection, import: i64) -> rusqlite::Result<BTreeMap<Key, Copie
     Ok(owned)
 }
 
-/// The levels gained, one for each level of each copy. Copies are paired lowest to lowest; new
-/// ones, the lowest, are left out: building something is not an upgrade.
-fn gained(before: &Copies, after: &Copies) -> Vec<i64> {
+/// The copies that gained levels, from and to. Copies are paired lowest to lowest; new ones, the
+/// lowest, are left out: building something is not an upgrade.
+fn raised(before: &Copies, after: &Copies) -> Vec<(i64, i64)> {
     let levels = |copies: &Copies| -> Vec<i64> {
         copies.iter().filter_map(|(l, n)| l.map(|l| (l, (*n).max(0) as usize))).flat_map(|(l, n)| vec![l; n]).collect()
     };
     let (before, after) = (levels(before), levels(after));
     let new = after.len().saturating_sub(before.len());
-    before.iter().zip(&after[new..]).flat_map(|(from, to)| from + 1..=*to).collect()
+    before.iter().zip(&after[new..]).filter(|(from, to)| from < to).map(|(from, to)| (*from, *to)).collect()
 }
 
-/// The levels an export gained since a saved import, for each item that gained some.
-pub fn gains(conn: &Connection, since: i64, export: &[Entity]) -> rusqlite::Result<Vec<(Option<i64>, &'static str, Vec<i64>)>> {
+/// The levels gained, one for each level of each copy.
+fn gained(before: &Copies, after: &Copies) -> Vec<i64> {
+    raised(before, after).into_iter().flat_map(|(from, to)| from + 1..=to).collect()
+}
+
+/// What an export raised over a saved import: the item, from, to, and how many copies.
+pub fn gains(conn: &Connection, since: i64, export: &[Entity]) -> rusqlite::Result<Vec<(i64, i64, i64, i64)>> {
     let mut after: BTreeMap<Key, Copies> = BTreeMap::new();
     for e in export {
         let key = Key { kind: e.kind.into(), data_id: Some(e.data_id), builder: e.builder, name: None };
         *after.entry(key).or_default().entry(e.level).or_default() += e.count;
     }
     let before = owned(conn, since)?;
-    let levels = |(key, after): (&Key, &Copies)| {
-        let levels = gained(before.get(key)?, after);
-        (!levels.is_empty()).then(|| (key.data_id, kind(&key.kind), levels))
-    };
-    Ok(after.iter().filter_map(levels).collect())
+    let mut gains = Vec::new();
+    for (key, after) in &after {
+        let (Some(id), Some(before)) = (key.data_id, before.get(key)) else { continue };
+        let mut same: BTreeMap<(i64, i64), i64> = BTreeMap::new();
+        for step in raised(before, after) {
+            *same.entry(step).or_default() += 1;
+        }
+        gains.extend(same.into_iter().map(|((from, to), copies)| (id, from, to, copies)));
+    }
+    Ok(gains)
 }
 
 fn kind(kind: &str) -> &'static str {
