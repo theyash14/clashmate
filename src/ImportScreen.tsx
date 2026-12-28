@@ -116,7 +116,9 @@ export function ImportScreen(props: { first?: boolean; onBack: () => void; onDon
             {phase() === "done" ? "Import complete" : "Import player data"}
           </Text>
           <If when={review() && phase() === "idle"}>
-            <TextAction label="Clear" onPress={clear} />
+            <View style={{ marginRight: -12 }}>
+              <TextAction label="Clear" onPress={clear} />
+            </View>
           </If>
         </View>
         <If when={phase() === "done" ? review() : null} else={
@@ -276,7 +278,7 @@ function ReviewCard(props: { review: Review; now: number }) {
         of={[playerHall(props.review), props.review.name !== props.review.tag && props.review.tag].filter(Boolean).join(" · ")}
         level={null}
         to={null}
-        detail={`Copied from the game ${age(props.review.exportedAt, props.now)}`}
+        detail={`Copied ${age(props.review.exportedAt, props.now)}`}
         art={props.review.hallArt}
       />
       <Facts>

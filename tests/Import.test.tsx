@@ -42,7 +42,7 @@ test("reviews, saves and shows an import with its hall, locks and timers", async
   await app.press("label:Settings");
   await app.press("Import player data");
   await app.press("Paste from clipboard");
-  await app.waitFor("Copied from the game 1 hour ago");
+  await app.waitFor("Copied 1 hour ago");
   expect([app.count("label:New profile"), app.count("label:1 upgrade running")]).toEqual([1, 1]);
   expect(app.shows("1 item isn’t recognized yet. It’s saved and will appear after a game data update.")).toBe(true);
   await app.press("Add profile");
