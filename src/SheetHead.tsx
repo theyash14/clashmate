@@ -40,16 +40,23 @@ export function SheetHead(props: {
   );
 }
 
+/** The Bomb's artwork is 58 pixels wide. */
+const SMALLEST = 64;
+
 /**
  * A picture without a card, a hero, troop or pet as a whole figure; a smaller icon where there is none or it did not load.
- * A picture that is too small for `size` stands smaller in the middle.
+ * A picture that is too small for `size` stands smaller in the middle, but never below `SMALLEST`, where it would look lost.
  */
 export function Figure(props: { art: string | null; placeholder?: string | null; size: number }) {
   const figure = createArtwork(() => props.art && figureUrl(props.art));
   const icon = createArtwork(() => props.art && artUrl(props.art));
   const art = computed(() => figure.url() ?? icon.url());
   const box = computed(() => (art() ? props.size : 88));
-  const sharp = computed(() => (art() ? sharpSize(art()!, box()) : box()));
+  const sharp = computed(() => {
+    if (!art()) return box();
+    const size = sharpSize(art()!, box());
+    return size === null ? null : Math.max(size, SMALLEST);
+  });
   return (
     <View style={{ width: box(), height: box(), alignItems: "center", justifyContent: "center" }}>
       <Image

@@ -5,7 +5,7 @@ import { BuilderStrip, Outdated } from "./BuilderStrip";
 import { FocusCard } from "./FocusCard";
 import { Action, IconButton, Note, VillageSwitch } from "./controls";
 import { amount, artUrl, changed, dayTitle, duration, moment, overview, spokenDuration, updated, village, type Overview, type Profile, type Tab } from "./data";
-import { Artwork, createArtwork, Icon, ResourceIcon } from "./Icon";
+import { Artwork, artworkLoaded, createArtwork, Icon, ResourceIcon, sharpSize } from "./Icon";
 import { failureText, officialState, refreshOfficial } from "./player";
 import { DeleteProfileDialog, ProfilesSheet } from "./ProfileSheets";
 import { ProgressChart } from "./ProgressChart";
@@ -334,6 +334,8 @@ const PICTURE = 164;
 function Poster(props: { stats: NonNullable<Overview["stats"]> }) {
   const troop = createArtwork(() => (props.stats.picture ? artUrl(props.stats.picture) : null));
   const icon = createArtwork(() => (troop.url() ? null : props.stats.leagueIcon));
+  const picture = computed(() => troop.url() ?? icon.url());
+  const side = computed(() => (picture() ? sharpSize(picture()!, troop.url() ? PICTURE : PICTURE / 2) : null));
   const badge = createArtwork(() => props.stats.clanBadge);
   const trophies = computed(() => `${amount(props.stats.trophies)} trophies`);
   const records = computed(() => {
@@ -358,17 +360,19 @@ function Poster(props: { stats: NonNullable<Overview["stats"]> }) {
             <Text style={[type.bodyLarge, { color: colors().textMedium }]}>{trophies()}</Text>
           </If>
         </View>
-        <If when={troop.url() ?? icon.url()}>
+        <If when={picture()}>
           {(url) => (
             <View style={{ width: PICTURE, height: PICTURE, marginRight: largeText() ? 0 : -16, alignSelf: "center", alignItems: "center", justifyContent: "center" }}>
               <Image
                 testID={troop.url() ? "league-troop" : "league-icon"}
                 src={url()}
                 fadeDuration={0}
+                onLoad={({ size }) => artworkLoaded(picture(), size)}
                 onError={troop.url() ? troop.fail : icon.fail}
                 style={{
-                  width: troop.url() ? PICTURE : PICTURE / 2,
-                  height: troop.url() ? PICTURE : PICTURE / 2,
+                  width: side() ?? PICTURE / 2,
+                  height: side() ?? PICTURE / 2,
+                  opacity: side() === null ? 0 : 1,
                   objectFit: "contain",
                 }}
               />
