@@ -85,15 +85,15 @@ export function TimersScreen(props: { builderBase: Signal<boolean>; onImport: ()
           )}
         </If>
         <Outdated now={now()} />
-        <If when={timers().length === 0}>
-          <None onImport={props.onImport} onStart={village()?.catalogReady ? () => starting.set(true) : undefined} />
-        </If>
-        <If when={timers().length > 0 && listed().length === 0}>
-          <Text style={[type.bodyMedium, { color: colors().textMedium }]}>
-            Nothing matches your filters.
-          </Text>
-        </If>
         <View style={{ gap: 12, opacity: fade }}>
+          <If when={timers().length === 0}>
+            <None onImport={props.onImport} onStart={village()?.catalogReady ? () => starting.set(true) : undefined} />
+          </If>
+          <If when={timers().length > 0 && listed().length === 0}>
+            <Text style={[type.bodyMedium, { color: colors().textMedium }]}>
+              Nothing matches your filters.
+            </Text>
+          </If>
           <Part title="Ready" timers={ready()} now={now()} onOpen={(t) => selectedId.set(t.id)} />
           {/* By name, the days have no order. */}
           <If

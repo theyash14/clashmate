@@ -96,8 +96,9 @@ export const motion = (property: "transform" | "colors" | "transform, opacity", 
   transitionDuration: reduceMotion() ? 0 : duration,
   transitionTimingFunction: "ease-out" as const,
 });
-/** The mark of a choice that slides to another one. */
-export const sliding = () => ({ ...motion("transform", 260), transitionTimingFunction: "cubic-bezier(0.2, 0, 0, 1)" as const });
+/** How long the mark of a choice slides to another one, in milliseconds. */
+export const SLIDE = 260;
+export const sliding = () => ({ ...motion("transform", SLIDE), transitionTimingFunction: "cubic-bezier(0.2, 0, 0, 1)" as const });
 /** What a button or a card does under the finger. */
 export const PRESSED = { scale: 0.96 };
 export const CARD_PRESSED = { scale: 0.98 };

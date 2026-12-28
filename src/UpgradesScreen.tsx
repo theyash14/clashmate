@@ -1,4 +1,4 @@
-import { computed, effect, List, safeArea, Scroll, signal, Text, View, type ListRef, type Signal } from "nsh";
+import { cleanup, computed, effect, List, safeArea, Scroll, signal, Text, View, type ListRef, type Signal } from "nsh";
 import { Input } from "nsh/base";
 import { BackHandler } from "nsh/mobile";
 import { Bell, ClipboardPaste, FlaskConical, Info, PawPrint, Search, SlidersHorizontal, X } from "nsh-icon-lucide";
@@ -10,9 +10,8 @@ import { Action, Bar, IconButton, MoreMenu, Note, VillageSwitch } from "./contro
 import { artUrl, listUpgrades, TABS, village, type Queue, type Section, type Tab, type Upgrade } from "./data";
 import { prefetchArtwork } from "./Icon";
 import { createSheet } from "./sheet";
-import { settled } from "./controls";
 import { createFade } from "./motion";
-import { colors, sliding, radius, ripple, tabColor, type } from "./theme";
+import { colors, radius, ripple, SLIDE, sliding, tabColor, type } from "./theme";
 import { largeText, pageBottom, pageGutter } from "./layout";
 import { UpgradeRow } from "./UpgradeRow";
 
@@ -108,7 +107,15 @@ export function UpgradesScreen(props: {
   /** Where each tab's name stands, for the one line under them. */
   const places = signal<Record<string, { x: number; width: number }>>({});
   const place = computed(() => places()[tab()]);
-  const lineReady = settled();
+  /** The line slides only after a tap: it takes its place at once when the page opens or comes back. */
+  const slides = signal(false);
+  let ending: ReturnType<typeof setTimeout> | undefined;
+  const slide = () => {
+    slides.set(true);
+    clearTimeout(ending);
+    ending = setTimeout(() => slides.set(false), SLIDE + 100);
+  };
+  cleanup(() => clearTimeout(ending));
   const sheet = createSheet(rows, { builderBase, onImport: () => props.onImport() });
   const now = sheet.now;
 
@@ -218,11 +225,12 @@ export function UpgradesScreen(props: {
             <Each of={TABS}>
               {(t) => (
                 <TabButton
-                  onPlace={(at) => places.update((old) => ({ ...old, [t().id]: at }))}
+                  onPlace={(at) => at.width > 0 && places.update((old) => ({ ...old, [t().id]: at }))}
                   title={t().title}
                   selected={!query().trim() && tab() === t().id}
                   onPress={() => {
                     stopSearching();
+                    slide();
                     tab.set(t().id);
                   }}
                 />
@@ -241,7 +249,7 @@ export function UpgradesScreen(props: {
                   opacity: place() && !query().trim() ? 1 : 0,
                   translate: [place() ? place()!.x + (place()!.width - 24) / 2 : 0, 0],
                 },
-                lineReady() ? sliding() : undefined,
+                slides() ? sliding() : undefined,
               ]}
             />
           </Scroll>
