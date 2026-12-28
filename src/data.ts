@@ -166,6 +166,18 @@ export interface Comparison {
   changes: { name: string; before: Copies; after: Copies }[];
 }
 
+/** The levels an item gains, as many copies of it together. */
+export interface Gain {
+  name: string;
+  from: number;
+  to: number;
+  copies: number;
+  /** Its artwork at the new level. */
+  art: string | null;
+  /** It is in the Builder Base. */
+  builder: boolean;
+}
+
 /** An export that was read, before it is saved. */
 export interface Review {
   token: number;
@@ -179,10 +191,10 @@ export interface Review {
   townHall: number | null;
   builderHall: number | null;
   hallArt: string | null;
-  /** What it raises over the newest import; empty for a new profile or an older export. */
-  heroes: { name: string; from: number; to: number }[];
-  /** How many other items gain levels. */
-  others: number;
+  /** What it raises over the newest import, the greatest first; empty for a new profile or an older export. */
+  gains: Gain[];
+  /** How many upgrades that are; walls count as one, whatever their number. */
+  finished: number;
   timers: { name: string; level: number | null; endsAt: number | null; queue: "builder" | "lab" | "pet" }[];
   catalogReady: boolean;
   unknown: { type: string; dataId: number }[];

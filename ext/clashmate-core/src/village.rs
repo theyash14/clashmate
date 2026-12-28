@@ -374,7 +374,7 @@ fn seconds(ms: i64) -> i64 {
     (ms + 999).div_euclid(1000)
 }
 
-fn is_builder(village: &str) -> bool {
+pub fn is_builder(village: &str) -> bool {
     village.to_lowercase().contains("builder")
 }
 

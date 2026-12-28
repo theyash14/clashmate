@@ -8,27 +8,24 @@ import { colors, radius, type } from "./theme";
 /** From this text size on, the level and the facts grow no more: they are large already, and "85 → 86" stays on one line. */
 const LARGEST = 1.15;
 
-/** The top of an upgrade's sheet: its name and a large level, beside its picture in a soft light. */
+/** The top of an upgrade's sheet, or of a player to import: the name and a large level, beside the picture. */
 export function SheetHead(props: {
   name: string;
-  /** What it belongs to, such as the hero of equipment. */
+  /** A line under the name, such as the hero of equipment. */
   of?: string | null;
   level: number | null;
   to: number | null;
-  /** How far that is from the maximum. */
+  /** The last line, such as how far that is from the maximum. */
   detail: string | null;
   art: string | null;
   /** What stands for an item without artwork. */
   placeholder?: string | null;
 }) {
-  const figure = createArtwork(() => props.art && figureUrl(props.art));
-  const icon = createArtwork(() => props.art && artUrl(props.art));
-  const art = computed(() => figure.url() ?? icon.url());
-  const size = computed(() => (art() ? (narrow() ? 132 : 148) : 88));
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
       <View style={{ flex: 1, gap: 4 }}>
-        <Text role="header" style={[type.titleMedium, { color: colors().textHigh }]}>{props.name}</Text>
+        {/* Without a level the name is the large text. */}
+        <Text role="header" style={[props.level === null ? type.headlineSmall : type.titleMedium, { color: colors().textHigh }]}>{props.name}</Text>
         <If when={props.of}>{(of) => <Text style={[type.bodyMedium, { color: colors().textMedium }]}>{of()}</Text>}</If>
         <If when={props.level !== null}>
           <Text maxFontSizeMultiplier={LARGEST} style={[type.displaySmall, { fontWeight: 400, color: colors().textHigh }]}>
@@ -39,23 +36,34 @@ export function SheetHead(props: {
           {(detail) => <Text style={[type.bodyMedium, { color: colors().textMedium }]}>{detail()}</Text>}
         </If>
       </View>
-      <View style={{ width: size(), height: size() }}>
-        <If when={art()}>
-          <Glow x={24} y={4} />
-        </If>
-        <Image
-          src={art() ?? props.placeholder ?? imageOff}
-          fadeDuration={0}
-          onError={() => (figure.url() ? figure.fail() : icon.fail())}
-          style={{
-            flex: 1,
-            borderRadius: radius.xl,
-            backgroundColor: art() ? "transparent" : colors().surface3,
-            objectFit: art() ? "contain" : "none",
-            tintColor: art() ? undefined : colors().textLow,
-          }}
-        />
-      </View>
+      <Figure art={props.art} placeholder={props.placeholder} size={narrow() ? 132 : 148} />
+    </View>
+  );
+}
+
+/** A picture in a soft light, a hero as a whole figure; a smaller icon where there is none or it did not load. */
+export function Figure(props: { art: string | null; placeholder?: string | null; size: number }) {
+  const figure = createArtwork(() => props.art && figureUrl(props.art));
+  const icon = createArtwork(() => props.art && artUrl(props.art));
+  const art = computed(() => figure.url() ?? icon.url());
+  const size = computed(() => (art() ? props.size : 88));
+  return (
+    <View style={{ width: size(), height: size() }}>
+      <If when={art()}>
+        <Glow x={size() / 6} y={4} />
+      </If>
+      <Image
+        src={art() ?? props.placeholder ?? imageOff}
+        fadeDuration={0}
+        onError={() => (figure.url() ? figure.fail() : icon.fail())}
+        style={{
+          flex: 1,
+          borderRadius: radius.xl,
+          backgroundColor: art() ? "transparent" : colors().surface3,
+          objectFit: art() ? "contain" : "none",
+          tintColor: art() ? undefined : colors().textLow,
+        }}
+      />
     </View>
   );
 }

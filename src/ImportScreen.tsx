@@ -1,12 +1,14 @@
 import { cleanup, Clipboard, computed, effect, lifecycle, safeArea, Scroll, signal, Text, untracked, View } from "nsh";
 import type { JSX } from "nsh/types";
-import { ArrowLeft, Check, ClipboardList, ClipboardPaste, Crown, FlaskConical, Hammer, Info, PawPrint, ShieldCheck, Sparkles, TriangleAlert, Users } from "nsh-icon-lucide";
+import { ArrowLeft, ClipboardList, ClipboardPaste, Info, ShieldCheck, TriangleAlert } from "nsh-icon-lucide";
 import { catalogPhase, catalogStatus, syncCatalog } from "./catalog";
-import { Action, IconButton, Note, TextAction } from "./controls";
-import { age, artUrl, discardImport, duration, reviewImport, saveImport, type Review } from "./data";
+import { BuilderStrip, plural } from "./BuilderStrip";
+import { Action, Bar, IconButton, Note, TextAction } from "./controls";
+import { age, artUrl, discardImport, overview, reviewImport, saveImport, village, type Gain, type Review } from "./data";
 import { RemindersStep } from "./FirstRunScreen";
 import { Artwork, Icon } from "./Icon";
-import { colors, GUTTER, radius, type } from "./theme";
+import { Fact, Facts, Figure, SheetHead } from "./SheetHead";
+import { colors, radius, type } from "./theme";
 import { gutter } from "./layout";
 import { askPaste, pasteAsked } from "./widget";
 
@@ -16,6 +18,14 @@ const saved = signal(false);
 export const importSaved = () => saved();
 /** How much of the pasted text the screen shows. */
 const PREVIEW = 400;
+/** The progress of a village: its percentage, and its levels done and left. */
+type Levels = { percent: number; done: number; left: number };
+function levelsOf(builderBase: boolean): Levels | null {
+  const { percent, categories } = overview(builderBase) ?? { percent: null, categories: [] };
+  const sum = (of: "current" | "maximum") => categories.reduce((n, c) => n + c[of], 0);
+  return percent === null ? null : { percent, done: sum("current"), left: sum("maximum") - sum("current") };
+}
+type Before = { home: Levels | null; builder: Levels | null };
 const EMPTY = "The clipboard has no text. Copy your player data in the game first.";
 
 /**
@@ -28,6 +38,8 @@ export function ImportScreen(props: { first?: boolean; onBack: () => void; onDon
   const review = signal<Review | null>(null);
   const pasted = signal<{ start: string } | null>(null);
   const error = signal<string | null>(null);
+  /** Those before the import was saved, of the same profile. */
+  const before = signal<Before | null>(null);
   const now = signal(seconds());
   const clock = setInterval(() => now.set(seconds()), 1000);
   let left = false;
@@ -67,6 +79,7 @@ export function ImportScreen(props: { first?: boolean; onBack: () => void; onDon
     phase.set("saving");
     error.set(null);
     try {
+      before.set(untracked(() => (village()?.tag === read.tag ? { home: levelsOf(false), builder: levelsOf(true) } : null)));
       await saveImport(read.token);
       phase.set("done");
       saved.set(!props.first);
@@ -99,7 +112,12 @@ export function ImportScreen(props: { first?: boolean; onBack: () => void; onDon
       <View style={{ flex: 1, backgroundColor: colors().background, paddingTop: safeArea().top }}>
         <View style={{ minHeight: 64, flexDirection: "row", alignItems: "center", paddingLeft: gutter(640) - 12, paddingRight: gutter(640), gap: 4 }}>
           <IconButton icon={ArrowLeft} label="Back" onPress={props.onBack} />
-          <Text role="header" style={[type.headlineSmall, { flex: 1, color: colors().textHigh }]}>Import player data</Text>
+          <Text role="header" style={[type.headlineSmall, { flex: 1, color: colors().textHigh }]}>
+            {phase() === "done" ? "Import complete" : "Import player data"}
+          </Text>
+          <If when={review() && phase() === "idle"}>
+            <TextAction label="Clear" onPress={clear} />
+          </If>
         </View>
         <If when={phase() === "done" ? review() : null} else={
           <>
@@ -108,12 +126,14 @@ export function ImportScreen(props: { first?: boolean; onBack: () => void; onDon
               contentStyle={{ paddingHorizontal: gutter(640), paddingTop: 8, paddingBottom: 24, gap: 16 }}
             >
               <If when={review()}>{(read) => <ReviewCard review={read()} now={now()} />}</If>
-              <PastedCard
-                pasted={pasted()}
-                reading={phase() === "reading"}
-                problem={review() ? null : error()}
-                onClear={phase() === "idle" ? clear : undefined}
-              />
+              <If when={!review()}>
+                <PastedCard
+                  pasted={pasted()}
+                  reading={phase() === "reading"}
+                  problem={error()}
+                  onClear={phase() === "idle" ? clear : undefined}
+                />
+              </If>
               <If when={error()}>
                 {(text) => <Problem text={text()} help={pasted() !== null && !review()} />}
               </If>
@@ -143,7 +163,7 @@ export function ImportScreen(props: { first?: boolean; onBack: () => void; onDon
             </View>
           </>
         }>
-          {(read) => <Done review={read()} now={now()} onClose={props.onDone} />}
+          {(read) => <Done review={read()} before={before()} now={now()} onClose={props.onDone} />}
         </If>
       </View>
     );
@@ -234,7 +254,11 @@ function Problem(props: { text: string; help: boolean }) {
   );
 }
 
-/** Whose export it is, and what changes in the app when it is saved. */
+/** How many finished upgrades the review lists, and the end. */
+const FEW = 5;
+const MANY = 30;
+
+/** Whose export it is, and what finished since the last one. */
 function ReviewCard(props: { review: Review; now: number }) {
   const unknown = computed(() => {
     const n = props.review.unknown.length;
@@ -242,64 +266,31 @@ function ReviewCard(props: { review: Review; now: number }) {
       ? "1 item isn’t recognized yet. It’s saved and will appear after a game data update."
       : `${n} items aren’t recognized yet. They’re saved and will appear after a game data update.`;
   });
-  const heroes = computed(() => {
-    const [first, ...more] = props.review.heroes;
-    return first && `${first.name} ${first.from} → ${first.to}${more.length ? ` + ${more.length} more` : ""}`;
-  });
-  /** A builder can have company, so those are only counted. */
-  const timers = (queue: Review["timers"][number]["queue"]) => {
-    const running = props.review.timers.filter((t) => t.queue === queue && (t.endsAt === null || t.endsAt > props.now));
-    const [first] = running;
-    if (!first) return "";
-    return queue !== "builder" && running.length === 1 && first.endsAt !== null
-      ? `${first.name} ${duration(first.endsAt - props.now)}`
-      : `${running.length} running`;
-  };
+  const running = computed(() => props.review.timers.filter((t) => t.endsAt === null || t.endsAt > props.now).length);
+  /** A later export of a profile that is there: what finished can be said. */
+  const later = computed(() => !props.review.newProfile && !props.review.alreadySaved && !props.review.older && props.review.catalogReady);
   return (
-    <Card>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <Artwork url={props.review.hallArt && artUrl(props.review.hallArt)} size={56} corner={radius.lg} bare />
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text style={[type.titleLarge, { color: colors().textHigh, numberOfLines: 1 }]}>{props.review.name}</Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-            <If when={props.review.name !== props.review.tag}>
-              <Text style={[type.labelMedium, { color: colors().textLow }]}>{props.review.tag}</Text>
-            </If>
-            <If when={props.review.townHall}>
-              {(hall) => (
-                <Text
-                  style={[
-                    type.labelMedium,
-                    { color: colors().textHigh, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: colors().surface2 },
-                  ]}
-                >
-                  {`Town Hall ${hall()}`}
-                </Text>
-              )}
-            </If>
-          </View>
-          <Text style={[type.bodySmall, { color: colors().textMedium }]}>
-            {`Copied from the game ${age(props.review.exportedAt, props.now)}`}
-          </Text>
-        </View>
-      </View>
-      <View style={{ height: 1, backgroundColor: colors().outlineSubtle }} />
-      <Text role="header" style={[type.titleSmall, { color: colors().textHigh }]}>What will change</Text>
-      <Change
-        icon={Users}
-        label="Profile"
-        value={props.review.alreadySaved ? "" : props.review.newProfile ? "New profile" : `Updates ${props.review.name}`}
+    <View style={{ gap: 20 }}>
+      <SheetHead
+        name={props.review.name}
+        of={[playerHall(props.review), props.review.name !== props.review.tag && props.review.tag].filter(Boolean).join(" · ")}
+        level={null}
+        to={null}
+        detail={`Copied from the game ${age(props.review.exportedAt, props.now)}`}
+        art={props.review.hallArt}
       />
-      <Change icon={Crown} label="Heroes" value={heroes() ?? ""} />
-      <Change
-        icon={Sparkles}
-        label="Other upgrades"
-        value={props.review.others ? `${props.review.others} ${props.review.others === 1 ? "item" : "items"}` : ""}
-      />
-      <Change icon={Hammer} label="Builder timers" value={timers("builder")} />
-      <Change icon={FlaskConical} label="Lab timer" value={timers("lab")} />
-      <Change icon={PawPrint} label="Pet timer" value={timers("pet")} />
-
+      <Facts>
+        <If when={props.review.newProfile}>
+          <Fact label="Profile" value="New" spoken="New profile" />
+        </If>
+        <If when={later()}>
+          <Fact label="Finished" value={`${props.review.finished}`} spoken={`${plural(props.review.finished, "upgrade")} finished`} />
+        </If>
+        <Fact label="Running" value={`${running()}`} spoken={`${plural(running(), "upgrade")} running`} />
+      </Facts>
+      <If when={props.review.gains.length}>
+        <Gains title="Since your last import" of={props.review.gains} most={FEW} />
+      </If>
       <If when={props.review.alreadySaved}>
         <Note icon={Info} text={`You already imported this copy for ${props.review.name}.`} />
       </If>
@@ -310,20 +301,48 @@ function ReviewCard(props: { review: Review; now: number }) {
         <Note icon={Info} text={unknown()} />
       </If>
       <Each of={props.review.warnings}>{(warning) => <Note icon={TriangleAlert} text={`${warning()}.`} />}</Each>
-    </Card>
+    </View>
   );
 }
 
-/** One thing that changes; without a value it doesn't, and shows nothing. */
-function Change(props: { icon: string; label: string; value: string }) {
+const playerHall = (review: Review) => (review.townHall === null ? null : `Town Hall ${review.townHall}`);
+
+/** Finished upgrades with their new level, at most so many. */
+function Gains(props: { title: string; of: Gain[]; most: number }) {
+  const more = computed(() => props.of.length - props.most);
   return (
-    <If when={props.value}>
-      <View accessible accessibilityLabel={`${props.label}: ${props.value}`} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <Icon icon={props.icon} size={20} tone="medium" />
-        <Text style={[type.bodyMedium, { flexGrow: 1, flexShrink: 1, color: colors().textMedium }]}>{props.label}</Text>
-        <Text style={[type.titleSmall, { flexShrink: 1, color: colors().textHigh, textAlign: "right" }]}>{props.value}</Text>
-      </View>
-    </If>
+    <View>
+      <Text role="header" style={[type.titleMedium, { paddingBottom: 4, color: colors().textHigh }]}>{props.title}</Text>
+      <Each of={props.of.slice(0, props.most)}>
+        {(gain) => {
+          const name = computed(() => (gain().copies > 1 ? `${gain().name} × ${gain().copies}` : gain().name));
+          return (
+            <View
+              accessible
+              accessibilityLabel={`${name()}, level ${gain().from} to ${gain().to}`}
+              style={{ minHeight: 68, flexDirection: "row", alignItems: "center", gap: 16, paddingVertical: 6 }}
+            >
+              <Artwork url={gain().art && artUrl(gain().art!)} size={56} corner={radius.lg} bare />
+              <Text style={[type.titleMedium, { flex: 1, color: colors().textHigh }]}>{name()}</Text>
+              <Step from={`${gain().from}`} to={`${gain().to}`} />
+            </View>
+          );
+        }}
+      </Each>
+      <If when={more() > 0}>
+        <Text style={[type.bodyMedium, { paddingTop: 8, color: colors().textMedium }]}>{`And ${more()} more`}</Text>
+      </If>
+    </View>
+  );
+}
+
+/** "84 → 85", the new one stronger; without `from` it alone. */
+function Step(props: { from: string | null; to: string }) {
+  return (
+    <Text style={[type.numeralMedium, { fontWeight: 400, color: colors().textMedium }]}>
+      {props.from === null ? "" : `${props.from} → `}
+      <Text style={{ fontWeight: 600, color: colors().textHigh }}>{props.to}</Text>
+    </Text>
   );
 }
 
@@ -345,32 +364,80 @@ function GameData() {
   );
 }
 
-function Done(props: { review: Review; now: number; onClose: () => void }) {
-  const running = computed(() => props.review.timers.filter((t) => t.endsAt !== null && t.endsAt > props.now).length);
+/** What the import added up to: the greatest upgrade, else the player's hall, then the progress and the rest. */
+function Done(props: { review: Review; before: Before | null; now: number; onClose: () => void }) {
+  const best = computed(() => props.review.gains[0] ?? null);
+  const rest = computed(() => props.review.gains.slice(1));
+  /** The village it is about: the Builder Base only when nothing finished in the other. */
+  const builder = computed(() => best() !== null && props.review.gains.every((g) => g.builder));
+  const levels = computed(() => (props.review.older ? null : levelsOf(builder())));
+  const before = computed(() => props.before?.[builder() ? "builder" : "home"] ?? null);
+  /** Only when it went up: a new hall allows more levels, which makes it less. */
+  const from = computed(() => {
+    const [old, percent] = [before()?.percent, levels()?.percent ?? 0];
+    return old !== undefined && old < percent ? `${old}%` : null;
+  });
+  /** Most imports move the percentage too little to see, so the levels are counted as well. */
+  const counted = computed(() => {
+    const { done, left } = levels() ?? { done: 0, left: 0 };
+    const gained = before() ? done - before()!.done : 0;
+    return [gained > 0 && `${plural(gained, "level")} gained`, left ? `${plural(left, "level")} left` : "All at the maximum"].filter(Boolean).join(" · ");
+  });
   const text = computed(() => {
-    const hall = props.review.townHall === null ? "" : ` · Town Hall ${props.review.townHall}`;
-    const parts = running() ? [running() === 1 ? "1 timer is running" : `${running()} timers are running`] : [];
-    const ended = props.review.timers.filter((t) => t.endsAt !== null && t.endsAt <= props.now);
-    if (ended.length) parts.push(ended.length === 1 ? `${ended[0].name} is ready` : `${ended.length} upgrades are ready`);
-    return `${props.review.name}${hall} is up to date.${parts.length ? ` ${parts.join(" and ")}.` : ""}`;
+    if (props.review.older) return "Added to its history. You already have a newer import of this profile.";
+    if (props.review.newProfile || !props.review.catalogReady) return playerHall(props.review);
+    return "Nothing finished since your last import";
   });
   return (
-    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 16, paddingVertical: GUTTER, paddingHorizontal: gutter(640) }}>
-      <View
-        style={{
-          width: 96,
-          height: 96,
-          alignItems: "center",
-          justifyContent: "center",
-          borderRadius: radius.xl,
-          backgroundColor: colors().readyContainer,
-        }}
-      >
-        <Icon icon={Check} size={48} tone="ready" />
+    <View style={{ flex: 1 }}>
+      <Scroll style={{ flex: 1 }} contentStyle={{ paddingHorizontal: gutter(640), paddingTop: 8, paddingBottom: 24, gap: 28 }}>
+        <View style={{ alignItems: "center", gap: 4 }}>
+          <Figure art={best() ? best()!.art : props.review.hallArt} size={212} />
+          <If
+            when={best()}
+            else={
+              <>
+                <Text style={[type.headlineSmall, { marginTop: 8, textAlign: "center", color: colors().textHigh }]}>{props.review.name}</Text>
+                <If when={text()}>
+                  {(t) => <Text style={[type.bodyMedium, { textAlign: "center", color: colors().textMedium }]}>{t()}</Text>}
+                </If>
+              </>
+            }
+          >
+            {(gain) => (
+              <View accessible accessibilityLabel={`${gain().name}, level ${gain().from} to ${gain().to}`} style={{ alignItems: "center" }}>
+                <Text style={[type.titleMedium, { marginTop: 8, textAlign: "center", color: colors().textMedium }]}>
+                  {gain().copies > 1 ? `${gain().name} × ${gain().copies}` : gain().name}
+                </Text>
+                <Text maxFontSizeMultiplier={1.3} style={[type.displaySmall, { fontSize: 48, lineHeight: 56, fontWeight: 400, color: colors().textHigh }]}>
+                  {`${gain().from} → ${gain().to}`}
+                </Text>
+              </View>
+            )}
+          </If>
+        </View>
+        <If when={levels()}>
+          {(of) => (
+            <View accessible accessibilityLabel={`${of().percent}% of all levels done${from() ? `, ${from()} before` : ""}. ${counted()}`} style={{ gap: 8 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                <Text style={[type.titleMedium, { flex: 1, color: colors().textHigh }]}>{builder() ? "Builder Base levels" : "All levels"}</Text>
+                <Step from={from()} to={`${of().percent}%`} />
+              </View>
+              <Bar percent={of().percent} color={colors().ready} height={8} moves />
+              <Text style={[type.bodySmall, { color: colors().textMedium }]}>{counted()}</Text>
+            </View>
+          )}
+        </If>
+        <If when={rest().length}>
+          <Gains title="Also finished" of={rest()} most={MANY} />
+        </If>
+      </Scroll>
+      <View style={{ gap: 8, paddingHorizontal: gutter(640), paddingTop: 4, paddingBottom: 16 + safeArea().bottom }}>
+        <If when={props.review.older ? null : overview(builder())?.builders}>
+          {(builders) => <BuilderStrip builders={builders()} now={props.now} />}
+        </If>
+        <Action label="Go to overview" primary onPress={props.onClose} />
       </View>
-      <Text role="header" style={[type.headlineSmall, { color: colors().textHigh }]}>Import complete</Text>
-      <Text style={[type.bodyMedium, { color: colors().textMedium, textAlign: "center" }]}>{text()}</Text>
-      <Action label="Go to overview" primary onPress={props.onClose} />
     </View>
   );
 }

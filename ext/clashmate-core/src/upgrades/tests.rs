@@ -173,7 +173,7 @@ fn an_import_is_reviewed_then_saved_once() {
     assert_eq!(dir.count("imports"), 0);
     assert_eq!((&read["tag"], &read["name"], &read["newProfile"]), (&json!("#P0Y8"), &json!("#P0Y8"), &json!(true)));
     assert_eq!((&read["townHall"], &read["hallArt"]), (&json!(14), &json!("town_hall/level_14.webp")));
-    assert_eq!((&read["heroes"], &read["others"], &read["timers"][0]["queue"]), (&json!([]), &json!(0), &json!("builder")));
+    assert_eq!((&read["gains"], &read["finished"], &read["timers"][0]["queue"]), (&json!([]), &json!(0), &json!("builder")));
     assert_eq!(read["timers"][0]["name"], "Cannon");
     assert_eq!(read["timers"][0]["endsAt"], export["timestamp"].as_i64().unwrap() + 7200);
     assert_eq!(read["unknown"], json!([{ "type": "building", "dataId": 1000999 }]));
@@ -207,12 +207,36 @@ fn a_review_says_which_levels_the_export_raises() {
     let review = |e: Value| -> Value { serde_json::from_str(&review(&dir.d(), e.to_string()).unwrap()).unwrap() };
     dir.import(&at(9, 1, 1, 1));
     let read = review(at(2, 3, 2, 1));
-    assert_eq!((&read["heroes"], &read["others"]), (&json!([{ "name": "Archer Queen", "from": 1, "to": 3 }]), &json!(1)));
+    let gains = |read: &Value| -> Vec<String> {
+        let gain = |g: &Value| format!("{} {}>{} x{} {}", g["name"].as_str().unwrap(), g["from"], g["to"], g["copies"], g["builder"]);
+        read["gains"].as_array().unwrap().iter().map(gain).collect()
+    };
+    // The hero first; both cannons went up together.
+    assert_eq!(gains(&read), ["Archer Queen 1>3 x1 false", "Cannon 1>2 x2 false"]);
+    assert_eq!(read["finished"], 3);
+    assert!(read["gains"][1]["art"].as_str().unwrap().ends_with("level_2.webp"), "{read}");
     assert_eq!(read["timers"][0]["queue"], "lab");
     // An older one goes into the history and raises nothing on screen, and neither does the same.
     for e in [at(20, 4, 4, 2), at(9, 1, 1, 1)] {
         let read = review(e);
-        assert_eq!((&read["heroes"], &read["others"]), (&json!([]), &json!(0)));
+        assert_eq!((&read["gains"], &read["finished"]), (&json!([]), &json!(0)));
+    }
+    // A hall comes before a hero, and walls count as one.
+    let mut more = at(1, 2, 1, 1);
+    more["buildings"] = json!([{ "data": 1000001, "lvl": 15 }, { "data": 1000008, "lvl": 1 }, { "data": 1000008, "lvl": 1 }]);
+    more["buildings2"] = json!([{ "data": 1000034, "lvl": 9 }]);
+    let read = review(more);
+    assert_eq!(gains(&read), ["Town Hall 14>15 x1 false", "Archer Queen 1>2 x1 false"]);
+    let walls = |level: i64| json!([{ "data": 1000001, "lvl": 14 }, { "data": 1000010, "lvl": level, "cnt": 40 }]);
+    for (hours, level) in [(5, 1), (3, 2)] {
+        let mut e = at(hours, 1, 1, 1);
+        e["buildings"] = walls(level);
+        if hours == 5 {
+            dir.import(&e);
+        } else {
+            let read = review(e);
+            assert_eq!((gains(&read), &read["finished"]), (vec!["Wall 1>2 x40 false".to_owned()], &json!(1)));
+        }
     }
 }
 

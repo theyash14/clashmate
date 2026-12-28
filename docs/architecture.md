@@ -17,7 +17,7 @@ src/                         the screens, their rows and sheets, and access to d
   controls.tsx, sheet.tsx    shared controls
   FocusCard.tsx              the one large card of a page
   Glow.tsx                   the light behind a figure without a card: the league, the heroes, the next timer, an upgrade's sheet
-  SheetHead.tsx              the top of an upgrade's or timer's sheet: name, level, picture and facts
+  SheetHead.tsx              the top of an upgrade's or timer's sheet and of an import: name, level, picture and facts
   ProgressChart.tsx          the progress of the Overview: its ring and the rows that name the parts
   GlassRing.tsx              draws that ring on a canvas, as parts of lit and dim glass
   CollapsingHeader.tsx, RefreshIndicator.tsx  a header that folds away; pull to refresh (both after shadcn-nsh, MIT)
