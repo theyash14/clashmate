@@ -140,17 +140,18 @@ export function TimersScreen(props: { builderBase: Signal<boolean>; onImport: ()
 const levels = (timer: Timer) => (timer.from === null ? "" : `Level ${timer.from} → ${timer.to}`);
 
 /** The next upgrade to finish: its time, what it is and when it is done. */
-function Next(props: { timer: Timer; now: number; onOpen: () => void }) {
+export function Next(props: { timer: Timer; now: number; onOpen?: () => void }) {
   const done = computed(() => {
     const day = comingDay(props.timer.endsAt, props.now);
     return `Done ${/^To/.test(day) ? day.toLowerCase() : day} at ${moment(props.timer.endsAt).time}`;
   });
   return (
     <View
-      role="button"
+      accessible
+      role={props.onOpen ? "button" : undefined}
       accessibilityLabel={`Next to finish: ${spokenTimer(props.timer, props.now)}. ${done()}`}
-      onPress={props.onOpen}
-      android={ripple()}
+      onPress={() => props.onOpen?.()}
+      android={ripple(props.onOpen !== undefined)}
       style={[pressRow, { gap: 12, paddingVertical: 8 }]}
     >
       <View style={{ flexDirection: largeText() ? "column-reverse" : "row", alignItems: largeText() ? "stretch" : "center" }}>

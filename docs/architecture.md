@@ -15,6 +15,7 @@ src/                         the screens, their rows and sheets, and access to d
   place.ts                   the page and filters shown, to reopen them after Android closed the app
   arrange.tsx                sorting and filtering
   controls.tsx, sheet.tsx    shared controls
+  FirstRunScreen.tsx         the first start: the welcome, how to copy the export, and the reminders after the first import
   FocusCard.tsx              the one large card of a page
   SheetHead.tsx              the top of an upgrade's or timer's sheet and of an import: name, level, picture and facts
   ProgressChart.tsx          the progress of the Overview: its ring and the rows that name the parts
