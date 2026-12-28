@@ -78,6 +78,17 @@ test("shows the missing-image icon for artwork that fails", async () => {
   expect(app.shows("Defenses")).toBe(true);
 });
 
+test("a hero without its figure shows its icon, and without both the missing-image icon", async () => {
+  await save({ timestamp: now() - 30, buildings: [{ data: 1000001, lvl: 14 }], heroes: [{ data: 28000000, lvl: 2 }, { data: 28000001, lvl: 3 }] });
+  const app = await upgrades();
+  await app.press("label:Heroes page");
+  expect(app.count("id:hero-figure")).toBe(2);
+  await app.failImages("https://assets.clashk.ing/*/portrait.webp");
+  expect([app.count("id:hero-figure"), app.count("id:hero-icon")]).toEqual([0, 2]);
+  await app.failImages("https://assets.clashk.ing/*");
+  expect(app.count("id:hero-icon")).toBe(2);
+});
+
 test("a cost names its resource, also without the artwork", async () => {
   const app = await upgrades();
   const label = () => app.accessibility()?.children.length && JSON.stringify(app.accessibility());
@@ -141,7 +152,7 @@ test("sorts, filters, shows the queues and walls, and takes a started timer back
   await app.press("label:Sort and filter");
   await app.press("Reset");
   await app.press("Apply");
-  expect(app.shows("In progress")).toBe(true);
+  expect(app.shows("Next to finish")).toBe(true);
   await app.press("label:Upgrades page");
   await app.press("label:Sort and filter");
   await app.press("Reset");
@@ -191,7 +202,7 @@ test("sorts, filters, shows the queues and walls, and takes a started timer back
     await app.press("start-timer");
   }
   await app.press("label:Heroes page");
-  await app.press("label:Archer Queen, level 3. Upgrade available");
+  await app.press("label:Archer Queen, level 3. 1 level left");
   await app.press("Start timer");
   await app.press("start-timer");
   await app.waitFor("Timer started for Archer Queen");

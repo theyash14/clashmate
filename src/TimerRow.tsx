@@ -5,19 +5,20 @@ import { colors, pressRow, radius, ripple, type } from "./theme";
 import { largeText } from "./layout";
 import { Progress, TimeText } from "./UpgradeRow";
 
+/** What a screen reader says for a timer. */
+export function spokenTimer({ title, from, to, endsAt }: Timer, now: number): string {
+  const levels = from === null ? "" : `, level ${from} to ${to}`;
+  return `${title}${levels}, ${endsAt > now ? `${spokenDuration(endsAt - now)} left` : "ready"}`;
+}
+
 /** One timer of a card; with `onOpen` it also shows how far the upgrade is. */
 export function TimerRow(props: { timer: Timer; now: number; onOpen?: () => void }) {
   const running = computed(() => props.timer.endsAt > props.now);
-  const spoken = computed(() => {
-    const { title, from, to, endsAt } = props.timer;
-    const levels = from === null ? "" : `, level ${from} to ${to}`;
-    return `${title}${levels}, ${running() ? `${spokenDuration(endsAt - props.now)} left` : "ready"}`;
-  });
   return (
     <View
       accessible
       role={props.onOpen ? "button" : undefined}
-      accessibilityLabel={spoken()}
+      accessibilityLabel={spokenTimer(props.timer, props.now)}
       onPress={() => props.onOpen?.()}
       android={ripple(props.onOpen !== undefined)}
       style={[

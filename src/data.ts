@@ -334,6 +334,9 @@ const OWN_ART: Record<string, string> = {
 };
 export const artUrl = (path: string) => OWN_ART[path] ?? ASSETS + path;
 
+/** A hero's whole figure, where the server has one beside the icon. */
+export const figureUrl = (path: string) => artUrl(path.replace(/\/icon\.webp$/, "/portrait.webp"));
+
 /** "99,999", then "350.5K" and "1.5M", as in ClashMate. */
 export function amount(n: number): string {
   if (n < 100_000) return String(n).replace(/\B(?=(\d{3})+$)/g, ",");
@@ -381,6 +384,18 @@ export function dayTitle(at: number, now: number): string {
   const { weekday, day: date } = moment(at);
   const year = new Date(at * 1000).getFullYear();
   return `${weekday}, ${date}${year === new Date(now * 1000).getFullYear() ? "" : ` ${year}`}`;
+}
+
+/** The day something ends: "Today", "Tomorrow", then "Fri, 1 Jan". No upgrade takes long enough to need the year. */
+export function comingDay(at: number, now: number): string {
+  const days = (seconds: number, on = 0) => {
+    const d = new Date(seconds * 1000);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + on).getTime();
+  };
+  if (days(at) === days(now)) return "Today";
+  if (days(at) === days(now, 1)) return "Tomorrow";
+  const { weekday, day } = moment(at);
+  return `${weekday}, ${day}`;
 }
 
 /** "Wed", "23 Dec" and "15:36" in the device's time zone. */

@@ -180,7 +180,7 @@ test("shows heroes as cards and equipment with its ores, for each village", asyn
   await app.press("label:Heroes progress, 55%, 5 of 9 levels. 1 running");
   await app.waitFor("Barbarian King");
   expect(app.shows("→ 3")).toBe(true);
-  expect(app.shows("Upgrade available")).toBe(true);
+  expect(app.shows("1 level left")).toBe(true);
   expect(app.shows("2 → 3 / 3")).toBe(true);
   expect(app.shows("3,000")).toBe(true);
   expect(app.shows("Max")).toBe(true);
@@ -194,12 +194,12 @@ test("shows heroes as cards and equipment with its ores, for each village", asyn
   await app.back();
 
   // A hero's timer starts and stops here.
-  await app.press("label:Archer Queen, level 3. Upgrade available");
+  await app.press("label:Archer Queen, level 3. 1 level left");
   await app.press("Start timer");
   await app.press("start-timer");
   await app.press("text:Archer Queen >> nth=0");
   await app.press("Remove timer");
-  await app.waitFor("Upgrade available");
+  await app.waitFor("1 level left");
 
   await app.press("Builder Base");
   await app.waitFor("Battle Machine");
@@ -244,13 +244,13 @@ test("shows timers with their sheet, and starts one with the time left", async (
   await app.clear("label:Time left, minutes");
   await app.type("label:Time left, minutes", "90");
   await app.press("start-timer");
-  await app.waitFor("In progress");
+  await app.waitFor("Next to finish");
   await app.press("text:Archer Queen >> nth=0");
   await app.waitFor("Progress");
   expect(app.shows("50%")).toBe(true);
   await app.press("Remove timer");
   await app.waitFor("Ready");
-  expect(app.shows("In progress")).toBe(false);
+  expect(app.shows("Next to finish")).toBe(false);
 
   await app.press("Builder Base");
   await app.press("text:Battle Machine");

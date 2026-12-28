@@ -101,7 +101,7 @@ test("a tap on a timer leaves a saved import, but not a review", async () => {
   await app.press("Import to #P0Y8");
   await app.waitFor("Import complete");
   await app.openWithUrl("clashmate://timers");
-  await app.waitUntil(() => !app.shows("Import complete") && app.shows("In progress"));
+  await app.waitUntil(() => !app.shows("Import complete") && app.shows("Next to finish"));
 });
 
 test("the paste button can start the app, and waits until the clipboard may be read", async () => {

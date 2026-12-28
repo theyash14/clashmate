@@ -1,6 +1,7 @@
 // What happens as time passes, on a clock that only the test moves. The Rust side reads the system's clock, so
 // each test starts at the present and moves little.
 import { beforeEach, expect, open, test } from "nsh/test";
+import { moment } from "../src/data";
 import { dir, fresh, now, offline, save } from "./testing";
 import { Reminders } from "clashmate-core";
 
@@ -22,20 +23,20 @@ test("Undo is offered for eight seconds, and the timer stays after them", async 
   await app.clock!.runFor(1500);
   expect(app.shows("Undo")).toBe(false);
   await app.press("label:Timers page");
-  expect(app.shows("In progress")).toBe(true);
+  expect(app.shows("Next to finish")).toBe(true);
 });
 
 test("a timer counts down and becomes ready while its page is open", async () => {
   await save({ timestamp: now() - 60, buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3, timer: 180 }] });
   const app = await start();
   await app.press("label:Timers page");
-  expect(app.shows("In progress")).toBe(true);
+  expect(app.shows("Next to finish")).toBe(true);
   const before = app.texts();
   await app.clock!.runFor(65_000);
-  expect(app.shows("In progress")).toBe(true);
+  expect(app.shows("Next to finish")).toBe(true);
   expect(app.texts()).not.toEqual(before);
   await app.clock!.runFor(60_000);
-  expect(app.shows("In progress")).toBe(false);
+  expect(app.shows("Next to finish")).toBe(false);
   expect(app.shows("Ready")).toBe(true);
 });
 
@@ -97,11 +98,11 @@ test("a reminder opens the timers of its village, and another link opens nothing
   await app.openWithUrl(`clashmate://timers/${id}`);
   await app.waitFor("Double Cannon");
   expect(app.shows("Builder free")).toBe(false);
-  expect(app.shows("In progress")).toBe(true);
+  expect(app.shows("Next to finish")).toBe(true);
   // One that is gone still opens the page.
   await app.press("label:Heroes page");
   await app.openWithUrl("clashmate://timers/999");
-  await app.waitFor("In progress");
+  await app.waitFor("Next to finish");
 });
 
 test("the Overview keeps what has finished apart from what still runs", async () => {
@@ -116,4 +117,23 @@ test("the Overview keeps what has finished apart from what still runs", async ()
   const later = await start();
   await later.waitFor("Also running");
   expect(later.shows("Also finished")).toBe(false);
+});
+
+test("after the next to finish, the timers stand under the day they end", async () => {
+  const cannon = (timer: number) => ({ data: 1000008, lvl: 3, timer });
+  // Well inside each day, whatever the time of the test.
+  const midnight = new Date(now() * 1000);
+  const noon = (days: number) => new Date(midnight.getFullYear(), midnight.getMonth(), midnight.getDate() + days, 12).getTime() / 1000 - now();
+  await save({ timestamp: now(), buildings: [{ data: 1000001, lvl: 14 }, cannon(60), cannon(noon(1)), cannon(noon(1) + 3600), cannon(noon(3))] });
+  const app = await start();
+  await app.press("label:Timers page");
+  const { weekday, day } = moment(now() + noon(3));
+  const later = app.texts().slice(app.texts().indexOf("After that"));
+  expect(later.filter((t) => ["Tomorrow", "12:00", "13:00", `${weekday}, ${day}`].includes(t))).toEqual(["Tomorrow", "12:00", "13:00", `${weekday}, ${day}`, "12:00"]);
+  // By name there is one plain list.
+  await app.press("label:Sort and filter");
+  await app.press("label:Name");
+  await app.press("Apply");
+  expect(app.shows("In progress")).toBe(true);
+  expect(app.shows("After that")).toBe(false);
 });

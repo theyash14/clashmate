@@ -71,6 +71,9 @@ test("the bars on Timers have one length, whatever the time beside them", async 
   });
   const app = await start({ width: 390 });
   await app.press("label:Timers page");
+  await app.press("label:Sort and filter");
+  await app.press("label:Name");
+  await app.press("Apply");
   const [first, second] = [0, 1].map((i) => app.layout(`id:timer-bar >> nth=${i}`)!);
   expect(first.width > 200 && first.width === second.width && first.x === second.x).toBe(true);
 });
