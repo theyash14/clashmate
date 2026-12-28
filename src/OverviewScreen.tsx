@@ -400,10 +400,14 @@ function Poster(props: { stats: NonNullable<Overview["stats"]> }) {
       </View>
       <If when={props.stats.clan}>
         {(clan) => (
-          <View accessible style={{ flexDirection: largeText() ? "column" : "row", alignItems: largeText() ? "stretch" : "baseline", justifyContent: "space-between", columnGap: 12 }}>
+          <View accessible style={{ flexDirection: largeText() ? "column" : "row", alignItems: largeText() ? "stretch" : "center", justifyContent: "space-between", columnGap: 12 }}>
             <Text style={[type.titleMedium, { flexShrink: 1, color: colors().textHigh }]}>{clan()}</Text>
             <If when={props.stats.warOptedIn !== null}>
-              <Text style={[type.bodyMedium, { color: colors().textMedium }]}>{`Opted ${props.stats.warOptedIn ? "in to" : "out of"} clan war`}</Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                {/* The game's green or red swords. */}
+                <ResourceIcon url={artUrl(`bot/icons/opt_${props.stats.warOptedIn ? "in" : "out"}.png`)} size={22} />
+                <Text style={[type.bodyMedium, { flexShrink: 1, color: colors().textMedium }]}>{`Opted ${props.stats.warOptedIn ? "in to" : "out of"} clan war`}</Text>
+              </View>
             </If>
           </View>
         )}
