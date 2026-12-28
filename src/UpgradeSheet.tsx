@@ -67,6 +67,8 @@ const running = (u: Upgrade): RunningTimer => ({
 function Details(props: { item: Upgrade; onStart: () => void }) {
   const path = computed(() => levelsAfter(props.item));
   const max = computed(() => props.item.state === "max");
+  /** The levels up to the maximum that the list below has no room for. */
+  const more = computed(() => (props.item.hallMax ?? 0) - (path().at(-1)?.level ?? 0));
   const workTime = computed(() => (props.item.worker ? `${props.item.worker} time` : "Time"));
   return (
     <>
@@ -133,6 +135,11 @@ function Details(props: { item: Upgrade; onStart: () => void }) {
               </View>
             )}
           </Each>
+          <If when={more() > 0}>
+            <Text style={[type.bodyMedium, { paddingLeft: MARK + 16, paddingTop: 4, color: colors().textMedium }]}>
+              {`And ${more()} more, up to level ${props.item.hallMax}`}
+            </Text>
+          </If>
         </View>
       </If>
     </>

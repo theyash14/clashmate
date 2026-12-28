@@ -265,8 +265,8 @@ function ReviewCard(props: { review: Review; now: number }) {
   const unknown = computed(() => {
     const n = props.review.unknown.length;
     return n === 1
-      ? "1 item isn’t recognized yet. It’s saved and will appear after a game data update."
-      : `${n} items aren’t recognized yet. They’re saved and will appear after a game data update.`;
+      ? "1 item isn’t in the game data. It’s saved, but not shown."
+      : `${n} items aren’t in the game data. They’re saved, but not shown.`;
   });
   const running = computed(() => props.review.timers.filter((t) => t.endsAt === null || t.endsAt > props.now).length);
   /** A later export of a profile that is there: what finished can be said. */

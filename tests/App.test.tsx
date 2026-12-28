@@ -275,6 +275,21 @@ test("scrolling reuses the rows: the work stays the same however far it goes", a
   expect((await work()) + (await work())).toBeLessThan(500);
 });
 
+test("the next levels say how many more there are than they show", async () => {
+  const cannon = catalog.items.find((i) => i.name === "Cannon")!;
+  const levels = Array.from({ length: 10 }, (_, n) => ({ ...cannon.levels[0]!, level: n + 1 }));
+  await fresh({ ...catalog, items: [...catalog.items, { ...cannon, dataId: 1500000, catalogId: "made-up:tower", name: "Tower", levels }] });
+  await save({ timestamp: now() - 30, buildings: [{ data: 1000001, lvl: 14 }, { data: 1500000, lvl: 1 }, { data: 1500000, lvl: 5 }] });
+  const app = await upgrades();
+  await app.press("Tower #2");
+  await app.waitFor("Level 6");
+  expect(app.shows("And 4 more, up to level 10")).toBe(true);
+  await app.back();
+  await app.press("Tower #1");
+  await app.waitFor("Level 10");
+  expect(app.count("text:And 0 more, up to level 10")).toBe(0);
+});
+
 test("what the game data lacks is counted in its own village only", async () => {
   await save({
     timestamp: now() - 30,
@@ -282,7 +297,7 @@ test("what the game data lacks is counted in its own village only", async () => 
     buildings2: [{ data: 1000034, lvl: 9 }, { data: 1000040, lvl: 1 }, { data: 1000998, lvl: 1 }, { data: 1000997, lvl: 1 }],
   });
   const app = await upgrades();
-  await app.waitFor("1 item will appear after a game data update.");
+  await app.waitFor("Home Village: 1 item isn’t in the game data, so this page leaves it out.");
   await app.press("Builder Base");
-  await app.waitFor("2 items will appear after a game data update.");
+  await app.waitFor("Builder Base: 2 items aren’t in the game data, so this page leaves them out.");
 });

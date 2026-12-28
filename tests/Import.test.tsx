@@ -44,7 +44,7 @@ test("reviews, saves and shows an import with its hall, locks and timers", async
   await app.press("Paste from clipboard");
   await app.waitFor("Copied 1 hour ago");
   expect([app.count("label:New profile"), app.count("label:1 upgrade running")]).toEqual([1, 1]);
-  expect(app.shows("1 item isn’t recognized yet. It’s saved and will appear after a game data update.")).toBe(true);
+  expect(app.shows("1 item isn’t in the game data. It’s saved, but not shown.")).toBe(true);
   await app.press("Add profile");
   await app.waitFor("Import complete");
   // Nothing to compare with: the hall and the progress.
@@ -71,7 +71,7 @@ test("reviews, saves and shows an import with its hall, locks and timers", async
   await app.press("Home Village");
   await app.press("Details");
   await app.waitFor("Cannon #1");
-  expect(app.shows("1 item will appear after a game data update.")).toBe(true);
+  expect(app.shows("Home Village: 1 item isn’t in the game data, so this page leaves it out.")).toBe(true);
 
   // An imported timer cannot be removed here, a timer started here can.
   await app.press("Cannon #1");

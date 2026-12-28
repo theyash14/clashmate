@@ -245,7 +245,7 @@ export function UpgradesScreen(props: {
                 {(n) => (
                   <Note
                     icon={Info}
-                    text={n() === 1 ? "1 item will appear after a game data update." : `${n()} items will appear after a game data update.`}
+                    text={`${builderBase() ? "Builder Base" : "Home Village"}: ${n() === 1 ? "1 item isn’t" : `${n()} items aren’t`} in the game data, so this page leaves ${n() === 1 ? "it" : "them"} out.`}
                   />
                 )}
               </If>
