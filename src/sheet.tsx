@@ -1,5 +1,6 @@
 import { cleanup, computed, signal } from "nsh";
 import { changed, overview, type Upgrade } from "./data";
+import { smoothly } from "./motion";
 import { removed, started } from "./Snackbar";
 import { UpgradeSheet } from "./UpgradeSheet";
 
@@ -43,7 +44,7 @@ export function createSheet(rows: () => Upgrade[], page: { builderBase: () => bo
         starting={starting()}
         builders={builders()}
         onClose={() => shown.set(false)}
-        onStarting={() => starting.set(true)}
+        onStarting={() => smoothly(() => starting.set(true))}
         onStart={(u, left, remind) => {
           shown.set(false);
           started(u, left, remind);

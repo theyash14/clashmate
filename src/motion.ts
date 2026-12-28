@@ -1,4 +1,4 @@
-import { createAnimatedValue, effect, reduceMotion, untracked, type AnimatedValue } from "nsh";
+import { createAnimatedValue, effect, LayoutAnimation, reduceMotion, untracked, type AnimatedValue } from "nsh";
 
 /** How everything moves: fast at first, then settling, without going past its end. */
 export const SETTLE = [0.2, 0, 0, 1] as [number, number, number, number];
@@ -17,4 +17,17 @@ export function createFade(of: () => unknown): AnimatedValue {
     shown.timing(1, { duration: 220, easing: "easeOut" });
   });
   return shown;
+}
+
+/** Makes a change that adds, removes or moves views: what comes fades in, what goes fades out, and the rest slides to its place. */
+export function smoothly(change: () => void) {
+  if (!untracked(reduceMotion)) {
+    LayoutAnimation.configureNext({
+      duration: 240,
+      create: { type: "easeOut", property: "opacity", delay: 80, duration: 160 },
+      update: { type: "bezier", bezier: SETTLE },
+      delete: { type: "easeOut", property: "opacity", duration: 80 },
+    });
+  }
+  change();
 }
