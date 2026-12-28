@@ -42,6 +42,7 @@ impl Pending {
 
 /// The levels an item gains, as many copies of it together.
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Gain {
     name: String,
     from: i64,
@@ -49,6 +50,8 @@ pub struct Gain {
     copies: i64,
     /// Its artwork at the new level.
     art: Option<String>,
+    /// Its artwork at the old level, which turns into the new one.
+    old_art: Option<String>,
     builder: bool,
     #[serde(skip)]
     wall: bool,
@@ -117,8 +120,10 @@ fn gains(conn: &Connection, since: i64, import: &Import) -> rusqlite::Result<Vec
     let mut item = conn.prepare(
         "SELECT i.name, coalesce(l.asset_path, i.asset_path), i.village, i.catalog_id LIKE '%:wall',
                 CASE WHEN i.data_id IN (?4, ?5) THEN 0 WHEN lower(i.type) = 'hero' THEN 1 ELSE 2 END,
-                coalesce((SELECT sum(seconds) FROM catalog_levels WHERE data_id = ?1 AND level > ?2 AND level <= ?3), 0)
+                coalesce((SELECT sum(seconds) FROM catalog_levels WHERE data_id = ?1 AND level > ?2 AND level <= ?3), 0),
+                coalesce(o.asset_path, i.asset_path)
          FROM catalog_items i LEFT JOIN catalog_levels l ON l.data_id = i.data_id AND l.level = ?3
+              LEFT JOIN catalog_levels o ON o.data_id = i.data_id AND o.level = ?2
          WHERE i.data_id = ?1",
     )?;
     let halls = (crate::import::TOWN_HALL, crate::import::BUILDER_HALL);
@@ -126,7 +131,7 @@ fn gains(conn: &Connection, since: i64, import: &Import) -> rusqlite::Result<Vec
     for (id, from, to, copies) in history::gains(conn, since, &import.entities)? {
         let gain = item.query_row(params![id, from, to, halls.0, halls.1], |r| {
             let builder = is_builder(&r.get::<_, String>(2)?);
-            let gain = Gain { name: r.get(0)?, from, to, copies, art: r.get(1)?, builder, wall: r.get(3)? };
+            let gain = Gain { name: r.get(0)?, from, to, copies, art: r.get(1)?, old_art: r.get(6)?, builder, wall: r.get(3)? };
             Ok(((r.get(4)?, -r.get::<_, i64>(5)?), gain))
         });
         gains.extend(gain.optional()?);

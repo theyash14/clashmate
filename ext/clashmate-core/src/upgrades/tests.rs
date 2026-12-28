@@ -215,6 +215,8 @@ fn a_review_says_which_levels_the_export_raises() {
     assert_eq!(gains(&read), ["Archer Queen 1>3 x1 false", "Cannon 1>2 x2 false"]);
     assert_eq!(read["finished"], 3);
     assert!(read["gains"][1]["art"].as_str().unwrap().ends_with("level_2.webp"), "{read}");
+    // The old picture too, which turns into the new one.
+    assert!(read["gains"][1]["oldArt"].as_str().unwrap().ends_with("level_1.webp"), "{read}");
     assert_eq!(read["timers"][0]["queue"], "lab");
     // An older one goes into the history and raises nothing on screen, and neither does the same.
     for e in [at(20, 4, 4, 2), at(9, 1, 1, 1)] {

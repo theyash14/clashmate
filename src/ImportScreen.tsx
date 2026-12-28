@@ -1,4 +1,4 @@
-import { cleanup, Clipboard, computed, effect, lifecycle, safeArea, Scroll, signal, Text, untracked, View } from "nsh";
+import { cleanup, Clipboard, computed, createAnimatedValue, effect, lifecycle, reduceMotion, safeArea, Scroll, signal, Text, untracked, View } from "nsh";
 import type { JSX } from "nsh/types";
 import { ArrowLeft, ClipboardList, ClipboardPaste, Info, ShieldCheck, TriangleAlert } from "nsh-icon-lucide";
 import { catalogPhase, catalogStatus, syncCatalog } from "./catalog";
@@ -8,6 +8,7 @@ import { age, artUrl, discardImport, overview, reviewImport, saveImport, village
 import { RemindersStep } from "./FirstRunScreen";
 import { Artwork, Icon } from "./Icon";
 import { Fact, Facts, Figure, SheetHead } from "./SheetHead";
+import { SETTLE } from "./motion";
 import { colors, radius, type } from "./theme";
 import { gutter } from "./layout";
 import { askPaste, pasteAsked } from "./widget";
@@ -366,9 +367,88 @@ function GameData() {
   );
 }
 
+/** The steps of the result, in milliseconds: the picture and level first, then the bar. */
+const CHANGE = { delay: 300, duration: 420 };
+const GROW = { delay: 480, duration: 480 };
+
+/** From 0 to 1 once, when it is made; at once when the player asked for less motion. */
+function createStep(of: { delay: number; duration: number }) {
+  const still = untracked(reduceMotion);
+  const at = createAnimatedValue(still ? 1 : 0);
+  if (!still) at.timing(1, { ...of, easing: SETTLE });
+  return at;
+}
+type Progress01 = ReturnType<typeof createStep>;
+
+/** The picture of the old level turns into that of the new one; one picture for what looks the same at both. */
+function Changing(props: { gain: Gain; at: Progress01; size: number }) {
+  const same = props.gain.oldArt === props.gain.art;
+  const range = (inputRange: number[], outputRange: number[]) => props.at.interpolate({ inputRange, outputRange });
+  return (
+    <View style={{ width: props.size, height: props.size }}>
+      <If when={!same}>
+        <View style={{ position: "absolute", opacity: range([0.45, 0.85], [1, 0]), transform: [{ scale: range([0, 1], [1, 1.06]) }] }}>
+          <Figure art={props.gain.oldArt} size={props.size} />
+        </View>
+      </If>
+      <View
+        style={{
+          opacity: same ? 1 : range([0, 0.55], [0, 1]),
+          transform: [{ scale: same ? range([0, 0.5, 1], [1, 1.05, 1]) : range([0, 1], [0.9, 1]) }],
+        }}
+      >
+        <Figure art={props.gain.art} size={props.size} />
+      </View>
+    </View>
+  );
+}
+
+const LINE = 72;
+/** The old level rolls up to the new one; only the digits that change move. */
+function Rolling(props: { from: number; to: number; at: Progress01 }) {
+  const places = (() => {
+    const length = `${props.to}`.length;
+    const [old, now] = [`${props.from}`.padStart(length, " "), `${props.to}`];
+    return [...now].map((to, i) => ({ from: old[i], to }));
+  })();
+  return (
+    <View style={{ flexDirection: "row" }}>
+      <Each of={places}>
+        {(p) => (
+          <View style={{ height: LINE, overflow: "hidden" }}>
+            <View style={{ transform: [{ translateY: p().from === p().to ? 0 : props.at.interpolate({ inputRange: [0, 1], outputRange: [0, -LINE] }) }] }}>
+              <View style={{ opacity: p().from === p().to ? 1 : props.at.interpolate({ inputRange: [0, 0.6], outputRange: [1, 0] }) }}>
+                <Digit text={p().from} />
+              </View>
+              <If when={p().from !== p().to}>
+                <View style={{ opacity: props.at.interpolate({ inputRange: [0.2, 0.9], outputRange: [0, 1] }) }}>
+                  <Digit text={p().to} />
+                </View>
+              </If>
+            </View>
+          </View>
+        )}
+      </Each>
+    </View>
+  );
+}
+function Digit(props: { text: string }) {
+  return (
+    <Text allowFontScaling={false} style={[type.displaySmall, { fontSize: 60, lineHeight: LINE, height: LINE, fontWeight: 400, color: colors().textHigh }]}>
+      {props.text}
+    </Text>
+  );
+}
+
 /** What the import added up to: the greatest upgrade, else the player's hall, then the progress and the rest. */
 function Done(props: { review: Review; before: Before | null; now: number; onClose: () => void }) {
   const best = computed(() => props.review.gains[0] ?? null);
+  const change = createStep(CHANGE);
+  /** The bar starts where it was before the import. */
+  const grown = signal(untracked(reduceMotion));
+  const growing = setTimeout(() => grown.set(true), GROW.delay);
+  cleanup(() => clearTimeout(growing));
+  const enter = createStep({ delay: 0, duration: 200 });
   const rest = computed(() => props.review.gains.slice(1));
   /** The village it is about: the Builder Base only when nothing finished in the other. */
   const builder = computed(() => best() !== null && props.review.gains.every((g) => g.builder));
@@ -391,10 +471,12 @@ function Done(props: { review: Review; before: Before | null; now: number; onClo
     return "Nothing finished since your last import";
   });
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, opacity: enter }}>
       <Scroll style={{ flex: 1 }} contentStyle={{ paddingHorizontal: gutter(640), paddingTop: 8, paddingBottom: 24, gap: 28 }}>
         <View style={{ alignItems: "center", gap: 4 }}>
-          <Figure art={best() ? best()!.art : props.review.hallArt} size={212} />
+          <If when={best()} else={<Figure art={props.review.hallArt} size={212} />}>
+            {(gain) => <Changing gain={gain()} at={change} size={212} />}
+          </If>
           <If
             when={best()}
             else={
@@ -411,9 +493,8 @@ function Done(props: { review: Review; before: Before | null; now: number; onClo
                 <Text style={[type.titleMedium, { marginTop: 8, textAlign: "center", color: colors().textMedium }]}>
                   {gain().copies > 1 ? `${gain().name} × ${gain().copies}` : gain().name}
                 </Text>
-                <Text maxFontSizeMultiplier={1.3} style={[type.displaySmall, { fontSize: 48, lineHeight: 56, fontWeight: 400, color: colors().textHigh }]}>
-                  {`${gain().from} → ${gain().to}`}
-                </Text>
+                <Rolling from={gain().from} to={gain().to} at={change} />
+                <Text style={[type.bodyMedium, { color: colors().textMedium }]}>{`Up from level ${gain().from}`}</Text>
               </View>
             )}
           </If>
@@ -425,7 +506,7 @@ function Done(props: { review: Review; before: Before | null; now: number; onClo
                 <Text style={[type.titleMedium, { flex: 1, color: colors().textHigh }]}>{builder() ? "Builder Base levels" : "All levels"}</Text>
                 <Step from={from()} to={`${of().percent}%`} />
               </View>
-              <Bar percent={of().percent} color={colors().ready} height={8} moves />
+              <Bar percent={grown() ? of().percent : (before()?.percent ?? of().percent)} color={colors().ready} height={8} moves={GROW.duration} />
               <Text style={[type.bodySmall, { color: colors().textMedium }]}>{counted()}</Text>
             </View>
           )}

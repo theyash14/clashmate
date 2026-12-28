@@ -182,6 +182,8 @@ export interface Gain {
   copies: number;
   /** Its artwork at the new level. */
   art: string | null;
+  /** Its artwork at the old level, which turns into the new one. */
+  oldArt: string | null;
   /** It is in the Builder Base. */
   builder: boolean;
 }

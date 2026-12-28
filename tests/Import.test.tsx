@@ -235,7 +235,7 @@ test("an import says what finished since the last one, and what it adds up to", 
   await app.press("Import to #P0Y8");
   await app.waitFor("Import complete");
   // The hero is the large one, the cannons follow, and the progress went up.
-  expect([app.shows("1 → 3"), app.shows("Also finished"), app.shows("Cannon × 2")]).toEqual([true, true, true]);
+  expect([app.shows("Up from level 1"), app.shows("Also finished"), app.shows("Cannon × 2")]).toEqual([true, true, true]);
   const progress = JSON.stringify(app.accessibility()).match(/(\d+)% of all levels done, (\d+)% before/)!;
   expect(Number(progress[1])).toBeGreaterThan(Number(progress[2]));
   expect(app.texts().some((t) => t.startsWith("4 levels gained · "))).toBe(true);
