@@ -5,6 +5,7 @@ import { arrangeTimers, FilterSheet, timerArrangement, TIMER_CHOICES, untouched 
 import { Action, IconButton, MoreMenu, TextAction, VillageSwitch } from "./controls";
 import { artUrl, changed, comingDay, duration, moment, overview, village, type Timer } from "./data";
 import { Artwork, Icon } from "./Icon";
+import { Figure } from "./SheetHead";
 import { removed, started } from "./Snackbar";
 import { colors, divider, pressRow, radius, ripple, type } from "./theme";
 import { largeText, low, pageBottom, pageGutter } from "./layout";
@@ -166,7 +167,7 @@ export function Next(props: { timer: Timer; now: number; onOpen?: () => void }) 
           </If>
         </View>
         <View style={{ width: 136, height: 136, alignSelf: "center", alignItems: "center", justifyContent: "center" }}>
-          <Artwork url={props.timer.art && artUrl(props.timer.art)} size={128} corner={radius.lg} bare />
+          <Figure art={props.timer.art} size={128} />
         </View>
       </View>
       <If when={props.timer.seconds}>
