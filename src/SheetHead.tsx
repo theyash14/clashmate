@@ -1,4 +1,4 @@
-import { computed, Image, Text, View, type JSX } from "nsh";
+import { computed, Image, pixelRatio, signal, Text, View, type JSX } from "nsh";
 import { artUrl, figureUrl } from "./data";
 import { createArtwork, Icon, imageOff, ResourceIcon } from "./Icon";
 import { narrow } from "./layout";
@@ -40,20 +40,37 @@ export function SheetHead(props: {
   );
 }
 
-/** A picture without a card, a hero as a whole figure; a smaller icon where there is none or it did not load. */
+/** How far a picture is enlarged at most. Those of buildings, traps and spells are small and get blurred beyond it. */
+const ENLARGED = 1.5;
+/** The longer side of each picture that has loaded, in its own pixels. */
+const sides = signal<Record<string, number>>({});
+
+/**
+ * A picture without a card, a hero, troop or pet as a whole figure; a smaller icon where there is none or it did not load.
+ * A picture that is too small for `size` stands smaller in the middle.
+ */
 export function Figure(props: { art: string | null; placeholder?: string | null; size: number }) {
   const figure = createArtwork(() => props.art && figureUrl(props.art));
   const icon = createArtwork(() => props.art && artUrl(props.art));
   const art = computed(() => figure.url() ?? icon.url());
-  const size = computed(() => (art() ? props.size : 88));
+  const box = computed(() => (art() ? props.size : 88));
+  const side = computed(() => (art() ? sides()[art()!] : undefined));
+  const size = computed(() => (side() === undefined ? box() : Math.min(box(), (side()! * ENLARGED) / pixelRatio())));
   return (
-    <View style={{ width: size(), height: size() }}>
+    <View style={{ width: box(), height: box(), alignItems: "center", justifyContent: "center" }}>
       <Image
         src={art() ?? props.placeholder ?? imageOff}
         fadeDuration={0}
+        onLoad={({ size: { width, height } }) => {
+          const url = art();
+          if (url) sides.update((old) => ({ ...old, [url]: Math.max(width, height) }));
+        }}
         onError={() => (figure.url() ? figure.fail() : icon.fail())}
         style={{
-          flex: 1,
+          width: size(),
+          height: size(),
+          // Until its size is known, so that it does not shrink before the player's eyes.
+          opacity: art() && side() === undefined ? 0 : 1,
           borderRadius: radius.xl,
           backgroundColor: art() ? "transparent" : colors().surface3,
           objectFit: art() ? "contain" : "none",

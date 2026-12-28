@@ -365,8 +365,8 @@ const OWN_ART: Record<string, string> = {
 };
 export const artUrl = (path: string) => OWN_ART[path] ?? ASSETS + path;
 
-/** A hero's whole figure, where the server has one beside the icon; the artwork itself of anything else. */
-export const figureUrl = (path: string) => artUrl(path.replace(/^(heroes\/.+)\/icon\.webp$/, "$1/portrait.webp"));
+/** The whole figure of a hero, troop or pet, which is also larger than its icon; the artwork itself of anything else. */
+export const figureUrl = (path: string) => artUrl(path.replace(/^((?:heroes|troops|pets)\/.+)\/icon\.webp$/, "$1/portrait.webp"));
 
 /** "99,999", then "350.5K" and "1.5M", as in ClashMate. */
 export function amount(n: number): string {
