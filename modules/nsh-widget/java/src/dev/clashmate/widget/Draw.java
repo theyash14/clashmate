@@ -38,6 +38,8 @@ final class Draw {
     /** The parts of the wide layout, in dp. */
     private static final float HEADER = 52;
     private static final float BOTTOM = 8;
+    /** How wide "10:39:12" is for each dp of its size, with some room. */
+    private static final float TIME = 4.4f;
 
     private final Context ctx;
     private final Plan plan;
@@ -79,31 +81,61 @@ final class Draw {
     private RemoteViews one(float width, float height) {
         if (plan == null) return empty(width, height);
         if (width < WIDE) return narrow(width, height);
-        // A row's picture or its two lines with the bar, whichever is higher, and never less than what a finger needs.
-        float row = Math.max(48, 14 + 35 * text);
-        int fit = (int) ((height - HEADER - BOTTOM) / row);
-        if (fit < 1) return builders(R.layout.widget_line, width);
+        float room = height - HEADER - BOTTOM;
+        // A row's picture or its two lines, whichever is higher, and never less than what a finger needs.
+        float row = Math.max(50, 14 + 35 * text);
+        if (room < row) return plan.timers.length == 0 ? builders(R.layout.widget_line, width) : line(width, height);
         RemoteViews views = builders(R.layout.widget_wide, width);
         views.removeAllViews(R.id.rows);
         if (plan.timers.length == 0) {
             RemoteViews none = new RemoteViews(ctx.getPackageName(), R.layout.widget_none);
-            if (height - HEADER - BOTTOM < 60 * text) none.setViewVisibility(R.id.none_text, View.GONE);
+            if (room < 60 * text) none.setViewVisibility(R.id.none_text, View.GONE);
             none.setOnClickPendingIntent(R.id.none, opens(TIMERS));
             views.addView(R.id.rows, none);
             return views;
         }
+        // The next one beside its picture, its time as large as fits. Where that is hardly larger, it is a row like the others.
+        float lines = 27 + 35 * text;
+        float widest = (width - 36 - 108) / TIME;
+        float size = Math.min(Math.min(36 * text, widest), (room - lines) / 1.2f);
+        float next = 1.2f * size + lines;
+        boolean large = size >= Math.min(20 * text, widest);
+        // It has the height of two rows, so a row is at least half as high as it.
+        float least = large ? Math.max(row, next / 2) : row;
+        int taken = large ? 2 : 0;
+        int fit = Math.max(0, (int) (room / least) - taken);
         // Close together only when that shows more timers; otherwise a little higher, with what is left over below.
-        int roomy = (int) ((height - HEADER - BOTTOM) / (row + 9));
-        int rows = Math.min(fit, Math.max(plan.timers.length, roomy));
-        for (int i = 0; i < rows; i++) {
+        int roomy = Math.max(0, (int) (room / (least + 9)) - taken);
+        int from = large ? 1 : 0;
+        if (large) {
+            RemoteViews first = new RemoteViews(ctx.getPackageName(), R.layout.widget_next);
+            timer(first, plan.timers[0], joined(plan.timers[0].levels, day(plan.timers[0].endMs)));
+            size(first, size);
+            views.addView(R.id.rows, first);
+        }
+        int rows = Math.min(fit, Math.max(plan.timers.length - from, roomy));
+        for (int i = from; i < from + rows; i++) {
             if (i < plan.timers.length) {
                 RemoteViews line = new RemoteViews(ctx.getPackageName(), R.layout.widget_row);
                 timer(line, plan.timers[i], plan.timers[i].levels);
+                line.setTextViewText(R.id.end, day(plan.timers[i].endMs));
                 views.addView(R.id.rows, line);
             } else {
                 views.addView(R.id.rows, new RemoteViews(ctx.getPackageName(), R.layout.widget_space));
             }
         }
+        return views;
+    }
+
+    /** One row high: what finishes next, over how many builders are free. */
+    private RemoteViews line(float width, float height) {
+        RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_one);
+        views.setOnClickPendingIntent(R.id.paste, opens(PASTE + token));
+        timer(views, plan.timers[0], free());
+        if (height < 8 + 37 * text) views.setViewVisibility(R.id.detail, View.GONE);
+        if (width < 300) views.setViewVisibility(R.id.art, View.GONE);
+        // At most a third of what is beside the paste button, so that the name has room.
+        size(views, Math.min(20 * text, (width - 48) / 3 / TIME));
         return views;
     }
 
@@ -117,15 +149,20 @@ final class Draw {
     }
 
     /** How many builders are free, as the app's own line says it (BuilderStrip.tsx). */
+    private String free() {
+        int total = plan.builders;
+        int busy = plan.busy(now);
+        if (total == 0) return busy == 0 ? "No builders busy" : busy + (busy == 1 ? " builder" : " builders") + " busy";
+        if (busy >= total) return "All " + total + " builders busy";
+        return busy == 0 ? "All " + total + " builders free" : total - busy + " of " + total + " builders free";
+    }
+
+    /** The line of the builders, with a mark for each. */
     private RemoteViews builders(int layout, float width) {
         RemoteViews views = new RemoteViews(ctx.getPackageName(), layout);
         int total = plan.builders;
         int busy = plan.busy(now);
-        String title;
-        if (total == 0) title = busy == 0 ? "No builders busy" : busy + (busy == 1 ? " builder" : " builders") + " busy";
-        else if (busy >= total) title = "All " + total + " builders busy";
-        else title = busy == 0 ? "All " + total + " builders free" : total - busy + " of " + total + " builders free";
-        views.setTextViewText(R.id.builders_title, title);
+        views.setTextViewText(R.id.builders_title, free());
         boolean free = total == 0 ? busy == 0 : busy < total;
         views.setImageViewResource(R.id.hammer, free ? R.drawable.widget_hammer_free : R.drawable.widget_hammer_busy);
         views.removeAllViews(R.id.marks);
@@ -151,18 +188,27 @@ final class Draw {
             views.setContentDescription(R.id.row, none);
             views.setOnClickPendingIntent(R.id.row, opens(TIMERS));
             for (int id : new int[] {R.id.countdown, R.id.time, R.id.ready}) views.setViewVisibility(id, View.GONE);
-            if (!tiny) for (int id : new int[] {R.id.art, R.id.detail, R.id.bar}) views.setViewVisibility(id, View.GONE);
+            if (!tiny) {
+                // Its place stays empty, so that the title is not beside the paste button.
+                views.setViewVisibility(R.id.art, View.INVISIBLE);
+                for (int id : new int[] {R.id.detail, R.id.bar, R.id.bar_ready}) views.setViewVisibility(id, View.GONE);
+            }
             return views;
         }
         Plan.Timer timer = plan.timers[0];
-        String end = end(timer.endMs);
-        timer(views, timer, timer.levels.isEmpty() ? end : timer.levels + " · " + end);
-        if (!tiny) {
-            // "10:39:12" has to fit beside the edges, whatever the text size.
-            float size = Math.min(26 * text, (width - 36) / 4.4f);
-            for (int id : new int[] {R.id.countdown, R.id.time, R.id.ready}) views.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, size);
-        }
+        timer(views, timer, joined(timer.levels, end(timer.endMs)));
+        // "10:39:12" has to fit beside the edges, whatever the text size; in the tiny one beside the paste button too.
+        size(views, tiny ? Math.min(16 * text, (width - 71) / TIME) : Math.min(30 * text, (width - 36) / TIME));
         return views;
+    }
+
+    private static String joined(String levels, String end) {
+        return levels.isEmpty() ? end : levels + " · " + end;
+    }
+
+    /** The size of the time, in dp. */
+    private static void size(RemoteViews views, float size) {
+        for (int id : new int[] {R.id.countdown, R.id.time, R.id.ready}) views.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, size);
     }
 
     /** Fills the parts that every layout of a timer has; a layout without one of them ignores it. */
@@ -188,6 +234,7 @@ final class Draw {
         }
         boolean bar = left > 0 && timer.totalMs > 0;
         views.setViewVisibility(R.id.bar, bar ? View.VISIBLE : View.GONE);
+        views.setViewVisibility(R.id.bar_ready, left <= 0 ? View.VISIBLE : View.GONE);
         if (bar) views.setProgressBar(R.id.bar, 10000, (int) (10000 * Math.max(0, Math.min(1, 1 - (double) left / timer.totalMs))), false);
         // The end, not what is left: a screen reader may read it long after this was drawn.
         views.setContentDescription(R.id.row, timer.title + timer.spokenLevels + (left <= 0 ? ", ready" : ", done " + end(timer.endMs)));
@@ -206,6 +253,12 @@ final class Draw {
         long days = at.toLocalDate().toEpochDay() - LocalDate.now().toEpochDay();
         String form = days == 0 ? "HH:mm" : Math.abs(days) < 7 ? "EEE HH:mm" : "d MMM";
         return DateTimeFormatter.ofPattern(form, Locale.ENGLISH).format(at);
+    }
+
+    /** The same, with "Today" where there is room for it. */
+    private String day(long ms) {
+        String end = end(ms);
+        return end.length() == 5 ? "Today " + end : end;
     }
 
     /** Opens the app with one of its own links. The component stays, so that no other app can get it. */

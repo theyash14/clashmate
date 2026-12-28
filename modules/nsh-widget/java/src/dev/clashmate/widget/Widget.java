@@ -39,8 +39,8 @@ public final class Widget {
     private static final long BARS_MS = 30 * 60 * 1000;
     /** Several timers can each lose an hour within minutes: one redraw is enough for them. */
     private static final long APART_MS = 5 * 60 * 1000;
-    /** The largest side of a kept picture: the small layout's 52dp on a sharp screen. */
-    private static final int ART_PX = 160;
+    /** The largest side of a kept picture: the 96dp of the next timer on a sharp screen. */
+    private static final int ART_PX = 288;
 
     private Widget() {}
 
@@ -200,10 +200,10 @@ public final class Widget {
         return new File(ctx.getFilesDir(), "widget-art");
     }
 
-    /** Named by a hash: the path comes from the game data and must not lead out of the folder. */
+    /** Named by a hash: the path comes from the game data and must not lead out of the folder. Another size is another file. */
     private static File artFile(Context ctx, String path) {
         try {
-            byte[] hash = MessageDigest.getInstance("SHA-256").digest(path.getBytes(StandardCharsets.UTF_8));
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest((ART_PX + path).getBytes(StandardCharsets.UTF_8));
             return new File(artDir(ctx), hex(hash) + ".png");
         } catch (java.security.NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
