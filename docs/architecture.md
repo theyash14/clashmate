@@ -66,9 +66,20 @@ The navigation bar is glass and floats over the pages, which scroll under it (`B
 glass from Android 13, a blur on Android 12 and solid before that. The colour laid over the glass is thin, so that the page shows
 through; the names have a soft edge around them so that they can be read over anything, and a test keeps it so. What ends a page, or floats there, stays `pageBottom()` above the edge.
 
-Motion is short and says something: a page of the bar fades in (`HomeScreen.tsx`), the ring draws itself in for each village
-once the page is there (`GlassRing.tsx`), and a finished timer turns green (`finishing` in `theme.ts`). Rows that a list reuses never animate,
-as they would move while scrolling. With animations off in Android all of it is at once.
+Motion is short and says something, mostly in 150 to 250 ms (`motion.ts`, and the times in `theme.ts`):
+
+- One mark slides between the pages of the bar, the villages and the tabs of Upgrades. What depends on it fades in.
+- Buttons and cards give way under the finger. Rows of a list have only Android's ripple.
+- After an import the picture and level of the greatest upgrade change from the old to the new, then the bar grows. All of it
+  takes under a second and holds up no press.
+- A sheet that changes what it shows slides to its new height (`smoothly`).
+- A timer that ends while its page is open turns green in its place, then moves to the ready ones.
+- The ring draws itself in for each village (`GlassRing.tsx`), and the line of History when its page opens.
+
+Rows that a list reuses never animate on their own, as they would move while scrolling. With animations off in Android all of it
+is at once: transitions, animated values and layout animations each have to look at `reduceMotion` for that.
+
+`ahead.ts` loads the artwork of the other pages and the other village shortly after the start, so that it shows with their text.
 
 On purpose not as designed: values the data does not have are left out or replaced by true ones (clan role, when an
 upgrade began, storage size).
