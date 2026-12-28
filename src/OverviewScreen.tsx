@@ -334,6 +334,7 @@ const PICTURE = 164;
 function Poster(props: { stats: NonNullable<Overview["stats"]> }) {
   const troop = createArtwork(() => (props.stats.picture ? artUrl(props.stats.picture) : null));
   const icon = createArtwork(() => (troop.url() ? null : props.stats.leagueIcon));
+  const badge = createArtwork(() => props.stats.clanBadge);
   const trophies = computed(() => `${amount(props.stats.trophies)} trophies`);
   const records = computed(() => {
     const s = props.stats;
@@ -400,8 +401,13 @@ function Poster(props: { stats: NonNullable<Overview["stats"]> }) {
       </View>
       <If when={props.stats.clan}>
         {(clan) => (
-          <View accessible style={{ flexDirection: largeText() ? "column" : "row", alignItems: largeText() ? "stretch" : "baseline", justifyContent: "space-between", columnGap: 12 }}>
-            <Text style={[type.titleMedium, { flexShrink: 1, color: colors().textHigh }]}>{clan()}</Text>
+          <View accessible style={{ flexDirection: largeText() ? "column" : "row", alignItems: largeText() ? "stretch" : "center", justifyContent: "space-between", columnGap: 12, rowGap: 4 }}>
+            <View style={{ flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <If when={badge.url()}>
+                {(url) => <Image testID="clan-badge" src={url()} fadeDuration={0} onError={badge.fail} style={{ width: 32, height: 32, objectFit: "contain" }} />}
+              </If>
+              <Text style={[type.titleMedium, { flexShrink: 1, color: colors().textHigh }]}>{clan()}</Text>
+            </View>
             <If when={props.stats.warOptedIn !== null}>
               <Text style={[type.bodyMedium, { color: colors().textMedium }]}>{`Opted ${props.stats.warOptedIn ? "in to" : "out of"} clan war`}</Text>
             </If>

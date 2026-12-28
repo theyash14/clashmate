@@ -125,6 +125,8 @@ struct Stats {
     best_trophies: Option<i64>,
     /// The Home Village's only.
     clan: Option<String>,
+    /// The URL of the clan's badge.
+    clan_badge: Option<String>,
     war_stars: Option<i64>,
     capital_gold: Option<i64>,
     war_opted_in: Option<bool>,
@@ -318,7 +320,8 @@ impl Village {
                     CASE WHEN ?2 THEN best_builder_trophies ELSE best_trophies END,
                     clan_name, war_stars, capital_contributions, war_opted_in,
                     CASE WHEN ?2 THEN builder_league_icon ELSE league_icon END,
-                    (SELECT asset_path FROM catalog_levels WHERE data_id = ?3 AND level = builder_hall)
+                    (SELECT asset_path FROM catalog_levels WHERE data_id = ?3 AND level = builder_hall),
+                    clan_badge
              FROM official_snapshots WHERE tag = ?1 ORDER BY fetched_ms DESC, id DESC LIMIT 1",
             params![self.info.tag, builder, crate::import::BUILDER_HALL],
             |r| {
@@ -335,6 +338,7 @@ impl Village {
                     capital_gold: if builder { None } else { r.get(6)? },
                     // Without a clan there is no clan war to opt into.
                     war_opted_in: if builder || clan.is_none() { None } else { r.get(7)? },
+                    clan_badge: if builder { None } else { r.get(10)? },
                     clan: clan.filter(|_| !builder),
                 })
             },

@@ -227,6 +227,8 @@ export interface Overview {
     leagueIcon: string | null;
     bestTrophies: number | null;
     clan: string | null;
+    /** The URL of the clan's badge. */
+    clanBadge: string | null;
     warStars: number | null;
     capitalGold: number | null;
     warOptedIn: boolean | null;

@@ -138,3 +138,13 @@ test("the league stands beside its troop, else beside its own icon, else alone",
   expect(shown()).toEqual([0, 0]);
   expect(app.shows("label:P.E.K.K.A League 22, 412 trophies")).toBe(true);
 });
+
+test("the clan has its badge, and only its name where that does not load", async () => {
+  const badgeUrl = "https://api-assets.clashofclans.com/badges/200/made-up.png";
+  expect(await Official.save(dir, "#P0Y8", JSON.stringify(player({ clan: { tag: "#2PP", name: "Night Owls", level: 12, badgeUrl } })))).toBe("new");
+  const app = await open("../App.tsx", { ...android, network: offline });
+  expect(app.count("id:clan-badge")).toBe(1);
+  await app.failImages(badgeUrl);
+  expect(app.count("id:clan-badge")).toBe(0);
+  expect(app.shows("Night Owls")).toBe(true);
+});
