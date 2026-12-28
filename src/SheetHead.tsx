@@ -1,0 +1,94 @@
+import { computed, Image, Text, View, type JSX } from "nsh";
+import { artUrl, figureUrl } from "./data";
+import { Glow } from "./Glow";
+import { createArtwork, Icon, imageOff, ResourceIcon } from "./Icon";
+import { narrow } from "./layout";
+import { colors, radius, type } from "./theme";
+
+/** From this text size on, the level and the facts grow no more: they are large already, and "85 → 86" stays on one line. */
+const LARGEST = 1.15;
+
+/** The top of an upgrade's sheet: its name and a large level, beside its picture in a soft light. */
+export function SheetHead(props: {
+  name: string;
+  /** What it belongs to, such as the hero of equipment. */
+  of?: string | null;
+  level: number | null;
+  to: number | null;
+  /** How far that is from the maximum. */
+  detail: string | null;
+  art: string | null;
+  /** What stands for an item without artwork. */
+  placeholder?: string | null;
+}) {
+  const figure = createArtwork(() => props.art && figureUrl(props.art));
+  const icon = createArtwork(() => props.art && artUrl(props.art));
+  const art = computed(() => figure.url() ?? icon.url());
+  const size = computed(() => (art() ? (narrow() ? 132 : 148) : 88));
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+      <View style={{ flex: 1, gap: 4 }}>
+        <Text role="header" style={[type.titleMedium, { color: colors().textHigh }]}>{props.name}</Text>
+        <If when={props.of}>{(of) => <Text style={[type.bodyMedium, { color: colors().textMedium }]}>{of()}</Text>}</If>
+        <If when={props.level !== null}>
+          <Text maxFontSizeMultiplier={LARGEST} style={[type.displaySmall, { fontWeight: 400, color: colors().textHigh }]}>
+            {props.to === null ? `${props.level}` : `${props.level} → ${props.to}`}
+          </Text>
+        </If>
+        <If when={props.detail}>
+          {(detail) => <Text style={[type.bodyMedium, { color: colors().textMedium }]}>{detail()}</Text>}
+        </If>
+      </View>
+      <View style={{ width: size(), height: size() }}>
+        <If when={art()}>
+          <Glow x={24} y={4} />
+        </If>
+        <Image
+          src={art() ?? props.placeholder ?? imageOff}
+          fadeDuration={0}
+          onError={() => (figure.url() ? figure.fail() : icon.fail())}
+          style={{
+            flex: 1,
+            borderRadius: radius.xl,
+            backgroundColor: art() ? "transparent" : colors().surface3,
+            objectFit: art() ? "contain" : "none",
+            tintColor: art() ? undefined : colors().textLow,
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+/** How many levels are left, for under the level; `null` at the maximum and for what has none. */
+export function levelsLeft(level: number | null, hallMax: number | null): string | null {
+  const left = level === null || hallMax === null ? 0 : hallMax - level;
+  if (left <= 0) return null;
+  return left === 1 ? "The last level for this hall" : `${left} levels to the maximum`;
+}
+
+/** Facts beside each other, on more lines when they don't fit. */
+export function Facts(props: { children?: JSX.Element }) {
+  return <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 28, rowGap: 12 }}>{props.children}</View>;
+}
+
+/** One fact: a large value, after an icon or a resource's artwork, and what it is. */
+export function Fact(props: { label: string; value: string; spoken: string; icon?: string; art?: string | null }) {
+  return (
+    <View accessible accessibilityLabel={props.spoken} style={{ gap: 2 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <If when={props.icon}>{(icon) => <Icon icon={icon()} size={22} tone="medium" />}</If>
+        <If when={props.art !== undefined}>
+          <ResourceIcon url={props.art ? artUrl(props.art) : null} size={22} />
+        </If>
+        <Text
+          maxFontSizeMultiplier={LARGEST}
+          style={[type.headlineSmall, { fontWeight: 400, fontVariant: ["tabular-nums"], color: colors().textHigh }]}
+        >
+          {props.value}
+        </Text>
+      </View>
+      <Text style={[type.bodySmall, { color: colors().textMedium }]}>{props.label}</Text>
+    </View>
+  );
+}

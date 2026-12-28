@@ -138,7 +138,7 @@ test("sheets stay in the middle of a wide window", async () => {
   const app = await start({ width: 1100 });
   await app.press("label:Heroes page");
   await app.press("text:Archer Queen >> nth=0");
-  await app.waitFor("Next levels");
+  await app.waitFor("Builder time");
   const button = app.layout("role:button[Start timer]")!;
   expect([button.x + button.width / 2, button.width]).toEqual([550, 592]);
 });
@@ -158,11 +158,11 @@ for (const [width, fontScale] of [[360, 1], [360, 2], [412, 2], [700, 2], [1100,
     }
     await app.press("label:Heroes page");
     await app.press("text:Archer Queen >> nth=0");
-    await app.waitFor("Next levels");
+    await app.waitFor("Builder time");
     check("Hero sheet");
     // The page behind a sheet cannot be pressed until it has slid away.
     await app.back();
-    await app.waitUntil(() => !app.shows("Next levels"));
+    await app.waitUntil(() => !app.shows("Builder time"));
     await app.press("label:Sort and filter");
     check("Sort and filter");
     await app.back();
@@ -215,7 +215,7 @@ test("the first upgrade starts below the header, and nothing of the header cover
     await app.press("label:Upgrades page");
     // The tabs of the categories end the header; the pages at the bottom are tabs too.
     const tab = app.layout("role:tab >> text:Traps")!;
-    const heading = app.layout("id:upgrades >> role:header")!;
+    const heading = app.layout("id:upgrades >> role:header >> nth=0")!;
     expect(heading.y).toBeGreaterThan(tab.y + tab.height);
   }
 });

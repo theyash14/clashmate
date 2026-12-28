@@ -181,7 +181,7 @@ test("shows heroes as cards and equipment with its ores, for each village", asyn
   await app.waitFor("Barbarian King");
   expect(app.shows("→ 3")).toBe(true);
   expect(app.shows("1 level left")).toBe(true);
-  expect(app.shows("2 → 3 / 3")).toBe(true);
+  expect(app.shows("Level 2 → 3")).toBe(true);
   expect(app.shows("3,000")).toBe(true);
   expect(app.shows("Max")).toBe(true);
 

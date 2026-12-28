@@ -50,6 +50,12 @@ export const colors = computed(() => ({
   ],
 }));
 
+/** The colour of a tab's levels: that of the Overview's chart where it has one. */
+export function tabColor(tab: string): string {
+  const at = ["defenses", "army", "heroes"].indexOf(tab);
+  return at < 0 ? colors().accent : colors().chart[at].base;
+}
+
 const text = (fontSize: number, lineHeight: number, fontWeight: 400 | 600 | 700) => ({
   fontFamily: Geist,
   fontSize,

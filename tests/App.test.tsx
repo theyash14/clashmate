@@ -62,7 +62,8 @@ test("starts and removes a timer", async () => {
   await app.press("Search upgrades");
   await app.type("id:search", "Cannon #1");
   await app.press("Cannon #1");
-  expect(app.shows("Next levels")).toBe(true);
+  expect(app.shows("The last level for this hall")).toBe(true);
+  expect(app.shows("Next levels")).toBe(false);
   await app.press("Start timer");
   await app.press("start-timer");
   await app.press("Cannon #1");
@@ -97,7 +98,7 @@ test("a cost names its resource, also without the artwork", async () => {
   await app.failImages("https://assets.clashk.ing/*");
   expect(app.shows("Gold 400")).toBe(true);
   await app.press("Cannon #1");
-  await app.waitFor("Next levels");
+  await app.waitFor("Builder time");
   expect(app.shows("Gold")).toBe(true);
   expect(label()).toContain("Cost, 400 Gold");
 });
@@ -125,7 +126,15 @@ test("sorts, filters, shows the queues and walls, and takes a started timer back
   });
   Overview.setBuilders(dir, 5);
   const app = await upgrades();
-  expect(order(app, "Cannon #2", "Cannon #3", "Cannon #4", "Cannon #1")).toBe(true);
+  // How far the tab is, then what runs, what comes next and what is done.
+  expect(app.shows("6 levels left")).toBe(true);
+  expect(app.count("label:62%, 6 levels left, 1 day of builder time")).toBe(1);
+  expect(order(app, "Upgrading", "Cannon #2", "Next up", "Cannon #3", "Cannon #4", "At the maximum", "Cannon #1")).toBe(true);
+  // More than one level is left: they stand below each other.
+  await app.press("Cannon #4");
+  await app.waitFor("3 levels to the maximum");
+  expect(order(app, "Next levels", "Level 2", "Level 3")).toBe(true);
+  await app.back();
 
   // Nothing changes before Apply.
   await app.press("label:Sort and filter");
@@ -135,6 +144,8 @@ test("sorts, filters, shows the queues and walls, and takes a started timer back
   await app.press("Apply");
   expect(order(app, "Cannon #1", "Cannon #3", "Cannon #4")).toBe(true);
   expect(app.shows("Cannon #2")).toBe(false);
+  // Another order mixes what is done with the rest, so the list has one heading.
+  expect([app.shows("Next up"), app.count("label:Defenses, 3")]).toEqual([false, 1]);
   // The heroes follow it, and so do the filters of the timers, which are their own.
   await app.press("label:Heroes page");
   expect(app.shows("Archer Queen")).toBe(true);
@@ -167,10 +178,11 @@ test("sorts, filters, shows the queues and walls, and takes a started timer back
   expect(app.shows("Archer")).toBe(false);
   expect(app.shows("Lab busy · free in 2h")).toBe(false);
   expect(app.shows("Laboratory")).toBe(true);
+  expect(app.shows("Next up")).toBe(true);
   await app.press("All");
   expect(app.shows("Archer")).toBe(true);
   await app.press("Resources");
-  expect(order(app, "Resources >> nth=1", "Town Hall", "Helpers", "Builder's Apprentice")).toBe(true);
+  expect(order(app, "Next up", "Town Hall", "Helpers", "Builder's Apprentice")).toBe(true);
   await app.press("Walls");
   expect(app.shows("1 of 4 walls maxed")).toBe(true);
   expect(app.shows("25%")).toBe(true);
@@ -180,7 +192,7 @@ test("sorts, filters, shows the queues and walls, and takes a started timer back
   await app.press("Defenses");
   await app.press("label:Start timer for Cannon #3");
   expect(app.shows("Cannon #3 · 2 → 3. Change the time left if the upgrade began earlier in the game.")).toBe(true);
-  expect(app.shows("Next levels")).toBe(false);
+  expect(app.shows("Builder time")).toBe(false);
   await app.clear("label:Time left, hours");
   await app.type("label:Time left, hours", "1");
   await app.press("start-timer");
@@ -228,7 +240,7 @@ test("the details say why an upgrade cannot start", async () => {
   const app = await upgrades();
   await app.press("Army");
   await app.press("Barbarian");
-  await app.waitFor("Next levels");
+  await app.waitFor("Lab time");
   expect(app.count("Needs Laboratory level 3")).toBeGreaterThan(0);
   expect(app.shows("Start timer")).toBe(false);
   await app.back();
@@ -259,8 +271,8 @@ test("scrolling reuses the rows: the work stays the same however far it goes", a
     return after.mountItems - before.mountItems;
   };
   await work();
-  // About 190 each, but a row can fall into the one or the other. Rows that are made anew take several times as much.
-  expect((await work()) + (await work())).toBeLessThan(400);
+  // About 200 each, but a row can fall into the one or the other. Rows that are made anew take several times as much.
+  expect((await work()) + (await work())).toBeLessThan(500);
 });
 
 test("what the game data lacks is counted in its own village only", async () => {

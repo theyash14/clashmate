@@ -3,15 +3,15 @@ import { Input } from "nsh/base";
 import { BackHandler } from "nsh/mobile";
 import { Bell, ClipboardPaste, FlaskConical, Info, PawPrint, Search, SlidersHorizontal, X } from "nsh-icon-lucide";
 import { arrangement, FilterSheet, untouched, UPGRADE_CHOICES } from "./arrange";
-import { Outdated, QueueStrip } from "./BuilderStrip";
+import { Outdated, plural, QueueStrip } from "./BuilderStrip";
 import { catalogPhase, syncCatalog } from "./catalog";
 import { CollapsingHeader, createCollapse } from "./CollapsingHeader";
 import { Action, Bar, IconButton, MoreMenu, Note, VillageSwitch } from "./controls";
 import { artUrl, listUpgrades, TABS, village, type Queue, type Section, type Tab, type Upgrade } from "./data";
 import { prefetchArtwork } from "./Icon";
 import { createSheet } from "./sheet";
-import { colors, motion, radius, ripple, type } from "./theme";
-import { pageBottom, pageGutter } from "./layout";
+import { colors, motion, radius, ripple, tabColor, type } from "./theme";
+import { largeText, pageBottom, pageGutter } from "./layout";
 import { UpgradeRow } from "./UpgradeRow";
 
 const TITLES: Partial<Record<Section, string>> = {
@@ -65,20 +65,40 @@ export function UpgradesScreen(props: {
   const rows = computed(() => (part() ? page().rows.filter((u) => u.section === part()) : page().rows));
   /** The Laboratory upgrades neither pets nor buildings. */
   const lab = computed(() => (part() === "pets" || part() === "armyBuildings" ? null : page().lab));
+  /** The heading of a row: how far it is where the tab or button names its kind already, else its kind. */
+  const headingOf = (u: Upgrade) => {
+    const named = !query().trim() && (u.section === tab() || u.section === part());
+    // Any other order mixes them.
+    if (!named || arrangement().sort !== "upgrading") return TITLES[u.section] ?? "";
+    return u.state === "running" ? "Upgrading" : u.state === "max" ? "At the maximum" : "Next up";
+  };
   const items = computed(() => {
-    const counts = new Map<Section, number>();
-    for (const u of rows()) counts.set(u.section, (counts.get(u.section) ?? 0) + u.copies);
-    let section: Section | null = null;
+    const counts = new Map<string, number>();
+    for (const u of rows()) counts.set(headingOf(u), (counts.get(headingOf(u)) ?? 0) + u.copies);
+    let before: Upgrade | null = null;
     return rows().map((upgrade): Item => {
-      const first = upgrade.section !== section;
-      section = upgrade.section;
-      const heading = first && {
-        title: TITLES[section] ?? "",
-        count: counts.get(section) ?? 0,
-        queue: section === "pets" ? page().pets : null,
+      const title = headingOf(upgrade);
+      const heading = (!before || headingOf(before) !== title) && {
+        title,
+        count: counts.get(title) ?? 0,
+        queue: upgrade.section === "pets" && before?.section !== "pets" ? page().pets : null,
       };
+      before = upgrade;
       return { id: upgrade.id, upgrade, heading: heading || null };
     });
+  });
+  /** Of the whole tab, so not for a part of it. */
+  const summary = computed(() => {
+    const { walls, progress } = page();
+    if (part()) return null;
+    if (walls) return { percent: Math.floor((walls.maxed / walls.total) * 100), title: `${walls.maxed} of ${walls.total} walls maxed`, detail: null };
+    if (!progress) return null;
+    const { percent, left, days, worker } = progress;
+    return {
+      percent,
+      title: left ? `${plural(left, "level")} left` : "All at the maximum",
+      detail: days && `${plural(days, "day")} of ${worker === "Builder" ? "builder" : worker} time`,
+    };
   });
   const arranging = signal(false);
   const collapse = createCollapse();
@@ -218,6 +238,9 @@ export function UpgradesScreen(props: {
           header={
             <View style={{ gap: 12, paddingBottom: 8 }}>
               <Outdated now={now()} />
+              <If when={summary()}>
+                {(of) => <Summary percent={of().percent} title={of().title} detail={of().detail || null} color={tabColor(tab())} />}
+              </If>
               <If when={village()?.catalogReady && unresolved().length}>
                 {(n) => (
                   <Note
@@ -247,7 +270,6 @@ export function UpgradesScreen(props: {
                   />
                 )}
               </If>
-              <If when={page().walls}>{(walls) => <WallsCard maxed={walls().maxed} total={walls().total} />}</If>
             </View>
           }
           empty={
@@ -277,11 +299,11 @@ export function UpgradesScreen(props: {
           }
         >
           {(item) => (
-            <View style={{ borderTopWidth: item().heading ? 0 : 1, borderColor: colors().outlineSubtle }}>
+            <View>
               <If when={item().heading}>
                 {(heading) => (
                   <>
-                    <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8, paddingTop: 12, paddingBottom: 4 }}>
+                    <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8, paddingTop: 20, paddingBottom: 4 }}>
                       <Text role="header" accessibilityLabel={`${heading().title}, ${heading().count}`} style={[type.titleMedium, { color: colors().textHigh }]}>{heading().title}</Text>
                       <Text importantForAccessibility="no" style={[type.numeralSmall, { color: colors().textLow }]}>{`${heading().count}`}</Text>
                     </View>
@@ -359,19 +381,26 @@ function Parts(props: { of: Section[]; picked: Section | null; onPick: (part: Se
   );
 }
 
-function WallsCard(props: { maxed: number; total: number }) {
-  const percent = computed(() => Math.floor((props.maxed / props.total) * 100));
+/** How far the tab is: a large percentage, what is left, and a bar. */
+function Summary(props: { percent: number; title: string; detail: string | null; color: string }) {
   return (
     <View
       accessible
-      accessibilityLabel={`${props.maxed} of ${props.total} walls maxed, ${percent()}%`}
+      accessibilityLabel={[`${props.percent}%`, props.title, props.detail].filter(Boolean).join(", ")}
       style={{ gap: 12, paddingVertical: 8 }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center" }}>
-        <Text style={[type.titleSmall, { flex: 1, color: colors().textHigh }]}>{`${props.maxed} of ${props.total} walls maxed`}</Text>
-        <Text style={[type.numeralMedium, { color: colors().textHigh }]}>{`${percent()}%`}</Text>
+      <View style={{ flexDirection: "row", flexWrap: largeText() ? "wrap" : "nowrap", alignItems: "center", columnGap: 16 }}>
+        <Text maxFontSizeMultiplier={1.3} style={[type.displaySmall, { fontSize: 48, lineHeight: 52, fontWeight: 400, color: colors().textHigh }]}>
+          {`${props.percent}%`}
+        </Text>
+        <View style={{ flexShrink: 1 }}>
+          <Text style={[type.titleSmall, { color: colors().textHigh }]}>{props.title}</Text>
+          <If when={props.detail}>
+            {(detail) => <Text style={[type.bodySmall, { color: colors().textMedium }]}>{detail()}</Text>}
+          </If>
+        </View>
       </View>
-      <Bar percent={percent()} color={colors().accent} height={8} moves />
+      <Bar percent={props.percent} color={props.color} height={8} moves />
     </View>
   );
 }

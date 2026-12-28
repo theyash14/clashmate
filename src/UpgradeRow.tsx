@@ -64,9 +64,9 @@ export function UpgradeRow(props: { item: Upgrade; now: number; onOpen: () => vo
       accessibilityLabel={`${props.item.name}${props.item.copies > 1 ? `, ${props.item.copies} copies` : ""}, level ${props.item.level}. ${spoken()}`}
       onPress={props.onOpen}
       android={ripple()}
-      style={[pressRow, { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 80, paddingVertical: 12 }]}
+      style={[pressRow, { flexDirection: "row", alignItems: "center", gap: 16, minHeight: 80, paddingVertical: 10 }]}
     >
-      <Artwork url={props.item.art && artUrl(props.item.art)} placeholder={itemIcon(props.item)} size={56} corner={radius.lg} bare />
+      <Artwork url={props.item.art && artUrl(props.item.art)} placeholder={itemIcon(props.item)} size={64} corner={radius.lg} bare />
       <View style={{ flex: 1, gap: 2 }}>
         <Pair
           left={
@@ -127,11 +127,11 @@ export function Pair(props: { left: JSX.Element; right: JSX.Element }) {
   );
 }
 
-/** "20 → 21 / 27" of a row; of walls "× 120 to level 16", their level is the title. */
+/** "Level 20 → 21 / 27" of a row, without the limit once the next level reaches it; of walls "× 120 to level 16", their level is the title. */
 export function Levels(props: { item: Upgrade }) {
   const parts = computed(() => levels(props.item));
   return (
-    <Text style={[type.numeralBody, { flexShrink: 1, color: colors().textMedium }]}>
+    <Text style={[type.bodyMedium, { flexShrink: 1, fontVariant: ["tabular-nums"], color: colors().textMedium }]}>
       {parts()[0]}
       <Text style={{ color: colors().textLow }}>{parts()[1] && ` ${parts()[1]}`}</Text>
     </Text>
@@ -174,7 +174,8 @@ function Reason(props: { item: Upgrade }) {
 function levels({ level, next, state, copies, section, hallMax }: Upgrade): [string, string] {
   if (section === "walls") return [`× ${copies}`, next === null ? "" : `to level ${next}`];
   if (state === "helper") return [`Level ${level}`, hallMax === null ? "" : `/ ${hallMax}`];
-  return [next === null ? `${level}` : `${level} → ${next}`, hallMax === null || state === "max" ? "" : `/ ${hallMax}`];
+  const limit = hallMax === null || state === "max" || (next !== null && next >= hallMax) ? "" : `/ ${hallMax}`;
+  return [next === null ? `Level ${level}` : `Level ${level} → ${next}`, limit];
 }
 
 /** Up to three ores that a level of equipment costs, or what it needs first; a finished one says "Max" already. */

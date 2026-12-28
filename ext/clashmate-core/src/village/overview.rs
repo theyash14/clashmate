@@ -6,7 +6,7 @@ use std::collections::HashSet;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 
-use super::{Queue, Timer, Village, ends_at, queue, seconds, tab};
+use super::{Progress, Queue, Timer, Village, ends_at, queue, seconds, tab, worker};
 use crate::reminders::uses_builder;
 
 const DAY: i64 = 86_400;
@@ -130,6 +130,21 @@ struct Stats {
     war_stars: Option<i64>,
     capital_gold: Option<i64>,
     war_opted_in: Option<bool>,
+}
+
+/// The levels of some items together.
+#[derive(Default)]
+struct Total {
+    items: HashSet<usize>,
+    current: i64,
+    maximum: i64,
+    /// What the levels up to the maximum take.
+    seconds: i64,
+}
+
+/// Whole days, rounded up.
+fn days(seconds: i64) -> Option<i64> {
+    (seconds > 0).then(|| (seconds + DAY - 1) / DAY)
 }
 
 impl Village {
@@ -287,30 +302,50 @@ impl Village {
         hall: Option<i64>,
         running: &std::collections::HashMap<usize, Vec<&super::Timer>>,
     ) -> Option<Category> {
-        let (mut current, mut maximum, mut seconds, mut upgrades) = (0, 0, 0, 0);
+        let of = self.total(id, builder, hall)?;
+        Some(Category {
+            id,
+            current: of.current,
+            maximum: of.maximum,
+            percent: of.current * 100 / of.maximum,
+            running: running.iter().filter(|(at, _)| of.items.contains(at)).map(|(_, timers)| timers.len()).sum(),
+            days_left: (id == "defenses").then(|| days(of.seconds)).flatten(),
+        })
+    }
+
+    /// How far a tab of the Upgrades screen is; walls have a count of their own.
+    pub(super) fn progress(&self, tab: &str, builder: bool) -> Option<Progress> {
+        let of = self.total(tab, builder, self.halls[usize::from(builder)].or(self.hall(builder)))?;
+        let days = days(of.seconds);
+        let kind = if tab == "army" { "troop" } else { "building" };
+        Some(Progress {
+            percent: of.current * 100 / of.maximum,
+            left: of.maximum - of.current,
+            days,
+            worker: days.and_then(|_| worker(kind, builder)),
+        })
+    }
+
+    /// The levels of a category; the army is what the Laboratory upgrades.
+    fn total(&self, id: &str, builder: bool, hall: Option<i64>) -> Option<Total> {
+        let mut of = Total::default();
         for (at, item) in self.items.iter().enumerate().filter(|(_, i)| i.builder == builder) {
             let member = match item.kind.as_str() {
-                "building" => id == "defenses" && tab(item) == Some("defenses"),
+                "building" => matches!(id, "defenses" | "resources") && tab(item) == Some(id),
                 "troop" | "siege" | "siege_machine" | "spell" => id == "army",
                 "guardian" => id == "defenses",
+                "trap" => id == "traps",
                 "hero" => id == "heroes",
                 _ => false,
             };
             let Some(cap) = self.hall_max(item, hall).filter(|&cap| member && cap > 0) else { continue };
-            current += item.level.clamp(0, cap) * item.count;
-            maximum += cap * item.count;
-            upgrades += running.get(&at).map_or(0, Vec::len);
+            of.items.insert(at);
+            of.current += item.level.clamp(0, cap) * item.count;
+            of.maximum += cap * item.count;
             let left = self.levels(item).iter().filter(|l| l.level > item.level && l.level <= cap);
-            seconds += left.filter_map(|l| l.seconds).sum::<i64>() * item.count;
+            of.seconds += left.filter_map(|l| l.seconds).sum::<i64>() * item.count;
         }
-        (maximum > 0).then(|| Category {
-            id,
-            current,
-            maximum,
-            percent: current * 100 / maximum,
-            running: upgrades,
-            days_left: (id == "defenses" && seconds > 0).then(|| (seconds + DAY - 1) / DAY),
-        })
+        (of.maximum > 0).then_some(of)
     }
 
     fn stats(&self, conn: &Connection, builder: bool) -> rusqlite::Result<Option<Stats>> {

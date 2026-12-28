@@ -43,6 +43,8 @@ export interface Upgrade {
   copies: number;
   /** A builder does it, not the Laboratory or Pet House. */
   usesBuilder: boolean;
+  /** Whose time it takes. */
+  worker: Worker | null;
   /** When its timer ends, in Unix seconds; `null` without one. */
   endsAt: number | null;
   /** Its timer came with the import. */
@@ -55,7 +57,11 @@ export interface Upgrade {
   equipment: { hero: string | null; costs: { name: string; amount: number; art: string | null }[] } | null;
   /** The heading it stands under. */
   section: Section;
+  /** The tab it is on, also in the matches of a search. */
+  tab: Tab | "heroes" | "equipment";
 }
+
+export type Worker = "Builder" | "Lab" | "Star Lab" | "Pet House";
 
 export type Section = Tab | "guardians" | "troops" | "darkTroops" | "spells" | "sieges" | "pets" | "armyBuildings" | "helpers" | "heroes" | "equipment" | "results";
 
@@ -68,6 +74,8 @@ export interface UpgradePage {
   pets: Queue | null;
   /** On the Walls tab: all of them, whatever the filter shows. */
   walls: { maxed: number; total: number } | null;
+  /** How far the tab is, whatever the filter shows: the levels left and the days they take. `null` for walls. */
+  progress: { percent: number; left: number; days: number | null; worker: Worker | null } | null;
 }
 export interface Queue {
   timer: Timer | null;
@@ -334,8 +342,8 @@ const OWN_ART: Record<string, string> = {
 };
 export const artUrl = (path: string) => OWN_ART[path] ?? ASSETS + path;
 
-/** A hero's whole figure, where the server has one beside the icon. */
-export const figureUrl = (path: string) => artUrl(path.replace(/\/icon\.webp$/, "/portrait.webp"));
+/** A hero's whole figure, where the server has one beside the icon; the artwork itself of anything else. */
+export const figureUrl = (path: string) => artUrl(path.replace(/^(heroes\/.+)\/icon\.webp$/, "$1/portrait.webp"));
 
 /** "99,999", then "350.5K" and "1.5M", as in ClashMate. */
 export function amount(n: number): string {

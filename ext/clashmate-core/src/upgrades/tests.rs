@@ -731,6 +731,12 @@ fn the_overview_counts_builders_timers_and_the_levels_of_this_hall() {
         &home["categories"][1],
         &json!({ "id": "army", "current": 4, "maximum": 8, "percent": 50, "running": 1, "daysLeft": null })
     );
+    // The Upgrades screen says the same, whatever its filter shows, and nothing in a search.
+    let progress = |tab: &str, search: &str, show: &str| dir.page(false, tab, search, "upgrading", show)["progress"].clone();
+    assert_eq!(progress("defenses", "", "maxed"), json!({ "percent": 66, "left": 4, "days": 1, "worker": "Builder" }));
+    assert_eq!(progress("army", "", ALL), json!({ "percent": 50, "left": 4, "days": 1, "worker": "Lab" }));
+    assert_eq!((progress("traps", "", ALL), progress("defenses", "cannon", ALL)), (Value::Null, Value::Null));
+    assert_eq!(dir.page(true, "defenses", "", "upgrading", ALL)["progress"]["worker"], "Builder");
     let sum = |key: &str| home["categories"].as_array().unwrap().iter().map(|c| c[key].as_i64().unwrap()).sum::<i64>();
     assert_eq!(home["percent"], sum("current") * 100 / sum("maximum"));
 
