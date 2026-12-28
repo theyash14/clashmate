@@ -4,7 +4,6 @@ import { BuilderStrip, Outdated } from "./BuilderStrip";
 import { arrangeTimers, FilterSheet, timerArrangement, TIMER_CHOICES, untouched } from "./arrange";
 import { Action, IconButton, MoreMenu, TextAction, VillageSwitch } from "./controls";
 import { artUrl, changed, comingDay, duration, moment, overview, village, type Timer } from "./data";
-import { Glow } from "./Glow";
 import { Artwork, Icon } from "./Icon";
 import { removed, started } from "./Snackbar";
 import { colors, divider, pressRow, radius, ripple, type } from "./theme";
@@ -166,7 +165,6 @@ function Next(props: { timer: Timer; now: number; onOpen: () => void }) {
           </If>
         </View>
         <View style={{ width: 136, height: 136, alignSelf: "center", alignItems: "center", justifyContent: "center" }}>
-          <Glow x={40} y={40} />
           <Artwork url={props.timer.art && artUrl(props.timer.art)} size={128} corner={radius.lg} bare />
         </View>
       </View>

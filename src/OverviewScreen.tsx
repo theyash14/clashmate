@@ -3,7 +3,6 @@ import { ChevronDown, ClipboardPaste, History, Info, Settings as SettingsIcon } 
 import { catalogPhase, syncCatalog } from "./catalog";
 import { BuilderStrip, Outdated } from "./BuilderStrip";
 import { FocusCard } from "./FocusCard";
-import { Glow } from "./Glow";
 import { Action, IconButton, Note, VillageSwitch } from "./controls";
 import { amount, artUrl, changed, dayTitle, duration, moment, overview, spokenDuration, updated, village, type Overview, type Profile, type Tab } from "./data";
 import { Artwork, createArtwork, Icon, ResourceIcon } from "./Icon";
@@ -362,7 +361,6 @@ function Poster(props: { stats: NonNullable<Overview["stats"]> }) {
         <If when={troop.url() ?? icon.url()}>
           {(url) => (
             <View style={{ width: PICTURE, height: PICTURE, marginRight: largeText() ? 0 : -16, alignSelf: "center", alignItems: "center", justifyContent: "center" }}>
-              <Glow x={40} y={32} />
               <Image
                 testID={troop.url() ? "league-troop" : "league-icon"}
                 src={url()}

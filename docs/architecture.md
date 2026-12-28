@@ -16,7 +16,6 @@ src/                         the screens, their rows and sheets, and access to d
   arrange.tsx                sorting and filtering
   controls.tsx, sheet.tsx    shared controls
   FocusCard.tsx              the one large card of a page
-  Glow.tsx                   the light behind a figure without a card: the league, the heroes, the next timer, an upgrade's sheet
   SheetHead.tsx              the top of an upgrade's or timer's sheet and of an import: name, level, picture and facts
   ProgressChart.tsx          the progress of the Overview: its ring and the rows that name the parts
   LevelsLine.tsx             the line of History: the levels gained since the first import, and what a finger on it reads

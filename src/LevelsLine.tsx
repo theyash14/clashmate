@@ -1,7 +1,6 @@
 import { Canvas, computed, fontScale, Image, signal, Text, View } from "nsh";
 import { plural } from "./BuilderStrip";
 import { amount, artUrl, dayTitle, moment, updated, type LevelHistory } from "./data";
-import { Glow } from "./Glow";
 import { createArtwork, imageOff } from "./Icon";
 import { contentWidth, largeText } from "./layout";
 import { colors, type } from "./theme";
@@ -38,7 +37,6 @@ export function LevelsLine(props: { history: LevelHistory; builderBase: boolean;
               <Text style={[type.bodyMedium, { color: colors().textMedium }]}>levels so far. Your next import starts the line.</Text>
             </View>
             <View style={{ width: 112, height: 112 }}>
-              <Glow x={20} y={10} />
               <HallPicture point={newest()} size={112} />
             </View>
           </View>

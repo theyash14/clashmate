@@ -1,6 +1,5 @@
 import { computed, Image, Text, View, type JSX } from "nsh";
 import { artUrl, figureUrl } from "./data";
-import { Glow } from "./Glow";
 import { createArtwork, Icon, imageOff, ResourceIcon } from "./Icon";
 import { narrow } from "./layout";
 import { colors, radius, type } from "./theme";
@@ -41,7 +40,7 @@ export function SheetHead(props: {
   );
 }
 
-/** A picture in a soft light, a hero as a whole figure; a smaller icon where there is none or it did not load. */
+/** A picture without a card, a hero as a whole figure; a smaller icon where there is none or it did not load. */
 export function Figure(props: { art: string | null; placeholder?: string | null; size: number }) {
   const figure = createArtwork(() => props.art && figureUrl(props.art));
   const icon = createArtwork(() => props.art && artUrl(props.art));
@@ -49,9 +48,6 @@ export function Figure(props: { art: string | null; placeholder?: string | null;
   const size = computed(() => (art() ? props.size : 88));
   return (
     <View style={{ width: size(), height: size() }}>
-      <If when={art()}>
-        <Glow x={size() / 6} y={4} />
-      </If>
       <Image
         src={art() ?? props.placeholder ?? imageOff}
         fadeDuration={0}

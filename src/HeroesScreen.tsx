@@ -6,7 +6,6 @@ import { catalogPhase, syncCatalog } from "./catalog";
 import { Action, Bar, IconButton, MoreMenu, VillageSwitch } from "./controls";
 import { amount, artUrl, duration, figureUrl, listHeroes, spokenDuration, village, type Upgrade } from "./data";
 import { Artwork, createArtwork, Icon, imageOff } from "./Icon";
-import { Glow } from "./Glow";
 import { createSheet } from "./sheet";
 import { colors, divider, pressRow, radius, ripple, type } from "./theme";
 import { heroColumns, largeText, pageBottom, pageGutter } from "./layout";
@@ -183,9 +182,6 @@ function HeroCard(props: { item: Upgrade; now: number; onOpen: () => void }) {
         style={[pressRow, { gap: 8, paddingVertical: 12 }]}
       >
         <View style={{ height: 172 }}>
-          <If when={art()}>
-            <Glow x={16} y={12} />
-          </If>
           <Image
             testID={figure.url() ? "hero-figure" : "hero-icon"}
             src={art() ?? imageOff}
