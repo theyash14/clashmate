@@ -1138,6 +1138,46 @@ fn history_lists_imports_and_finished_upgrades() {
 }
 
 #[test]
+fn progress_counts_the_levels_gained_since_the_first_import() {
+    let dir = Dir::new("progress");
+    let progress = |builder: bool| -> Value {
+        serde_json::from_str(&to_json(&db::read(&dir.d(), move |c| history::progress(c, builder)).unwrap())).unwrap()
+    };
+    assert_eq!(progress(false), Value::Null);
+    dir.catalog(CATALOG, "\"one\"").unwrap();
+    let start = db::now() - 10 * 86_400;
+    let import = |days: i64, sections: Value| {
+        let mut e = export(sections);
+        e["timestamp"] = json!(start + days * 86_400);
+        dir.import(&e);
+    };
+    // Walls don't count, and what the game data lacks (the pet) can't.
+    import(0, json!({
+        "buildings": [{ "data": 1000001, "lvl": 13 }, { "data": 1000008, "lvl": 3, "cnt": 2 }, { "data": 1000010, "lvl": 1, "cnt": 9 }],
+        "heroes": [{ "data": 28000000, "lvl": 1 }],
+        "pets": [{ "data": 73000000, "lvl": 1 }],
+    }));
+    assert_eq!(progress(false), json!({ "levels": 20, "points": [{ "at": start, "gained": 0, "hall": 13, "hallArt": "town_hall/level_13.webp" }] }));
+    assert_eq!(progress(true), Value::Null);
+    // The hall, the king by two, and one new cannon of level 1.
+    import(4, json!({
+        "buildings": [{ "data": 1000001, "lvl": 14 }, { "data": 1000008, "lvl": 3, "cnt": 2 }, { "data": 1000008, "lvl": 1 },
+            { "data": 1000010, "lvl": 2, "cnt": 9 }],
+        "heroes": [{ "data": 28000000, "lvl": 3 }],
+        "pets": [{ "data": 73000000, "lvl": 5 }],
+    }));
+    // Two cannons were merged into something else: nothing is lost.
+    import(6, json!({
+        "buildings": [{ "data": 1000001, "lvl": 14 }, { "data": 1000008, "lvl": 3 }],
+        "heroes": [{ "data": 28000000, "lvl": 4 }],
+    }));
+    let points = |p: &Value| -> Vec<Value> { p["points"].as_array().unwrap().iter().map(|p| json!([p["gained"], p["hall"]])).collect() };
+    let now = progress(false);
+    assert_eq!((&now["levels"], points(&now)), (&json!(21), vec![json!([0, 13]), json!([4, 14]), json!([5, 14])]));
+    assert_eq!(now["points"][2]["hallArt"], "town_hall/level_14.webp");
+}
+
+#[test]
 fn a_deleted_profile_or_copy_leaves_nothing_in_the_files() {
     let dir = Dir::new("delete-one");
     dir.catalog(CATALOG, "\"one\"").unwrap();

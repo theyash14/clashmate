@@ -151,6 +151,14 @@ export interface HistoryEntry {
   current: boolean;
 }
 
+/** The levels of one village, import by import. */
+export interface LevelHistory {
+  /** All levels in the newest import. */
+  levels: number;
+  /** One for each import, oldest first. `gained`: since the first import; it never falls. */
+  points: { at: number; gained: number; hall: number | null; hallArt: string | null }[];
+}
+
 interface ImportSide {
   at: number;
   townHall: number | null;
@@ -298,6 +306,9 @@ export const licenseTexts = (id: string) => parse<{ packages: string; text: stri
 
 /** Newest first, of the profile that is shown. */
 export const history = async () => parse<HistoryEntry[]>(await History.list(dataDir));
+/** `null` without game data, or for a village the profile doesn't have. */
+export const levelHistory = async (builderBase: boolean) =>
+  parse<LevelHistory | null>(await History.progress(dataDir, builderBase));
 /** With the import before it; `null` for the first. */
 export const compareImport = (id: number) => parse<Comparison | null>(History.compare(dataDir, id));
 /** Never the newest one: the other screens show it. */

@@ -31,7 +31,7 @@ your village is. It works offline and without an account.
 - **Widget:** free builders and the next timers on your home screen, with a button to paste new data
 - **Upgrades:** the cost, time and requirements of every next level, in the Home Village and the Builder Base
 - **Progress:** how much of your defenses, army and heroes is done at your Town Hall
-- **History:** every import, and what was upgraded between them
+- **History:** a line of the levels you gained since your first import, every import, and what was upgraded between them
 - **Profiles:** several players on one phone
 - **Backup:** everything in one file, to keep or to move to another phone
 

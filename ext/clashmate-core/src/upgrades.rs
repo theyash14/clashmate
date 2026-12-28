@@ -207,6 +207,11 @@ impl History {
         off_thread(move || db::read(&dir, history::list).map(|e| to_json(&e))).await
     }
 
+    /// The levels of one village from the first import to the newest, `Progress` as JSON, or `null`.
+    pub async fn progress(dir: String, builder: bool) -> Result<String, String> {
+        off_thread(move || db::read(&dir, |c| history::progress(c, builder)).map(|p| to_json(&p))).await
+    }
+
     /// What changed since the import before this one, `Comparison` as JSON, or `null` for the first.
     pub fn compare(dir: String, id: f64) -> String {
         json(db::with(&dir, |o| history::compare(&o.conn, id as i64)).map(|c| to_json(&c)))

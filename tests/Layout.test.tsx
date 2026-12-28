@@ -173,7 +173,7 @@ for (const [width, fontScale] of [[360, 1], [360, 2], [412, 2], [700, 2], [1100,
     check("Profiles");
     await app.back();
     await app.waitUntil(() => !app.shows("Add profile"));
-    for (const [page, shows] of [["Settings", "System"], ["History", "Imported player data"]]) {
+    for (const [page, shows] of [["Settings", "System"], ["History", "Home Village"]]) {
       await app.press(`label:${page}`);
       await app.waitFor(`text:${shows}`);
       check(page);

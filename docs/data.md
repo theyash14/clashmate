@@ -48,6 +48,11 @@ History is worked out from the imports: what gained levels between two of them i
 its time; one found only by comparing is on the day of the later import, and copies that finished alike are one entry
 ("Army Camp × 4").
 
+The line above it counts the levels gained since the first import, for the village the other pages show (`history::progress`).
+Everything that is upgraded counts, one for each level, a new building with its first levels too; only walls don't, as their
+number would hide the rest. For each item only a gain counts, so the line never falls, also when buildings are merged into
+another one. The levels are those of the imports; official data in between changes nothing.
+
 ## Database
 
 `upgrades.sqlite`, in the app's own storage, has the game data (`catalog_*`), `profiles`, `imports` with the raw text,
