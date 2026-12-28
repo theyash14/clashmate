@@ -25,7 +25,8 @@ copied into a player's rows but looked up by ID.
 
 A level without a picture gets that of the level before it. ClashKing's server has none for Blacksmith level 11 and the
 Blizzard Axe, so the app brings both (`assets/art`, `OWN_ART` in `src/data.ts`, `own_art` in `catalog.rs`). They were taken
-from the game's files of version 19.32.20 with the extractor that ClashKing's own pictures come from.
+from the game's files of version 19.32.20 with the extractor that ClashKing's own pictures come from. The app also brings
+ClashKing's Electro Titan without its smoke, which is a grey box on a light page.
 
 ## Official data
 
@@ -33,6 +34,10 @@ from the game's files of version 19.32.20 with the extractor that ClashKing's ow
 minutes. `official.rs` checks the whole answer and saves a new snapshot only when something changed; snapshots are kept
 for 90 days. After a failure what is saved stays, and the Overview offers Retry. The log has the kind of failure and the
 backend's request ID, never the tag or the answer.
+
+The Player stats show the league beside the troop it is named after (`league_troop` in `overview.rs`), and in the Builder
+Base beside the Builder Hall. A league without such a picture, as Skeleton and Legend, shows its own icon from the official
+data, if there is one.
 
 An official level below the export's is not shown: some Builder Base troops start at level 9 to 17, and the official API
 gives 1 for them. Super troops that only the official data has are left out, as they have no level of their own.

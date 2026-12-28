@@ -118,6 +118,10 @@ struct Stats {
     updated_at: i64,
     trophies: i64,
     league: Option<String>,
+    /// The troop the league is named after, or the Builder Hall, as a path of the game's pictures.
+    picture: Option<String>,
+    /// The icon the official data gives the league, for one without such a troop.
+    league_icon: Option<String>,
     best_trophies: Option<i64>,
     /// The Home Village's only.
     clan: Option<String>,
@@ -312,15 +316,20 @@ impl Village {
             "SELECT fetched_ms / 1000, CASE WHEN ?2 THEN builder_trophies ELSE trophies END,
                     CASE WHEN ?2 THEN builder_league_name ELSE league_name END,
                     CASE WHEN ?2 THEN best_builder_trophies ELSE best_trophies END,
-                    clan_name, war_stars, capital_contributions, war_opted_in
+                    clan_name, war_stars, capital_contributions, war_opted_in,
+                    CASE WHEN ?2 THEN builder_league_icon ELSE league_icon END,
+                    (SELECT asset_path FROM catalog_levels WHERE data_id = ?3 AND level = builder_hall)
              FROM official_snapshots WHERE tag = ?1 ORDER BY fetched_ms DESC, id DESC LIMIT 1",
-            params![self.info.tag, builder],
+            params![self.info.tag, builder, crate::import::BUILDER_HALL],
             |r| {
+                let league: Option<String> = r.get(2)?;
                 let clan: Option<String> = r.get(4)?;
                 Ok(Stats {
                     updated_at: r.get(0)?,
                     trophies: r.get(1)?,
-                    league: r.get(2)?,
+                    picture: if builder { r.get(9)? } else { league.as_deref().and_then(league_troop) },
+                    league,
+                    league_icon: r.get(8)?,
                     best_trophies: r.get(3)?,
                     war_stars: if builder { None } else { r.get(5)? },
                     capital_gold: if builder { None } else { r.get(6)? },
@@ -332,4 +341,23 @@ impl Village {
         )
         .optional()
     }
+}
+
+/// The picture of the troop a Home Village league is named after. The Skeleton and Legend Leagues have none.
+fn league_troop(league: &str) -> Option<String> {
+    let name = league.split_whitespace().next()?;
+    let troop = match name.to_lowercase().replace('.', "").as_str() {
+        "titan" => "electro_titan",
+        "electro" => "electro_dragon",
+        "barbarian" => "barbarian",
+        "archer" => "archer",
+        "wizard" => "wizard",
+        "valkyrie" => "valkyrie",
+        "witch" => "witch",
+        "golem" => "golem",
+        "pekka" => "pekka",
+        "dragon" => "dragon",
+        _ => return None,
+    };
+    Some(format!("troops/{troop}/portrait.webp"))
 }

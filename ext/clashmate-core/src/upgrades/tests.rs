@@ -755,6 +755,21 @@ fn the_overview_counts_builders_timers_and_the_levels_of_this_hall() {
     assert_eq!((&stats["updatedAt"], &stats["trophies"], &stats["warOptedIn"]), (&json!(2), &json!(11), &Value::Null));
     let stats = get(true)["stats"].clone();
     assert_eq!((&stats["trophies"], &stats["warStars"], &stats["bestTrophies"]), (&json!(31), &Value::Null, &Value::Null));
+
+    // A league has the picture of its troop, if there is one.
+    for (league, troop) in [
+        ("Barbarian League 4", json!("barbarian")),
+        ("P.E.K.K.A League 22", json!("pekka")),
+        ("Titan League 25", json!("electro_titan")),
+        ("Electro League 31", json!("electro_dragon")),
+        ("Skeleton League 1", Value::Null),
+        ("Legend League", Value::Null),
+    ] {
+        db::with(&dir.d(), |o| o.conn.execute("UPDATE official_snapshots SET league_name = ?1, league_icon = 'https://icon'", [league])).unwrap();
+        let picture = troop.as_str().map_or(Value::Null, |t| json!(format!("troops/{t}/portrait.webp")));
+        let stats = get(false)["stats"].clone();
+        assert_eq!((&stats["league"], &stats["picture"], &stats["leagueIcon"]), (&json!(league), &picture, &json!("https://icon")));
+    }
 }
 
 #[test]

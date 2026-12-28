@@ -3,6 +3,7 @@ import { History, Licenses, Overview as Overviews, PlayerData, Profiles, Reminde
 import process from "process";
 import blacksmith11 from "../assets/art/blacksmith_11.webp";
 import blizzardAxe from "../assets/art/blizzard_axe.webp";
+import electroTitan from "../assets/art/electro_titan.webp";
 
 /** The app's private directory, where Rust keeps the SQLite files. */
 export const dataDir = process.dataDir ?? "";
@@ -220,6 +221,10 @@ export interface Overview {
     updatedAt: number;
     trophies: number;
     league: string | null;
+    /** The path of the league's troop, or of the Builder Hall. */
+    picture: string | null;
+    /** The URL of the league's own icon. */
+    leagueIcon: string | null;
     bestTrophies: number | null;
     clan: string | null;
     warStars: number | null;
@@ -319,10 +324,11 @@ export async function saveImport(token: number) {
 export const discardImport = () => PlayerData.discard();
 
 const ASSETS = "https://assets.clashk.ing/";
-/** Pictures that server lacks, taken from the game's own files. */
+/** Pictures that server lacks, taken from the game's own files, and its Electro Titan without the smoke, which is a grey box on a light page. */
 const OWN_ART: Record<string, string> = {
   "buildings/home-village/blacksmith/level_11.webp": blacksmith11.url,
   "equipment/blizzard_axe.webp": blizzardAxe.url,
+  "troops/electro_titan/portrait.webp": electroTitan.url,
 };
 export const artUrl = (path: string) => OWN_ART[path] ?? ASSETS + path;
 

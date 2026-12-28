@@ -21,7 +21,7 @@ src/                         the screens, their rows and sheets, and access to d
   CollapsingHeader.tsx, RefreshIndicator.tsx  a header that folds away; pull to refresh (both after shadcn-nsh, MIT)
   theme.ts, layout.ts        colours, and widths for larger screens
 theme.json                   the design's colours, light and dark
-assets/                      the Geist fonts, the launcher icon, and in art/ the pictures of the game that ClashKing's server lacks
+assets/                      the Geist fonts, the launcher icon, and in art/ the pictures of the game that ClashKing's server lacks, or that need another cut
 ext/clashmate-core/          Rust: data and rules
   src/upgrades.rs            what TSX can call
   src/import.rs, player.rs   checks an export; saves it

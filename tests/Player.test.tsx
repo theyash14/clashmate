@@ -43,7 +43,9 @@ test("a first refresh that fails says why, and Retry gets the stats", async () =
   answer = { status: 200, body: player() };
   await app.press("Retry");
   await app.waitFor("Night Owls");
-  for (const text of ["412", "Titan League 25", "5,214", "1,248", "2.4M", "Opted in", "Vega"]) expect(app.shows(text)).toBe(true);
+  for (const text of ["412 trophies", "label:Titan League 25, 412 trophies", "5,214", "1,248", "2.4M", "Opted in to clan war", "Vega"]) {
+    expect(app.shows(text)).toBe(true);
+  }
   expect(asked(app)).toBe(4);
 });
 
@@ -58,12 +60,12 @@ test("Refresh asks again while the stats stay, and says when it can’t", async 
   // It can't be asked twice at a time.
   expect(app.shows("text:Refresh")).toBe(false);
   expect(app.shows("Night Owls")).toBe(true);
-  await app.waitFor("433");
+  await app.waitFor("433 trophies");
   expect(asked(app)).toBe(2);
   answer = { error: "offline" };
   await app.press("Refresh");
   await app.waitFor("Couldn’t refresh official stats");
-  expect(app.shows("433")).toBe(true);
+  expect(app.shows("433 trophies")).toBe(true);
   expect(app.texts().some((t) => t.startsWith("Updated "))).toBe(true);
 });
 
@@ -96,7 +98,7 @@ test("shows placeholders while the first stats load, and asks once at a time", a
   expect(app.shows("Refresh")).toBe(false);
   await app.waitFor("Mira");
   // Without a clan there is no clan war.
-  expect(app.shows("Clan war")).toBe(false);
+  expect(app.texts().some((t) => t.includes("clan war"))).toBe(false);
   expect(app.shows("label:Loading official stats")).toBe(false);
   expect(app.requests().filter((r) => r.url === other).length).toBe(1);
 });
@@ -121,4 +123,18 @@ test("the profile has the icon of its league, and none before the official data"
   const app = await open("../App.tsx", { ...android, network: offline });
   await app.failImages("https://api-assets.clashofclans.com/*");
   expect(app.shows("Vega")).toBe(true);
+});
+
+test("the league stands beside its troop, else beside its own icon, else alone", async () => {
+  const iconUrl = "https://api-assets.clashofclans.com/leaguetiers/legend.png";
+  const troop = "https://assets.clashk.ing/troops/pekka/portrait.webp";
+  expect(await Official.save(dir, "#P0Y8", JSON.stringify(player({ league: { id: 1, name: "P.E.K.K.A League 22", iconUrl } })))).toBe("new");
+  const app = await open("../App.tsx", { ...android, network: offline });
+  const shown = () => [app.count("id:league-troop"), app.count("id:league-icon")];
+  expect(shown()).toEqual([1, 0]);
+  await app.failImages(troop);
+  expect(shown()).toEqual([0, 1]);
+  await app.failImages(iconUrl);
+  expect(shown()).toEqual([0, 0]);
+  expect(app.shows("label:P.E.K.K.A League 22, 412 trophies")).toBe(true);
 });

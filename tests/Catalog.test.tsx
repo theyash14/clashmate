@@ -123,7 +123,7 @@ test("more taps during a check ask nothing more", async () => {
 
 test("the pictures that the picture server lacks come with the app", () => {
   expect(artUrl("heroes/archer_queen/icon.webp")).toBe("https://assets.clashk.ing/heroes/archer_queen/icon.webp");
-  for (const path of ["equipment/blizzard_axe.webp", "buildings/home-village/blacksmith/level_11.webp"]) {
+  for (const path of ["equipment/blizzard_axe.webp", "buildings/home-village/blacksmith/level_11.webp", "troops/electro_titan/portrait.webp"]) {
     expect(artUrl(path).startsWith("asset:/")).toBe(true);
   }
 });
