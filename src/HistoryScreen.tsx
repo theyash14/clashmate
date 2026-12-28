@@ -1,14 +1,17 @@
-import { computed, effect, List, safeArea, Scroll, signal, Text, untracked, View } from "nsh";
-import { ArrowLeftRight, Check, ClipboardPaste, Download, History, Info, Trash2 } from "nsh-icon-lucide";
+import { computed, effect, fontScale, List, safeArea, Scroll, signal, Text, untracked, View, type JSX } from "nsh";
+import { ArrowLeftRight, Check, ChevronRight, ClipboardPaste, Download, History, Info, Trash2 } from "nsh-icon-lucide";
 import { Action, Note } from "./controls";
 import {
-  artUrl, compareImport, date, dayTitle, deleteImport, history, moment, revision, village, type Comparison, type Copies, type HistoryEntry,
+  artUrl, compareImport, date, dayTitle, deleteImport, history, levelHistory, moment, revision, village, type Comparison, type Copies,
+  type HistoryEntry, type LevelHistory,
 } from "./data";
 import { DeleteDialog } from "./DeleteDialog";
 import { Artwork, Icon } from "./Icon";
+import { LevelsLine } from "./LevelsLine";
 import { Panel, PanelContent, PanelOption } from "./Panel";
+import { builderBase } from "./place";
 import { SubPage } from "./SubPage";
-import { colors, divider, pressRow, radius, ripple, type } from "./theme";
+import { colors, pressRow, radius, ripple, type } from "./theme";
 import { gutter } from "./layout";
 
 /** Pets and other items show under All only. */
@@ -22,21 +25,26 @@ const FILTERS = [
 const KINDS = { import: "Import", builder: "Builder", lab: "Lab", hero: "Hero", pet: "Pet", other: "Upgrade" };
 
 /** A day's title, or an entry of that day. */
-type Row = { key: string; day: string; count: number } | { key: string; entry: HistoryEntry; first: boolean; };
+type Row = { key: string; day: string; count: number; first: boolean } | { key: string; entry: HistoryEntry };
 
-/** The imports and finished upgrades of the profile that is shown, by day. */
+/** The levels gained since the first import, then the imports and finished upgrades by day, of the profile that is shown. */
 export function HistoryScreen(props: { onBack: () => void; onImport: () => void }) {
   const entries = signal<HistoryEntry[] | null>(null);
+  const levels = signal<LevelHistory | null>(null);
+  /** The village that the other pages show. */
+  const inBuilderBase = computed(() => builderBase() && (village()?.builderHall ?? null) !== null);
   const failed = signal(false);
   let asked = 0;
   // Read again on each change; only the last answer counts.
   effect(() => {
     revision();
+    const builder = inBuilderBase();
     const ask = ++asked;
     untracked(() =>
-      history().then(
-        (read) => {
+      Promise.all([history(), levelHistory(builder)]).then(
+        ([read, line]) => {
           if (ask !== asked) return;
+          levels.set(line);
           entries.set(read);
           failed.set(false);
         },
@@ -68,11 +76,14 @@ export function HistoryScreen(props: { onBack: () => void; onImport: () => void 
           style={{ flex: 1 }}
           contentStyle={{ paddingHorizontal: gutter(640), paddingBottom: 32 + safeArea().bottom }}
           header={
-            <Scroll horizontal scrollbar={false} style={{ flexGrow: 0, minHeight: 56 }} contentStyle={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <Each of={FILTERS}>
-                {(f) => <Chip title={f().title} selected={filter() === f()} onPress={() => filter.set(f())} />}
-              </Each>
-            </Scroll>
+            <View>
+              <If when={levels()}>{(l) => <LevelsLine history={l()} builderBase={inBuilderBase()} most={640} />}</If>
+              <Scroll horizontal scrollbar={false} style={{ flexGrow: 0, minHeight: 56 }} contentStyle={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <Each of={FILTERS}>
+                  {(f) => <Chip title={f().title} selected={filter() === f()} onPress={() => filter.set(f())} />}
+                </Each>
+              </Scroll>
+            </View>
           }
           empty={
             <If when={entries()}>
@@ -124,9 +135,9 @@ function group(entries: HistoryEntry[]): Row[] {
     if (last?.day === day) last.entries.push(entry);
     else days.push({ day, entries: [entry] });
   }
-  return days.flatMap(({ day, entries }) => [
-    { key: `day-${day}`, day, count: entries.length },
-    ...entries.map((entry, i) => ({ key: entry.key, entry, first: i === 0 })),
+  return days.flatMap(({ day, entries }, i) => [
+    { key: `day-${day}`, day, count: entries.length, first: i === 0 },
+    ...entries.map((entry) => ({ key: entry.key, entry })),
   ]);
 }
 
@@ -160,6 +171,36 @@ function Chip(props: { title: string; selected: boolean; onPress: () => void }) 
   );
 }
 
+/** The width of a day's mark. */
+const MARK = 12;
+
+/** A part of the line through the days, with what stands beside it. */
+function Rail(props: { mark?: boolean; first?: boolean; children?: JSX.Element }) {
+  return (
+    <View style={{ flexDirection: "row", gap: 16 }}>
+      <View style={{ width: MARK, alignItems: "center" }}>
+        {/* It starts at the mark of the first day. */}
+        <View style={{ position: "absolute", top: props.first ? 6 + 10 * fontScale() : 0, bottom: 0, width: 2, backgroundColor: colors().outline }} />
+        <If when={props.mark}>
+          <View
+            style={{
+              // Beside the middle of the day.
+              marginTop: 10 * fontScale(),
+              width: MARK,
+              height: MARK,
+              borderRadius: radius.full,
+              borderWidth: 2,
+              borderColor: colors().ready,
+              backgroundColor: colors().background,
+            }}
+          />
+        </If>
+      </View>
+      <View style={{ flex: 1 }}>{props.children}</View>
+    </View>
+  );
+}
+
 function HistoryRow(props: { row: Row; name: string; onOpen: (entry: HistoryEntry) => void }) {
   const day = computed(() => ("day" in props.row ? props.row : null));
   const item = computed(() => ("entry" in props.row ? props.row : null));
@@ -167,64 +208,76 @@ function HistoryRow(props: { row: Row; name: string; onOpen: (entry: HistoryEntr
     <>
       <If when={day()}>
         {(d) => (
-          <View style={{ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 8 }}>
-            <Text role="header" accessibilityLabel={`${d().day}, ${d().count}`} style={[type.titleMedium, { color: colors().textHigh }]}>{d().day}</Text>
-            <Text importantForAccessibility="no" style={[type.numeralSmall, { color: colors().textLow }]}>{`${d().count}`}</Text>
-          </View>
+          <Rail mark first={d().first}>
+            <Text
+              role="header"
+              accessibilityLabel={`${d().day}, ${d().count}`}
+              style={[type.titleSmall, { paddingTop: 6, paddingBottom: 4, color: colors().textHigh }]}
+            >
+              {d().day}
+            </Text>
+          </Rail>
         )}
       </If>
       <If when={item()}>
         {(i) => (
-          <View style={divider(!i().first)}>
-            <Entry entry={i().entry} name={props.name} onOpen={() => props.onOpen(i().entry)} />
-          </View>
+          <Rail>
+            <If when={i().entry.kind === "import"} else={<Finished entry={i().entry} />}>
+              <Imported entry={i().entry} name={props.name} onOpen={() => props.onOpen(i().entry)} />
+            </If>
+          </Rail>
         )}
       </If>
     </>
   );
 }
 
-function Entry(props: { entry: HistoryEntry; name: string; onOpen: () => void }) {
-  const isImport = computed(() => props.entry.kind === "import");
-  const title = computed(() => {
-    const { kind, name, copies } = props.entry;
-    if (kind === "import") return "Imported player data";
-    return `${kind === "lab" ? "Lab · " : ""}${name}${copies > 1 ? ` × ${copies}` : ""}`;
-  });
-  const detail = computed(() => {
-    const { from, to, townHall } = props.entry;
-    if (!isImport()) return `${from} → ${to}`;
-    return townHall === null ? props.name : `${props.name} · TH${townHall}`;
-  });
-  const time = computed(() => (props.entry.timed ? moment(props.entry.at).time : ""));
+const PICTURE = 48;
+
+/** An import, which opens what can be done with it. */
+function Imported(props: { entry: HistoryEntry; name: string; onOpen: () => void }) {
+  const time = computed(() => moment(props.entry.at).time);
+  const hall = computed(() => (props.entry.townHall === null ? props.name : `${props.name} · TH${props.entry.townHall}`));
   return (
     <View
-      role={isImport() ? "button" : undefined}
+      role="button"
       accessible
-      accessibilityLabel={[title(), detail(), time(), KINDS[props.entry.kind].toLowerCase()].filter(Boolean).join(", ")}
-      onPress={() => {
-        if (isImport()) props.onOpen();
-      }}
-      android={ripple(isImport())}
-      style={[pressRow, { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, paddingVertical: 8 }]}
+      accessibilityLabel={`Imported at ${time()}, ${hall()}`}
+      onPress={props.onOpen}
+      android={ripple()}
+      style={[pressRow, { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 4 }]}
     >
-      <If when={isImport()} else={<Artwork url={props.entry.art && artUrl(props.entry.art)} size={44} corner={radius.md} bare />}>
-        <View
-          style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.md, backgroundColor: colors().surface3 }}
-        >
-          <Icon icon={Download} size={20} tone="medium" />
-        </View>
-      </If>
+      <View style={{ width: PICTURE, alignItems: "center" }}>
+        <Icon icon={Download} size={20} tone="medium" />
+      </View>
+      <Text style={[type.bodyMedium, { flex: 1, color: colors().textMedium }]}>{`Imported at ${time()}`}</Text>
+      <Icon icon={ChevronRight} size={16} tone="low" />
+    </View>
+  );
+}
+
+/** A finished upgrade with its new level. */
+function Finished(props: { entry: HistoryEntry }) {
+  const name = computed(() => `${props.entry.name}${props.entry.copies > 1 ? ` × ${props.entry.copies}` : ""}`);
+  const time = computed(() => (props.entry.timed ? moment(props.entry.at).time : ""));
+  const levels = computed(() => `${props.entry.from} → ${props.entry.to}`);
+  return (
+    <View
+      accessible
+      accessibilityLabel={[name(), levels(), time(), KINDS[props.entry.kind].toLowerCase()].filter(Boolean).join(", ")}
+      style={{ minHeight: 64, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8 }}
+    >
+      <Artwork url={props.entry.art && artUrl(props.entry.art)} size={PICTURE} corner={radius.md} bare />
       <View style={{ flex: 1 }}>
-        <Text style={[type.titleSmall, { color: colors().textHigh }]}>{title()}</Text>
-        <Text style={[type.numeralSmall, { color: colors().textLow }]}>{detail()}</Text>
-      </View>
-      <View style={{ alignItems: "flex-end" }}>
+        <Text style={[type.titleSmall, { color: colors().textHigh }]}>{name()}</Text>
         <If when={time()}>
-          {(t) => <Text style={[type.numeralSmall, { color: colors().textMedium }]}>{t()}</Text>}
+          {(t) => <Text style={[type.bodySmall, { fontVariant: ["tabular-nums"], color: colors().textMedium }]}>{t()}</Text>}
         </If>
-        <Text style={[type.labelMedium, { color: colors().textLow }]}>{KINDS[props.entry.kind]}</Text>
       </View>
+      <Text style={[type.bodyLarge, { fontVariant: ["tabular-nums"], color: colors().textMedium }]}>
+        {`${props.entry.from} → `}
+        <Text style={[type.numeralMedium, { color: colors().textHigh }]}>{`${props.entry.to}`}</Text>
+      </Text>
     </View>
   );
 }

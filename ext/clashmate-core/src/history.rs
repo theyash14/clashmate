@@ -7,7 +7,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 
-use crate::import::Entity;
+use crate::import::{BUILDER_HALL, Entity, TOWN_HALL};
+use crate::village::{is_builder, is_progress};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -145,12 +146,73 @@ impl Names<'_> {
     }
 }
 
+/// The tag of the profile that is shown.
+fn shown(conn: &Connection) -> rusqlite::Result<Option<String>> {
+    conn.query_row("SELECT tag FROM profiles ORDER BY selected_ms DESC, rowid DESC LIMIT 1", [], |r| r.get(0)).optional()
+}
+
+/// The levels of one village, import by import.
+#[derive(Serialize)]
+pub struct Progress {
+    /// All levels in the newest import.
+    levels: i64,
+    /// One for each import, oldest first.
+    points: Vec<Point>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Point {
+    /// Unix seconds.
+    at: i64,
+    /// The levels gained since the first import. It never falls: a building that is merged into another one takes nothing away.
+    gained: i64,
+    /// The Town Hall, or the Builder Hall, and its picture.
+    hall: Option<i64>,
+    hall_art: Option<String>,
+}
+
+/// How the profile that is shown has grown in one village; `None` without a profile, game data or any level there.
+pub fn progress(conn: &Connection, builder: bool) -> rusqlite::Result<Option<Progress>> {
+    let Some(tag) = shown(conn)? else { return Ok(None) };
+    let counted: HashSet<i64> = conn
+        .prepare("SELECT data_id, lower(type), catalog_id, village FROM catalog_items")?
+        .query_map([], |r| Ok((r.get(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?)))?
+        .filter_map(|row| {
+            row.map(|(id, kind, name, village)| (is_builder(&village) == builder && is_progress(&kind, &name)).then_some(id)).transpose()
+        })
+        .collect::<rusqlite::Result<_>>()?;
+    let mut query = conn.prepare(
+        "SELECT data_id, sum(max(level, 0) * max(count, 1)) FROM imported_entities
+         WHERE import_id = ?1 AND data_id IS NOT NULL AND level IS NOT NULL GROUP BY 1",
+    )?;
+    let hall_id = if builder { BUILDER_HALL } else { TOWN_HALL };
+    let mut art = conn.prepare("SELECT asset_path FROM catalog_levels WHERE data_id = ?1 AND level = ?2")?;
+    let mut points: Vec<Point> = Vec::new();
+    let mut before: Option<HashMap<i64, i64>> = None;
+    for import in imports(conn, &tag)? {
+        let mut levels: HashMap<i64, i64> =
+            query.query_map([import.id], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
+        levels.retain(|id, _| counted.contains(id));
+        let gained = before.as_ref().map_or(0, |before| {
+            levels.iter().map(|(id, now)| (now - before.get(id).copied().unwrap_or_default()).max(0)).sum()
+        });
+        let hall = import.halls[usize::from(builder)];
+        points.push(Point {
+            at: import.at_ms.div_euclid(1000),
+            gained: points.last().map_or(0, |p| p.gained) + gained,
+            hall,
+            hall_art: art.query_row([Some(hall_id), hall], |r| r.get(0)).optional()?.flatten(),
+        });
+        before = Some(levels);
+    }
+    let levels = before.map_or(0, |levels| levels.values().sum());
+    Ok((levels > 0).then_some(Progress { levels, points }))
+}
+
 /// The history of the profile that is shown, newest first; an import comes before what it found.
 pub fn list(conn: &Connection) -> rusqlite::Result<Vec<Entry>> {
-    let tag: Option<String> = conn
-        .query_row("SELECT tag FROM profiles ORDER BY selected_ms DESC, rowid DESC LIMIT 1", [], |r| r.get(0))
-        .optional()?;
-    let Some(tag) = tag else { return Ok(Vec::new()) };
+    let Some(tag) = shown(conn)? else { return Ok(Vec::new()) };
     let imports = imports(conn, &tag)?;
     let mut names = Names { conn, known: HashMap::new() };
     let mut art = conn.prepare(

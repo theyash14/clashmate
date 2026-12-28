@@ -363,7 +363,7 @@ test("History lists imports and finished upgrades, compares, and deletes an olde
   const row = (at: number) => {
     const d = new Date(at * 1000);
     const two = (n: number) => String(n).padStart(2, "0");
-    return `label:Imported player data, Vega · TH13, ${two(d.getHours())}:${two(d.getMinutes())}, import`;
+    return `label:Imported at ${two(d.getHours())}:${two(d.getMinutes())}, Vega · TH13`;
   };
   const copy = (timestamp: number, level: number, timer?: number) => ({
     tag: "#P0YL",
@@ -390,7 +390,7 @@ test("History lists imports and finished upgrades, compares, and deletes an olde
   await app.waitFor("Wall × 5");
 
   // The newest copy compares but stays.
-  const imports = () => app.texts().filter((t) => t === "Imported player data").length;
+  const imports = () => app.texts().filter((t) => t.startsWith("Imported at")).length;
   expect(imports()).toBe(2);
   await app.press(row(newer));
   await app.waitFor("This is your current import, so it can’t be deleted.");
@@ -414,6 +414,38 @@ test("History lists imports and finished upgrades, compares, and deletes an olde
   expect(app.shows("Barbarian King")).toBe(false);
   await app.press("label:Back");
   await app.waitFor("Town Hall 13");
+});
+
+test("History shows the levels gained since the first import, and a finger on the line reads one import", async () => {
+  const copy = (ago: number, townHall: number, king: number) => ({
+    name: "Vega",
+    timestamp: now() - ago * 86400,
+    buildings: [{ data: 1000001, lvl: townHall }],
+    heroes: [{ data: 28000000, lvl: king }],
+  });
+  await save(copy(40, 13, 1));
+  const app = await open("../App.tsx", { ...android, network: offline });
+  await app.waitFor("Vega");
+  await app.press("label:History");
+  await app.waitFor("levels so far. Your next import starts the line.");
+  expect(app.shows("14")).toBe(true);
+
+  await app.press("label:Back");
+  await save(copy(20, 14, 1));
+  await save(copy(0, 14, 3));
+  await app.press("label:History");
+  await app.waitFor("+3");
+  expect(app.texts().some((t) => /^levels since \d+ \w{3}( \d{4})?$/.test(t))).toBe(true);
+  expect(app.shows("TH14")).toBe(true);
+  // The import in the middle is the one with the new hall.
+  const { width } = app.layout("id:levels-line")!;
+  await app.touch([{ id: 1, actions: [{ type: "down", target: "id:levels-line", position: { x: width * 0.55, y: 60 } }] }]);
+  await app.waitFor("+1");
+  expect(app.texts().some((t) => /^level by \d+ \w{3}( \d{4})?$/.test(t))).toBe(true);
+  await app.touch([{ id: 1, actions: [{ type: "move", position: { x: 2, y: 60 } }] }]);
+  await app.waitFor("+0");
+  await app.touch([{ id: 1, actions: [{ type: "up" }] }]);
+  await app.waitFor("+3");
 });
 
 test("settings keep the appearance, retry the game data and show every license", async () => {

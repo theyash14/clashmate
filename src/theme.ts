@@ -39,9 +39,6 @@ export const colors = computed(() => ({
   /** A soft edge around the names, which need more contrast than the icons. */
   glassHalo: token("glass-halo"),
   glassShadow: token("glass-shadow"),
-  /** The light behind the league's troop, and what it fades to. */
-  stage: token("stage"),
-  stageEnd: token("stage-end"),
   /** The resource most spent on defenses, army and heroes: gold, elixir and dark elixir. `light` is for its edges. None of them means a state. */
   chart: [
     { base: token("chart-1"), light: token("chart-1-light") },

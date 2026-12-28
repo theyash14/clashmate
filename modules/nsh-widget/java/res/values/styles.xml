@@ -12,7 +12,7 @@
         <item name="android:textFontWeight">600</item>
     </style>
     <style name="Widget.Detail" parent="">
-        <item name="android:textColor">@color/widget_text_low</item>
+        <item name="android:textColor">@color/widget_text_medium</item>
         <item name="android:textSize">12sp</item>
         <item name="android:fontFamily">sans-serif</item>
         <item name="android:fontFeatureSettings">tnum</item>
@@ -32,13 +32,25 @@
     <style name="Widget.Time.Ready">
         <item name="android:textColor">@color/widget_ready</item>
     </style>
-    <style name="Widget.Time.Large">
+    <!-- The timer that ends next, large and light as in the app; Draw.java gives it the size that fits. -->
+    <style name="Widget.Time.Next">
         <item name="android:textColor">@color/widget_text_high</item>
-        <item name="android:textSize">26sp</item>
-        <item name="android:textStyle">bold</item>
-        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textSize">36sp</item>
+        <item name="android:fontFamily">sans-serif-light</item>
+        <item name="android:textFontWeight">300</item>
     </style>
-    <style name="Widget.Time.Large.Ready">
+    <style name="Widget.Time.Next.Ready">
+        <item name="android:textColor">@color/widget_ready</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textFontWeight">400</item>
+    </style>
+    <style name="Widget.Time.One">
+        <item name="android:textColor">@color/widget_text_high</item>
+        <item name="android:textSize">20sp</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textFontWeight">400</item>
+    </style>
+    <style name="Widget.Time.One.Ready">
         <item name="android:textColor">@color/widget_ready</item>
     </style>
 </resources>

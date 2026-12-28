@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One row high: the timer that ends next, over the builders. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_background" android:clipToOutline="true" android:gravity="center_vertical" android:orientation="horizontal" android:paddingEnd="5dp">
+    <LinearLayout android:id="@+id/row" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="?android:attr/selectableItemBackground" android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="18dp">
+        <ImageView android:id="@+id/art" android:layout_width="40dp" android:layout_height="40dp" android:layout_marginEnd="12dp" android:importantForAccessibility="no" android:scaleType="fitCenter" android:src="@drawable/widget_no_art"/>
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="8dp" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:id="@+id/title" style="@style/Widget.Title" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+            <TextView android:id="@+id/detail" style="@style/Widget.Detail" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp"/>
+        </LinearLayout>
+        <!-- One of these three shows. -->
+        <Chronometer android:id="@+id/countdown" style="@style/Widget.Time.One" android:layout_width="wrap_content" android:layout_height="wrap_content" android:visibility="gone"/>
+        <TextView android:id="@+id/time" style="@style/Widget.Time.One" android:layout_width="wrap_content" android:layout_height="wrap_content" android:visibility="gone"/>
+        <TextView android:id="@+id/ready" style="@style/Widget.Time.One.Ready" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_ready" android:visibility="gone"/>
+    </LinearLayout>
+    <ImageView android:id="@+id/paste" android:layout_width="48dp" android:layout_height="48dp" android:background="?android:attr/selectableItemBackgroundBorderless" android:contentDescription="@string/widget_paste" android:scaleType="center" android:src="@drawable/widget_paste"/>
+</LinearLayout>

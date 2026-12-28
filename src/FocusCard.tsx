@@ -1,6 +1,5 @@
 import { Text, View } from "nsh";
-import { artUrl } from "./data";
-import { Artwork } from "./Icon";
+import { Figure } from "./SheetHead";
 import { colors, finishing, radius, ripple, type } from "./theme";
 import { Progress } from "./UpgradeRow";
 
@@ -14,7 +13,6 @@ export function FocusCard(props: {
   detail: string;
   /** Path of the artwork. */
   art: string | null;
-  placeholder?: string;
   /** For the bar; without `seconds` there is none. */
   endsAt: number;
   seconds: number | null;
@@ -40,7 +38,7 @@ export function FocusCard(props: {
           <Text style={[type.titleSmall, { paddingTop: 4, color: colors().textHigh }]}>{props.title}</Text>
           <Text style={[type.numeralSmall, { color: colors().textMedium }]}>{props.detail}</Text>
         </View>
-        <Artwork url={props.art && artUrl(props.art)} placeholder={props.placeholder} size={112} corner={radius.lg} bare />
+        <Figure art={props.art} size={112} />
       </View>
       <If when={!props.ready && props.seconds}>
         <Progress item={{ endsAt: props.endsAt, seconds: props.seconds }} now={props.now} height={6} />

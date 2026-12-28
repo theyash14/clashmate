@@ -53,3 +53,5 @@ const side = (available: number, most: number) => GUTTER + Math.max(0, (availabl
 export const pageGutter = (most: number) => side(pageWidth(), twoColumns() ? most : 720);
 /** For a page over the others, which has no rail. */
 export const gutter = (most: number) => side(width(), most);
+/** The width between them. */
+export const contentWidth = (most: number) => width() - 2 * gutter(most);

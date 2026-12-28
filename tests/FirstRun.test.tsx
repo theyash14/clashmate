@@ -28,6 +28,14 @@ test("says what is wrong with a paste, and saves nothing", async () => {
   expect(app.shows("Get started")).toBe(true);
 });
 
+test("the steps lead back to the welcome", async () => {
+  const app = await open("../App.tsx", { ...android, network: offline });
+  await app.press("Get started");
+  expect(app.shows("Open the game’s settings")).toBe(true);
+  await app.press("label:Back");
+  expect(app.shows("Restore backup")).toBe(true);
+});
+
 test("a paste that was cut off says so", async () => {
   const app = await open("../App.tsx", { ...android, network: offline, clipboard: '{"tag":"#P0Y8","timestamp":17977462' });
   await app.press("Get started");
@@ -56,6 +64,8 @@ test("the first run retries the game data, imports without it and asks for remin
   await app.press("Add profile");
   await app.waitFor("Get notified");
   expect(app.shows("Import complete")).toBe(false);
+  // Without the game data the next upgrade has no name.
+  expect(app.shows("Next to finish")).toBe(false);
   // The clipboard stays as it was.
   expect(app.clipboard()).toBe(text);
   await app.press("Not now");

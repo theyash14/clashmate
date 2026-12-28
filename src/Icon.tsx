@@ -1,4 +1,4 @@
-import { computed, Image, signal, Text, View } from "nsh";
+import { computed, Image, pixelRatio, signal, Text, View, type PixelSize } from "nsh";
 import { Icon as SetIcon } from "nsh-icon";
 import { ImageOff } from "nsh-icon-lucide";
 import { colors, radius, type } from "./theme";
@@ -61,13 +61,34 @@ export function createArtwork(source: () => string | null) {
   };
 }
 
-/** Remote artwork, or an icon in a well in its place: one view, whatever it shows. With `bare` the artwork has no well. */
+/** How far artwork is enlarged at most. That of buildings, traps and spells is small and gets blurred beyond it. */
+const ENLARGED = 1.5;
+/** The longer side of the artwork that has loaded, in its own pixels. */
+const sides = signal<Readonly<Record<string, number>>>({});
+
+/** For the `onLoad` of artwork that is drawn in the size of `sharpSize`. */
+export function artworkLoaded(url: string | null, { width, height }: PixelSize) {
+  if (url && !sides()[url]) sides.update((old) => ({ ...old, [url]: Math.max(width, height) }));
+}
+
+/** The size in which artwork stays sharp, at most `size`; `null` until it has loaded. */
+export function sharpSize(url: string, size: number): number | null {
+  const side = sides()[url];
+  return side === undefined ? null : Math.min(size, (side * ENLARGED) / pixelRatio());
+}
+
+/**
+ * Remote artwork, or an icon in a well in its place: one view, whatever it shows. With `bare` the artwork has no
+ * well. Artwork that is too small for `size` stands smaller in the middle of its place.
+ */
 export function Artwork(props: { url: string | null; placeholder?: string | null; size: number; corner: number; bare?: boolean }) {
   const { url, fail } = createArtwork(() => props.url);
+  const sharp = computed(() => (url() ? sharpSize(url()!, props.size) : props.size));
   return (
     <Image
       src={url() ?? props.placeholder ?? imageOff}
       fadeDuration={0}
+      onLoad={({ size }) => artworkLoaded(url(), size)}
       onError={fail}
       style={{
         width: props.size,
@@ -76,6 +97,9 @@ export function Artwork(props: { url: string | null; placeholder?: string | null
         backgroundColor: props.bare && url() ? "transparent" : colors().surface3,
         objectFit: url() ? "contain" : "none",
         tintColor: url() ? undefined : colors().textLow,
+        // Hidden until its size is known, so that it does not shrink before the player's eyes.
+        opacity: sharp() === null ? 0 : 1,
+        transform: [{ scale: (sharp() ?? props.size) / props.size }],
       }}
     />
   );

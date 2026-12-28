@@ -4,9 +4,11 @@ One widget, "Timers", for all sizes. It starts at 4 × 2 cells, can be resized b
 
 | Size | Shows |
 |---|---|
-| 4 × 1 | How many Home Village builders are free |
-| 2 × 2 | The timer that ends next; in 2 × 1 without its picture |
-| 4 × 2 and higher | The builders, then as many timers as fit |
+| 4 × 1 | The timer that ends next and how many Home Village builders are free; without timers only the builders |
+| 2 × 2 | The timer that ends next; in 2 × 1 only its name and time |
+| 4 × 2 and higher | The builders, the timer that ends next, large as on the Timers page, then as many others as fit |
+
+In a low 4 × 2 there is no room for the large one, so the timers are rows there.
 
 The timers are those of both villages in the order they end, so finished ones come first and stay as Ready until the next
 import, as in the app. Without a profile the whole widget is a paste button.
@@ -35,11 +37,11 @@ load fonts, so the text is in the system's, not in Geist. The corners are Androi
 
 A widget can hold only a few kinds of views, which Android's documentation of `RemoteViews` lists. A plain `<View>` is
 none of them: with one, the home screen shows an error in place of the widget. The home screen also keeps the state of
-views by their ID when it draws them again, as in a new theme. The rows share theirs, so the bars have `saveEnabled="false"`;
-without it all bars get the length of the last one. And it draws over the last views where the layout is the same, so
+views by their ID when it draws them again, as in a new theme. The layouts share theirs, so the bars have `saveEnabled="false"`;
+without it a bar can get the length of another one. And it draws over the last views where the layout is the same, so
 `Draw.java` sets everything each time, also what is hidden or empty.
 
-`src/widget.ts` downloads each picture once, from the same host as all others. The module keeps it at 160 pixels at most
+`src/widget.ts` downloads each picture once, from the same host as all others. The module keeps it at 288 pixels at most
 and deletes it with its last timer. Until it is there, an icon stands in its place.
 
 ## Time

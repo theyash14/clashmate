@@ -380,8 +380,17 @@ pub fn is_builder(village: &str) -> bool {
 
 /// The tab of an item, or its part of the Heroes screen; `None` for what is not upgraded.
 fn tab(item: &Item) -> Option<&'static str> {
-    Some(match item.kind.as_str() {
-        "building" => match slug(item.catalog_id.rsplit(':').next().unwrap_or_default()).as_str() {
+    tab_of(&item.kind, &item.catalog_id)
+}
+
+/// Whether the levels of an item are progress in the history: all that is upgraded but walls, whose number would hide the rest.
+pub fn is_progress(kind: &str, catalog_id: &str) -> bool {
+    tab_of(kind, catalog_id).is_some_and(|tab| tab != "walls")
+}
+
+fn tab_of(kind: &str, catalog_id: &str) -> Option<&'static str> {
+    Some(match kind {
+        "building" => match slug(catalog_id.rsplit(':').next().unwrap_or_default()).as_str() {
             "wall" => "walls",
             s if ARMY.contains(&s) => "army",
             s if RESOURCES.contains(&s) => "resources",

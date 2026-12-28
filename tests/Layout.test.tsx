@@ -2,7 +2,7 @@
 import { beforeEach, expect, open, test } from "nsh/test";
 import type { App } from "nsh/test";
 import { Overview } from "clashmate-core";
-import { dir, fresh, online, save } from "./testing";
+import { dir, empty, fresh, now, online, save } from "./testing";
 import theme from "../theme.json";
 
 const PAGES = ["Overview", "Upgrades", "Heroes", "Timers"];
@@ -50,6 +50,30 @@ beforeEach(async () => {
     heroes: [{ data: 28000000, lvl: 2 }, { data: 28000001, lvl: 3 }],
   });
   Overview.setBuilders(dir, 5);
+});
+
+test("the first start fits a small phone with the largest text, a phone on its side and a tablet", async () => {
+  const text = JSON.stringify({ tag: "#P0Y8", timestamp: now() - 60, buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3, timer: 90000 }] });
+  for (const size of [{ width: 320, height: 640, fontScale: 2 }, { width: 800, height: 360 }, { width: 1000, height: 700 }]) {
+    empty();
+    const app = await open("../App.tsx", { platform: "android", network: online, clipboard: text, ...size });
+    const check = () => {
+      expect(problems(app, size.width)).toEqual([]);
+      expect(unnamed(app.accessibility())).toEqual([]);
+    };
+    await app.waitFor("Get started");
+    check();
+    await app.press("Get started");
+    check();
+    await app.press("Paste from clipboard");
+    await app.waitFor("Add profile");
+    await app.press("Add profile");
+    // The player's own next upgrade shows what a reminder is for.
+    await app.waitFor("Get notified");
+    // On its side a phone has no room for it.
+    expect(app.shows("Next to finish")).toBe(size.height > 480);
+    check();
+  }
 });
 
 test("the navigation is a bar below 600dp and a rail from there", async () => {
@@ -173,7 +197,7 @@ for (const [width, fontScale] of [[360, 1], [360, 2], [412, 2], [700, 2], [1100,
     check("Profiles");
     await app.back();
     await app.waitUntil(() => !app.shows("Add profile"));
-    for (const [page, shows] of [["Settings", "System"], ["History", "Imported player data"]]) {
+    for (const [page, shows] of [["Settings", "System"], ["History", "Home Village"]]) {
       await app.press(`label:${page}`);
       await app.waitFor(`text:${shows}`);
       check(page);

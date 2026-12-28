@@ -15,10 +15,11 @@ src/                         the screens, their rows and sheets, and access to d
   place.ts                   the page and filters shown, to reopen them after Android closed the app
   arrange.tsx                sorting and filtering
   controls.tsx, sheet.tsx    shared controls
+  FirstRunScreen.tsx         the first start: the welcome, how to copy the export, and the reminders after the first import
   FocusCard.tsx              the one large card of a page
-  Glow.tsx                   the light behind a figure without a card: the league, the heroes, the next timer, an upgrade's sheet
   SheetHead.tsx              the top of an upgrade's or timer's sheet and of an import: name, level, picture and facts
   ProgressChart.tsx          the progress of the Overview: its ring and the rows that name the parts
+  LevelsLine.tsx             the line of History: the levels gained since the first import, and what a finger on it reads
   GlassRing.tsx              draws that ring on a canvas, as parts of lit and dim glass
   CollapsingHeader.tsx, RefreshIndicator.tsx  a header that folds away; pull to refresh (both after shadcn-nsh, MIT)
   theme.ts, layout.ts        colours, and widths for larger screens
@@ -30,7 +31,7 @@ ext/clashmate-core/          Rust: data and rules
   src/backup.rs              the text of a backup, its checks and what restoring adds
   src/catalog.rs, official.rs  check and save the game data and the official data
   src/village.rs             joins an import to the game data: rows, limits, locks, queues; overview.rs has the progress
-  src/history.rs             imports, and the upgrades between them
+  src/history.rs             imports, the upgrades between them, and the levels gained
   src/reminders.rs           which timers get a notification
   src/db.rs, legacy.rs       the database and its versions; the move from the Kotlin app
 modules/nsh-alarms/          Rust and Java around Android's AlarmManager
