@@ -1,6 +1,7 @@
 import { computed, createAnimatedValue, effect, platform, reduceMotion, safeArea, Scroll, Text, untracked, View, type JSX } from "nsh";
 import { BackHandler } from "nsh/mobile";
 import { Crown, Hammer, House, Timer } from "nsh-icon-lucide";
+import { loadArtworkAhead } from "./ahead";
 import { village } from "./data";
 import { HeroesScreen } from "./HeroesScreen";
 import { Icon } from "./Icon";
@@ -29,6 +30,7 @@ export function HomeScreen(props: {
   const upgrades = computed(() => visited.add(page()).has("upgrades"));
   const heroes = computed(() => visited.add(page()).has("heroes"));
   const timers = computed(() => visited.add(page()).has("timers"));
+  loadArtworkAhead();
   // Each failure is said once, on the page that shows the stats.
   let said: Failure | null = null;
   effect(() => {
