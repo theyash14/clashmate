@@ -10,6 +10,7 @@ import { failureText, officialState, refreshOfficial } from "./player";
 import { DeleteProfileDialog, ProfilesSheet } from "./ProfileSheets";
 import { ProgressChart } from "./ProgressChart";
 import { PULL, RefreshIndicator } from "./RefreshIndicator";
+import { createFade } from "./motion";
 import { colors, radius, ripple, type } from "./theme";
 import { largeText, pageBottom, pageGutter, twoColumns } from "./layout";
 import { TimerRow } from "./TimerRow";
@@ -34,6 +35,7 @@ export function OverviewScreen(props: {
   const switching = signal(false);
   const deleting = signal<Profile | null>(null);
   const updating = signal(false);
+  const fade = createFade(() => builderBase());
   let scroll: ScrollRef | undefined;
   // The other village starts at its top.
   effect(() => {
@@ -112,7 +114,7 @@ export function OverviewScreen(props: {
               <VillageSwitch builderBase={builderBase()} onChange={(on) => props.builderBase.set(on)} />
             </If>
             {/* The stats stand under the timers when there are two columns, else after the progress. */}
-            <View style={{ flexDirection: twoColumns() ? "row" : "column", gap: 24 }}>
+            <View style={{ flexDirection: twoColumns() ? "row" : "column", gap: 24, opacity: fade }}>
               <View style={{ flex: twoColumns() ? 1 : undefined, gap: 24 }}>
                 <If when={data()}>
                   {(d) => (
@@ -152,7 +154,9 @@ export function OverviewScreen(props: {
               </View>
             </View>
             <If when={!twoColumns()}>
-              <Stats stats={data()?.stats ?? null} now={now()} />
+              <View style={{ opacity: fade }}>
+                <Stats stats={data()?.stats ?? null} now={now()} />
+              </View>
             </If>
           </If>
         </Scroll>

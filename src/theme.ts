@@ -96,6 +96,12 @@ export const motion = (property: "transform" | "colors" | "transform, opacity", 
   transitionDuration: reduceMotion() ? 0 : duration,
   transitionTimingFunction: "ease-out" as const,
 });
+/** The mark of a choice that slides to another one. */
+export const sliding = () => ({ ...motion("transform", 260), transitionTimingFunction: "cubic-bezier(0.2, 0, 0, 1)" as const });
+/** What a button or a card does under the finger. */
+export const PRESSED = { scale: 0.96 };
+export const CARD_PRESSED = { scale: 0.98 };
+export const pressing = () => motion("transform, opacity", 130);
 /** The change to green when a timer finishes, slow enough to be seen. Not in a list, which reuses its rows for other items. */
 export const finishing = () => motion("colors", 600);
 /** The space at the sides of a phone screen. */

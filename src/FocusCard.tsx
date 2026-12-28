@@ -1,6 +1,6 @@
 import { Text, View } from "nsh";
 import { Figure } from "./SheetHead";
-import { colors, finishing, radius, ripple, type } from "./theme";
+import { colors, finishing, CARD_PRESSED, pressing, radius, ripple, type } from "./theme";
 import { Progress } from "./UpgradeRow";
 
 /** The one thing that stands out on a page: an upgrade with its time, large. */
@@ -27,7 +27,8 @@ export function FocusCard(props: {
       accessibilityLabel={props.accessibilityLabel}
       onPress={() => props.onPress?.()}
       android={ripple(props.onPress !== undefined)}
-      style={{ gap: 16, padding: 20, borderRadius: radius.xl, backgroundColor: colors().surface1 }}
+      activeStyle={props.onPress ? CARD_PRESSED : undefined}
+      style={{ ...pressing(), gap: 16, padding: 20, borderRadius: radius.xl, backgroundColor: colors().surface1 }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
         <View style={{ flex: 1, gap: 4 }}>

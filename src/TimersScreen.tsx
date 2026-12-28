@@ -7,6 +7,7 @@ import { artUrl, changed, comingDay, duration, moment, overview, village, type T
 import { Artwork, Icon } from "./Icon";
 import { Figure } from "./SheetHead";
 import { removed, started } from "./Snackbar";
+import { createFade } from "./motion";
 import { colors, divider, pressRow, radius, ripple, type } from "./theme";
 import { largeText, low, pageBottom, pageGutter } from "./layout";
 import { spokenTimer, TimerRow } from "./TimerRow";
@@ -22,6 +23,7 @@ export function TimersScreen(props: { builderBase: Signal<boolean>; onImport: ()
   const data = computed(() => overview(builderBase()));
   const timers = computed(() => data()?.timers ?? []);
   const starting = signal(false);
+  const fade = createFade(() => builderBase());
   let scroll: ScrollRef | undefined;
   // The other village starts at its top.
   effect(() => {
@@ -76,7 +78,9 @@ export function TimersScreen(props: { builderBase: Signal<boolean>; onImport: ()
               <If when={hasBuilderBase()}>
                 <VillageSwitch builderBase={builderBase()} onChange={(on) => props.builderBase.set(on)} />
               </If>
-              <BuilderStrip builders={d().builders} now={now()} />
+              <View style={{ opacity: fade }}>
+                <BuilderStrip builders={d().builders} now={now()} />
+              </View>
             </View>
           )}
         </If>
@@ -89,17 +93,19 @@ export function TimersScreen(props: { builderBase: Signal<boolean>; onImport: ()
             Nothing matches your filters.
           </Text>
         </If>
-        <Part title="Ready" timers={ready()} now={now()} onOpen={(t) => selectedId.set(t.id)} />
-        {/* By name, the days have no order. */}
-        <If
-          when={timerArrangement().sort === "time"}
-          else={<Part title="In progress" timers={running()} now={now()} onOpen={(t) => selectedId.set(t.id)} />}
-        >
-          <If when={running()[0]}>{(t) => <Next timer={t()} now={now()} onOpen={() => selectedId.set(t().id)} />}</If>
-          <If when={running().length > 1}>
-            <Later timers={running().slice(1)} now={now()} onOpen={(t) => selectedId.set(t.id)} />
+        <View style={{ gap: 12, opacity: fade }}>
+          <Part title="Ready" timers={ready()} now={now()} onOpen={(t) => selectedId.set(t.id)} />
+          {/* By name, the days have no order. */}
+          <If
+            when={timerArrangement().sort === "time"}
+            else={<Part title="In progress" timers={running()} now={now()} onOpen={(t) => selectedId.set(t.id)} />}
+          >
+            <If when={running()[0]}>{(t) => <Next timer={t()} now={now()} onOpen={() => selectedId.set(t().id)} />}</If>
+            <If when={running().length > 1}>
+              <Later timers={running().slice(1)} now={now()} onOpen={(t) => selectedId.set(t.id)} />
+            </If>
           </If>
-        </If>
+        </View>
       </Scroll>
       <TimerSheet
         open={found() !== null}
