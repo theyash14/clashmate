@@ -40,6 +40,19 @@ test("a timer counts down and becomes ready while its page is open", async () =>
   expect(app.shows("Ready")).toBe(true);
 });
 
+test("a timer that ends before the player's eyes turns green in its place, then moves to the ready ones", async () => {
+  await save({ timestamp: now() - 60, buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3, timer: 180 }] });
+  const app = await start();
+  await app.press("label:Timers page");
+  for (let i = 0; i < 300 && !app.shows("Finished"); i++) await app.clock!.runFor(500);
+  // Its row among the ready ones says how far it went; the large one says so in words.
+  const large = () => app.texts().some((t) => t === "Level 3 → 4");
+  expect([app.shows("Finished"), large(), app.count("text:Ready")]).toEqual([true, true, 1]);
+  await app.clock!.runFor(2500);
+  // The title of the ready ones, and the time of the row.
+  expect([app.shows("Finished"), large(), app.count("text:Ready")]).toEqual([false, false, 2]);
+});
+
 test("with the permission, a timer's reminder is scheduled and taken back", async () => {
   await save({ buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3, timer: 90000 }] });
   expect(Reminders.setSwitch(dir, "builder_free", false)).toBe("");

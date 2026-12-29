@@ -1,6 +1,7 @@
 import { Canvas, computed, fontScale, Image, signal, Text, View } from "nsh";
 import { plural } from "./BuilderStrip";
 import { amount, artUrl, dayTitle, moment, updated, type LevelHistory } from "./data";
+import { createDrawIn } from "./GlassRing";
 import { createArtwork, imageOff } from "./Icon";
 import { contentWidth, largeText } from "./layout";
 import { colors, type } from "./theme";
@@ -95,6 +96,9 @@ function Line(props: { points: Point[]; width: number; hall: string; short: stri
     }
     return found;
   });
+  /** The line draws itself once, when the page opens. */
+  const drawn = createDrawIn(() => "");
+  const part = (inputRange: number[], outputRange: number[]) => drawn.interpolate({ inputRange, outputRange });
   const top = computed(() => (halls().length ? HALL + 4 : 0));
 
   const pick = (e: { locationX: number }) => {
@@ -143,6 +147,10 @@ function Line(props: { points: Point[]; width: number; hall: string; short: stri
                 cx.bezierCurveTo(middle, ay * 0.6 + by * 0.4, middle, ay * 0.4 + by * 0.6, bx, by);
               }
             };
+            cx.save();
+            cx.beginPath();
+            cx.rect(0, 0, part([0, 1], [0, props.width]), height);
+            cx.clip();
             trace();
             cx.lineTo(span(), height);
             cx.lineTo(0, height);
@@ -158,6 +166,7 @@ function Line(props: { points: Point[]; width: number; hall: string; short: stri
             cx.lineCap = "round";
             cx.lineJoin = "round";
             cx.stroke();
+            cx.restore();
             const [markX, markY] = [x(shown()), y(shown())];
             if (touched()) {
               cx.beginPath();
@@ -168,7 +177,7 @@ function Line(props: { points: Point[]; width: number; hall: string; short: stri
             }
             for (const [radius, color] of [[6, colors().background], [4.5, green]] as const) {
               cx.beginPath();
-              cx.arc(markX, markY, radius, 0, 2 * Math.PI);
+              cx.arc(markX, markY, touched() ? radius : part([0, 0.85, 1], [0, 0, radius]), 0, 2 * Math.PI);
               cx.fillStyle = color;
               cx.fill();
             }

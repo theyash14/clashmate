@@ -7,7 +7,8 @@ import { Action, Bar, IconButton, MoreMenu, VillageSwitch } from "./controls";
 import { amount, artUrl, duration, figureUrl, listHeroes, spokenDuration, village, type Upgrade } from "./data";
 import { Artwork, createArtwork, Icon, imageOff } from "./Icon";
 import { createSheet } from "./sheet";
-import { colors, divider, pressRow, radius, ripple, type } from "./theme";
+import { createFade } from "./motion";
+import { CARD_PRESSED, colors, divider, pressing, pressRow, radius, ripple, type } from "./theme";
 import { heroColumns, largeText, pageBottom, pageGutter } from "./layout";
 import { Levels, Ores, Pair, Progress } from "./UpgradeRow";
 
@@ -18,6 +19,7 @@ export function HeroesScreen(props: { builderBase: Signal<boolean>; onImport: ()
   const data = computed(() => listHeroes(builderBase(), arrangement()));
   const sheet = createSheet(() => [...data().heroes, ...data().equipment], { builderBase, onImport: () => props.onImport() });
   const arranging = signal(false);
+  const fade = createFade(() => builderBase());
   let list: ListRef | undefined;
   // The other village starts at its top.
   effect(() => {
@@ -65,7 +67,7 @@ export function HeroesScreen(props: { builderBase: Signal<boolean>; onImport: ()
             <If when={hasBuilderBase()}>
               <VillageSwitch builderBase={builderBase()} onChange={(on) => props.builderBase.set(on)} />
             </If>
-            <View>
+            <View style={{ opacity: fade }}>
               <Each of={lines()} key={(l) => l.id}>
                 {(line) => (
                   <View style={{ flexDirection: "row", gap: 24 }}>
@@ -84,14 +86,18 @@ export function HeroesScreen(props: { builderBase: Signal<boolean>; onImport: ()
               <None filtered={filtered()} onImport={props.onImport} />
             </If>
             <If when={data().equipment.length > 0}>
-              <View style={{ paddingTop: 16 }}>
+              <View style={{ paddingTop: 16, opacity: fade }}>
                 <Title text="Equipment" count={data().equipment.length} />
               </View>
             </If>
           </View>
         }
       >
-        {(item) => <EquipmentRow item={item()} first={item().id === data().equipment[0]?.id} onOpen={() => sheet.open(item())} />}
+        {(item) => (
+          <View style={{ opacity: fade }}>
+            <EquipmentRow item={item()} first={item().id === data().equipment[0]?.id} onOpen={() => sheet.open(item())} />
+          </View>
+        )}
       </List>
       <sheet.Sheet />
       <FilterSheet
@@ -179,7 +185,8 @@ function HeroCard(props: { item: Upgrade; now: number; onOpen: () => void }) {
         accessibilityLabel={`${props.item.name}, level ${props.item.level}. ${spoken()}`}
         onPress={props.onOpen}
         android={ripple()}
-        style={[pressRow, { gap: 8, paddingVertical: 12 }]}
+        activeStyle={CARD_PRESSED}
+        style={[pressRow, pressing(), { gap: 8, paddingVertical: 12 }]}
       >
         <View style={{ height: 172 }}>
           <Image

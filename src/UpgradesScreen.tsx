@@ -1,4 +1,4 @@
-import { computed, effect, List, safeArea, Scroll, signal, Text, View, type ListRef, type Signal } from "nsh";
+import { cleanup, computed, effect, List, safeArea, Scroll, signal, Text, View, type ListRef, type Signal } from "nsh";
 import { Input } from "nsh/base";
 import { BackHandler } from "nsh/mobile";
 import { Bell, ClipboardPaste, FlaskConical, Info, PawPrint, Search, SlidersHorizontal, X } from "nsh-icon-lucide";
@@ -10,7 +10,8 @@ import { Action, Bar, IconButton, MoreMenu, Note, VillageSwitch } from "./contro
 import { artUrl, listUpgrades, TABS, village, type Queue, type Section, type Tab, type Upgrade } from "./data";
 import { prefetchArtwork } from "./Icon";
 import { createSheet } from "./sheet";
-import { colors, motion, radius, ripple, tabColor, type } from "./theme";
+import { createFade } from "./motion";
+import { colors, radius, ripple, SLIDE, sliding, tabColor, type } from "./theme";
 import { largeText, pageBottom, pageGutter } from "./layout";
 import { UpgradeRow } from "./UpgradeRow";
 
@@ -102,6 +103,19 @@ export function UpgradesScreen(props: {
   });
   const arranging = signal(false);
   const collapse = createCollapse();
+  const fade = createFade(() => `${builderBase()} ${tab()} ${part()}`);
+  /** Where each tab's name stands, for the one line under them. */
+  const places = signal<Record<string, { x: number; width: number }>>({});
+  const place = computed(() => places()[tab()]);
+  /** The line slides only after a tap: it takes its place at once when the page opens or comes back. */
+  const slides = signal(false);
+  let ending: ReturnType<typeof setTimeout> | undefined;
+  const slide = () => {
+    slides.set(true);
+    clearTimeout(ending);
+    ending = setTimeout(() => slides.set(false), SLIDE + 100);
+  };
+  cleanup(() => clearTimeout(ending));
   const sheet = createSheet(rows, { builderBase, onImport: () => props.onImport() });
   const now = sheet.now;
 
@@ -211,15 +225,33 @@ export function UpgradesScreen(props: {
             <Each of={TABS}>
               {(t) => (
                 <TabButton
+                  onPlace={(at) => at.width > 0 && places.update((old) => ({ ...old, [t().id]: at }))}
                   title={t().title}
                   selected={!query().trim() && tab() === t().id}
                   onPress={() => {
                     stopSearching();
+                    slide();
                     tab.set(t().id);
                   }}
                 />
               )}
             </Each>
+            <View
+              style={[
+                {
+                  position: "absolute",
+                  left: 0,
+                  bottom: 4,
+                  width: 24,
+                  height: 3,
+                  borderRadius: radius.full,
+                  backgroundColor: colors().accent,
+                  opacity: place() && !query().trim() ? 1 : 0,
+                  translate: [place() ? place()!.x + (place()!.width - 24) / 2 : 0, 0],
+                },
+                slides() ? sliding() : undefined,
+              ]}
+            />
           </Scroll>
         </CollapsingHeader>
         <List
@@ -233,7 +265,7 @@ export function UpgradesScreen(props: {
           onPrefetch={({ first, last }) => {
             for (const { art } of rows().slice(first, last + 1)) if (art) prefetchArtwork(artUrl(art));
           }}
-          style={{ flex: 1 }}
+          style={{ flex: 1, opacity: fade }}
           contentStyle={{ paddingHorizontal: pageGutter(720), paddingTop: 8 + collapse.height(), paddingBottom: 32 + pageBottom() }}
           header={
             <View style={{ gap: 12, paddingBottom: 8 }}>
@@ -405,28 +437,17 @@ function Summary(props: { percent: number; title: string; detail: string | null;
   );
 }
 
-function TabButton(props: { title: string; selected: boolean; onPress: () => void }) {
+function TabButton(props: { onPlace: (at: { x: number; width: number }) => void; title: string; selected: boolean; onPress: () => void }) {
   return (
     <View
       role="tab"
       accessibilityState={{ selected: props.selected }}
       onPress={props.onPress}
+      onLayout={(e) => props.onPlace({ x: e.bounds.origin.x, width: e.bounds.size.width })}
       android={ripple()}
       style={{ minHeight: 48, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", borderRadius: radius.lg }}
     >
       <Text style={[type.titleSmall, { color: props.selected ? colors().textHigh : colors().textLow }]}>{props.title}</Text>
-      <View
-        style={{
-          position: "absolute",
-          bottom: 4,
-          width: 24,
-          height: 3,
-          borderRadius: radius.full,
-          backgroundColor: colors().accent,
-          scale: props.selected ? [1, 1] : [0, 1],
-          ...motion("transform"),
-        }}
-      />
     </View>
   );
 }

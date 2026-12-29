@@ -3,7 +3,7 @@ import { Menu, MenuItem, Switch } from "nsh/base";
 import { AppSettings } from "nsh/mobile";
 import { BellOff, ChevronRight, EllipsisVertical, Hammer, House } from "nsh-icon-lucide";
 import { Icon } from "./Icon";
-import { colors, divider, motion, pressRow, radius, ripple, type } from "./theme";
+import { colors, divider, motion, PRESSED, pressing, sliding, pressRow, radius, ripple, type } from "./theme";
 import { largeText } from "./layout";
 
 /** A line of explanation after its icon; `strong` for what went wrong. */
@@ -34,8 +34,9 @@ export function Action(props: {
       onPress={() => {
         if (!props.disabled) props.onPress();
       }}
-      activeStyle={{ opacity: 0.85 }}
+      activeStyle={{ opacity: 0.85, ...PRESSED }}
       style={{
+        ...pressing(),
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",
@@ -219,7 +220,7 @@ export function SettingRow(props: {
  * False until a view has been on screen for a moment. A percentage in `translate` counts only once the view has a size,
  * so a transition that is there from the start would slide it in from 0.
  */
-function settled() {
+export function settled() {
   const there = signal(false);
   effect(() => {
     const timer = setTimeout(() => there.set(true), 100);
@@ -229,14 +230,14 @@ function settled() {
 }
 
 /** How much is done, from 0 to 100. With `moves` a change slides; not in a list, which reuses its rows for other items. */
-export function Bar(props: { percent: number; color: string; height: number; moves?: boolean }) {
+export function Bar(props: { percent: number; color: string; height: number; moves?: boolean | number }) {
   const ready = settled();
   return (
     <View style={{ height: props.height, borderRadius: radius.full, overflow: "hidden", backgroundColor: colors().surface3 }}>
       <View
         style={[
           { height: props.height, borderRadius: radius.full, backgroundColor: props.color, translate: `${props.percent - 100}% 0` },
-          props.moves && ready() ? motion("transform") : undefined,
+          props.moves && ready() ? motion("transform", props.moves === true ? 180 : props.moves) : undefined,
         ]}
       />
     </View>
@@ -295,7 +296,7 @@ export function VillageSwitch(props: { builderBase: boolean; onChange: (builderB
               backgroundColor: colors().surface3,
               translate: props.builderBase ? "100% 0" : "0% 0",
             },
-            ready() ? motion("transform") : undefined,
+            ready() ? sliding() : undefined,
           ]}
         />
         <Segment icon={House} title="Home Village" selected={!props.builderBase} onPress={() => props.onChange(false)} />

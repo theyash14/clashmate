@@ -1,6 +1,7 @@
 import { computed, createAnimatedValue, effect, platform, reduceMotion, safeArea, Scroll, Text, untracked, View, type JSX } from "nsh";
 import { BackHandler } from "nsh/mobile";
 import { Crown, Hammer, House, Timer } from "nsh-icon-lucide";
+import { loadArtworkAhead } from "./ahead";
 import { village } from "./data";
 import { HeroesScreen } from "./HeroesScreen";
 import { Icon } from "./Icon";
@@ -8,7 +9,8 @@ import { OverviewScreen } from "./OverviewScreen";
 import { builderBase, page, tab, type Page } from "./place";
 import { officialState, refreshOfficial, type Failure } from "./player";
 import { refreshFailed, Snackbar } from "./Snackbar";
-import { colors, motion, radius, type } from "./theme";
+import { settled } from "./controls";
+import { colors, radius, sliding, type } from "./theme";
 import { BAR, barBottom, barSide, RAIL, railed } from "./layout";
 import { TimersScreen } from "./TimersScreen";
 import { UpgradesScreen } from "./UpgradesScreen";
@@ -28,6 +30,7 @@ export function HomeScreen(props: {
   const upgrades = computed(() => visited.add(page()).has("upgrades"));
   const heroes = computed(() => visited.add(page()).has("heroes"));
   const timers = computed(() => visited.add(page()).has("timers"));
+  loadArtworkAhead();
   // Each failure is said once, on the page that shows the stats.
   let said: Failure | null = null;
   effect(() => {
@@ -114,11 +117,33 @@ const DESTINATIONS: { id: Page; icon: string; title: string }[] = [
   { id: "timers", icon: Timer, title: "Timers" },
 ];
 
+/** The mark of the chosen page: one for all of them, which slides from the last to the next. */
+function Mark() {
+  const at = computed(() => DESTINATIONS.findIndex((d) => d.id === page()));
+  const ready = settled();
+  return (
+    <View
+      style={[
+        railed()
+          ? { position: "absolute", left: 0, right: 0, top: 0, translate: [0, at() * 68] }
+          : { position: "absolute", left: 0, top: 0, width: "25%", translate: `${at() * 100}% 0` },
+        { height: 32, alignItems: "center" },
+        ready() ? sliding() : undefined,
+      ]}
+    >
+      <View style={{ width: 56, height: 32, borderRadius: radius.full, backgroundColor: railed() ? colors().accentContainer : colors().glassSelected }} />
+    </View>
+  );
+}
+
 function Destinations() {
   return (
-    <Each of={DESTINATIONS}>
-      {(d) => <Destination icon={d().icon} title={d().title} selected={page() === d().id} onPress={() => page.set(d().id)} />}
-    </Each>
+    <>
+      <Mark />
+      <Each of={DESTINATIONS}>
+        {(d) => <Destination icon={d().icon} title={d().title} selected={page() === d().id} onPress={() => page.set(d().id)} />}
+      </Each>
+    </>
   );
 }
 
@@ -148,7 +173,9 @@ function Bar() {
         boxShadow: `0 6px 20px ${colors().glassShadow}`,
       }}
     >
-      <Destinations />
+      <View style={{ flex: 1, flexDirection: "row" }}>
+        <Destinations />
+      </View>
     </View>
   );
 }
@@ -188,20 +215,6 @@ function Destination(props: { icon: string; title: string; selected: boolean; on
           justifyContent: "center",
         }}
       >
-        <View
-          style={{
-            position: "absolute",
-            left: 0,
-            right: 0,
-            top: 0,
-            bottom: 0,
-            borderRadius: radius.full,
-            backgroundColor: railed() ? colors().accentContainer : colors().glassSelected,
-            opacity: props.selected ? 1 : 0,
-            scale: props.selected ? [1, 1] : [0.5, 1],
-            ...motion("transform, opacity"),
-          }}
-        />
         <Icon icon={props.icon} tone={props.selected ? "onAccentContainer" : railed() ? "low" : "glass"} />
       </View>
       <Text

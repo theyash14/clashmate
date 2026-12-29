@@ -7,13 +7,18 @@ import { artUrl, changed, comingDay, duration, moment, overview, village, type T
 import { Artwork, Icon } from "./Icon";
 import { Figure } from "./SheetHead";
 import { removed, started } from "./Snackbar";
-import { colors, divider, pressRow, radius, ripple, type } from "./theme";
+import { createFade, smoothly } from "./motion";
+import { page } from "./place";
+import { colors, divider, finishing, pressRow, radius, ripple, type } from "./theme";
 import { largeText, low, pageBottom, pageGutter } from "./layout";
 import { spokenTimer, TimerRow } from "./TimerRow";
 import { StartTimerSheet, TimerSheet } from "./TimerSheets";
 import { Progress, TimeText } from "./UpgradeRow";
 
 const seconds = () => Math.floor(Date.now() / 1000);
+
+/** How long a finished timer stays in its place: its green takes 600 ms, and then it can be read. */
+const HOLD = 1500;
 
 /** The timers of one village: what is ready, then the next to finish, large, and the rest by the day they end. */
 export function TimersScreen(props: { builderBase: Signal<boolean>; onImport: () => void; onReminders: () => void }) {
@@ -22,6 +27,7 @@ export function TimersScreen(props: { builderBase: Signal<boolean>; onImport: ()
   const data = computed(() => overview(builderBase()));
   const timers = computed(() => data()?.timers ?? []);
   const starting = signal(false);
+  const fade = createFade(() => builderBase());
   let scroll: ScrollRef | undefined;
   // The other village starts at its top.
   effect(() => {
@@ -33,15 +39,33 @@ export function TimersScreen(props: { builderBase: Signal<boolean>; onImport: ()
   const clock = setInterval(() => {
     const before = now();
     now.set(seconds());
+    const over = timers().filter((t) => t.endsAt > before && t.endsAt <= now());
+    if (!over.length) return;
+    // One that ended while the app was away is ready at once.
+    if (page() === "timers" && now() - before <= 2) hold(over.map((t) => t.id));
     // A finished timer frees its builder.
-    if (timers().some((t) => t.endsAt > before && t.endsAt <= now())) changed();
+    changed();
   }, 1000);
-  cleanup(() => clearInterval(clock));
+  /** Those that finished before the player's eyes: they turn green in their place, then move to the ready ones. */
+  const held = signal<ReadonlySet<number>>(new Set());
+  let moving: ReturnType<typeof setTimeout> | undefined;
+  const hold = (ids: number[]) => {
+    held.update((old) => new Set([...old, ...ids]));
+    clearTimeout(moving);
+    moving = setTimeout(() => {
+      if (page() === "timers") smoothly(() => held.set(new Set()));
+      else held.set(new Set());
+    }, HOLD);
+  };
+  cleanup(() => {
+    clearInterval(clock);
+    clearTimeout(moving);
+  });
 
   const arranging = signal(false);
   const listed = computed(() => arrangeTimers(timers(), now()));
-  const ready = computed(() => listed().filter((t) => t.endsAt <= now()));
-  const running = computed(() => listed().filter((t) => t.endsAt > now()));
+  const ready = computed(() => listed().filter((t) => t.endsAt <= now() && !held().has(t.id)));
+  const running = computed(() => listed().filter((t) => t.endsAt > now() || held().has(t.id)));
 
   const selectedId = signal<number | null>(null);
   const found = computed(() => timers().find((t) => t.id === selectedId()) ?? null);
@@ -76,30 +100,34 @@ export function TimersScreen(props: { builderBase: Signal<boolean>; onImport: ()
               <If when={hasBuilderBase()}>
                 <VillageSwitch builderBase={builderBase()} onChange={(on) => props.builderBase.set(on)} />
               </If>
-              <BuilderStrip builders={d().builders} now={now()} />
+              <View style={{ opacity: fade }}>
+                <BuilderStrip builders={d().builders} now={now()} />
+              </View>
             </View>
           )}
         </If>
         <Outdated now={now()} />
-        <If when={timers().length === 0}>
-          <None onImport={props.onImport} onStart={village()?.catalogReady ? () => starting.set(true) : undefined} />
-        </If>
-        <If when={timers().length > 0 && listed().length === 0}>
-          <Text style={[type.bodyMedium, { color: colors().textMedium }]}>
-            Nothing matches your filters.
-          </Text>
-        </If>
-        <Part title="Ready" timers={ready()} now={now()} onOpen={(t) => selectedId.set(t.id)} />
-        {/* By name, the days have no order. */}
-        <If
-          when={timerArrangement().sort === "time"}
-          else={<Part title="In progress" timers={running()} now={now()} onOpen={(t) => selectedId.set(t.id)} />}
-        >
-          <If when={running()[0]}>{(t) => <Next timer={t()} now={now()} onOpen={() => selectedId.set(t().id)} />}</If>
-          <If when={running().length > 1}>
-            <Later timers={running().slice(1)} now={now()} onOpen={(t) => selectedId.set(t.id)} />
+        <View style={{ gap: 12, opacity: fade }}>
+          <If when={timers().length === 0}>
+            <None onImport={props.onImport} onStart={village()?.catalogReady ? () => starting.set(true) : undefined} />
           </If>
-        </If>
+          <If when={timers().length > 0 && listed().length === 0}>
+            <Text style={[type.bodyMedium, { color: colors().textMedium }]}>
+              Nothing matches your filters.
+            </Text>
+          </If>
+          <Part title="Ready" timers={ready()} now={now()} onOpen={(t) => selectedId.set(t.id)} />
+          {/* By name, the days have no order. */}
+          <If
+            when={timerArrangement().sort === "time"}
+            else={<Part title="In progress" timers={running()} now={now()} onOpen={(t) => selectedId.set(t.id)} />}
+          >
+            <If when={running()[0]}>{(t) => <Next timer={t()} now={now()} onOpen={() => selectedId.set(t().id)} />}</If>
+            <If when={running().length > 1}>
+              <Later timers={running().slice(1)} now={now()} onOpen={(t) => selectedId.set(t.id)} />
+            </If>
+          </If>
+        </View>
       </Scroll>
       <TimerSheet
         open={found() !== null}
@@ -142,6 +170,8 @@ const levels = (timer: Timer) => (timer.from === null ? "" : `Level ${timer.from
 
 /** The next upgrade to finish: its time, what it is and when it is done. */
 export function Next(props: { timer: Timer; now: number; onOpen?: () => void }) {
+  const over = computed(() => props.timer.endsAt <= props.now);
+  const label = computed(() => (over() ? "Finished" : "Next to finish"));
   const done = computed(() => {
     const day = comingDay(props.timer.endsAt, props.now);
     return `Done ${/^To/.test(day) ? day.toLowerCase() : day} at ${moment(props.timer.endsAt).time}`;
@@ -150,16 +180,16 @@ export function Next(props: { timer: Timer; now: number; onOpen?: () => void }) 
     <View
       accessible
       role={props.onOpen ? "button" : undefined}
-      accessibilityLabel={`Next to finish: ${spokenTimer(props.timer, props.now)}. ${done()}`}
+      accessibilityLabel={`${label()}: ${spokenTimer(props.timer, props.now)}. ${done()}`}
       onPress={() => props.onOpen?.()}
       android={ripple(props.onOpen !== undefined)}
       style={[pressRow, { gap: 12, paddingVertical: 8 }]}
     >
       <View style={{ flexDirection: largeText() ? "column-reverse" : "row", alignItems: largeText() ? "stretch" : "center" }}>
         <View style={{ flex: largeText() ? undefined : 1, gap: 4 }}>
-          <Text style={[type.labelMedium, { color: colors().textMedium }]}>Next to finish</Text>
-          <Text maxFontSizeMultiplier={1.4} style={[type.displaySmall, { fontWeight: 400, color: colors().textHigh }]}>
-            {duration(props.timer.endsAt - props.now)}
+          <Text style={[type.labelMedium, { color: colors().textMedium }]}>{label()}</Text>
+          <Text maxFontSizeMultiplier={1.4} style={[type.displaySmall, { fontWeight: 400, color: over() ? colors().ready : colors().textHigh }, over() ? finishing() : undefined]}>
+            {over() ? "Ready" : duration(props.timer.endsAt - props.now)}
           </Text>
           <Text style={[type.titleMedium, { color: colors().textHigh }]}>{props.timer.title}</Text>
           <If when={levels(props.timer)}>

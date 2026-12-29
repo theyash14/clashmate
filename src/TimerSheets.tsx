@@ -5,6 +5,7 @@ import { Bell, Info, Timer as TimerIcon } from "nsh-icon-lucide";
 import { Action, Blocked, Note, SwitchRow, TextAction } from "./controls";
 import { artUrl, duration, moment, spokenDuration, timerChoices, type Overview, type Timer, type Upgrade } from "./data";
 import { Artwork } from "./Icon";
+import { smoothly } from "./motion";
 import { Panel, PanelContent } from "./Panel";
 import { Fact, Facts, levelsLeft, SheetHead } from "./SheetHead";
 import { colors, divider, pressRow, radius, ripple, type } from "./theme";
@@ -151,7 +152,7 @@ function Start(props: {
               <Each of={choices()} key={(u) => u.id}>
               {(u, i) => (
                   <View style={divider(i() > 0)}>
-                    <Choice item={u()} onPick={() => chosen.set(u())} />
+                    <Choice item={u()} onPick={() => smoothly(() => chosen.set(u()))} />
                   </View>
                 )}
               </Each>
@@ -164,7 +165,7 @@ function Start(props: {
             item={item()}
             builders={props.builders}
             now={props.now}
-            onChange={() => chosen.set(null)}
+            onChange={() => smoothly(() => chosen.set(null))}
             onStart={(seconds, remind) => {
               props.onStart(item(), seconds, remind);
               props.onClose();
