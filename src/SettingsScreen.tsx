@@ -104,6 +104,7 @@ export function SettingsScreen(props: { onBack: () => void; onImport: () => void
             live
             onPress={() => void check()}
           />
+          <SettingRow icon={Trash2} title="Delete all data" danger onPress={() => deleting.set(true)} />
         </Group>
         <Group title="About" note={FAN_CONTENT}>
           <If when={updates} else={<SettingRow icon={Info} title="ClashMate" value={manifest.version} />}>
@@ -117,9 +118,6 @@ export function SettingsScreen(props: { onBack: () => void; onImport: () => void
             />
           </If>
           <SettingRow icon={ClipboardList} title="Open-source licenses" onPress={props.onLicenses} />
-        </Group>
-        <Group>
-          <SettingRow icon={Trash2} title="Delete all data" danger onPress={() => deleting.set(true)} />
         </Group>
       </Scroll>
       <UpdateSheet open={updating()} onClose={() => updating.set(false)} />
