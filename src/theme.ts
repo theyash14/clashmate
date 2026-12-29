@@ -103,7 +103,7 @@ export const sliding = () => ({ ...motion("transform", SLIDE), transitionTimingF
 export const PRESSED = { scale: 0.96 };
 export const CARD_PRESSED = { scale: 0.98 };
 export const pressing = () => motion("transform, opacity", 130);
-/** The change to green when a timer finishes, slow enough to be seen. Not in a list, which reuses its rows for other items. */
-export const finishing = () => motion("colors", 600);
+/** The change to green when a timer finishes: seen, but together with the builders that it frees. Not in a list, which reuses its rows for other items. */
+export const finishing = () => motion("colors", 250);
 /** The space at the sides of a phone screen. */
 export const GUTTER = 24;
