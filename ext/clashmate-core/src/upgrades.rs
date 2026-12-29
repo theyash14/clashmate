@@ -348,6 +348,19 @@ impl Settings {
     pub fn set_later(dir: String, version: String) -> String {
         db::with(&dir, |o| set(&o.conn, "later", &version)).err().unwrap_or_default()
     }
+
+    /// When this phone last saved a backup, in Unix seconds; 0 when it never did. No backup has it.
+    pub fn backed_up(dir: String) -> u32 {
+        db::with(&dir, |o| {
+            o.conn.query_row("SELECT coalesce((SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'backed_up'), 0)", [], |r| r.get(0))
+        })
+        .unwrap_or(0)
+    }
+
+    /// Keeps that time; "" on success, else the error.
+    pub fn set_backed_up(dir: String, at: u32) -> String {
+        db::with(&dir, |o| set(&o.conn, "backed_up", &at.to_string())).err().unwrap_or_default()
+    }
 }
 
 /// The official player data of the app's own backend.

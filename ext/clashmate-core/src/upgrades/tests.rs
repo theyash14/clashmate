@@ -1268,6 +1268,18 @@ fn every_license_has_its_text_once() {
     assert_eq!(Licenses::texts("?".into()), "[]");
 }
 
+#[test]
+fn the_time_of_the_last_backup_stays_on_this_phone() {
+    let dir = filled("backed-up");
+    assert_eq!(Settings::backed_up(dir.d()), 0);
+    assert_eq!(Settings::set_backed_up(dir.d(), 1_800_000_000), "");
+    assert_eq!(Settings::backed_up(dir.d()), 1_800_000_000);
+    let phone = Dir::new_unlocked("backed-up-phone");
+    phone.catalog(CATALOG, "e").unwrap();
+    phone.restore(&dir.backup());
+    assert_eq!(Settings::backed_up(phone.d()), 0);
+}
+
 /// A made-up answer of the backend for `#P0Y8`.
 fn answer(changes: Value) -> Value {
     let entity = |id: &str, name: &str, level: i64| {

@@ -19,6 +19,7 @@ export function empty() {
   done(Profiles.deleteAll(dir));
   done(Settings.setPlace(dir, ""));
   done(Settings.setTheme(dir, "system"));
+  done(Settings.setBackedUp(dir, 0));
   for (const [key, on] of [["timer_finished", true], ["builder_free", true]] as const) done(Reminders.setSwitch(dir, key, on));
 }
 

@@ -83,7 +83,8 @@ test("a check in the settings says that the app is up to date, or that it failed
   let online = true;
   const { app } = await start({ check: () => (online ? null : failing("offline")()) });
   await app.press("label:Settings");
-  await app.press("text:Check now >> nth=0");
+  // The first one is that of the game data.
+  await app.press("text:Check now >> nth=1");
   await app.waitFor(`Version ${manifest.version} · Up to date`);
   online = false;
   await app.press(`Version ${manifest.version} · Up to date`);

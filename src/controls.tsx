@@ -154,17 +154,18 @@ export function SwitchRow(props: { icon?: string; label: string; detail?: string
   );
 }
 
-/** Settings that belong together: a title, their rows on a card, and a line about them. */
+/** Rows that belong together: a title, the rows with a thin line between them, and a line about them. */
 export function Group(props: { title?: string; note?: string; children?: JSX.Element }) {
   return (
     <View style={{ gap: 8 }}>
       <If when={props.title}>
         {(title) => (
-          <Text role="header" style={[type.labelMedium, { color: colors().textLow }]}>{title()}</Text>
+          <Text role="header" style={[type.titleMedium, { color: colors().textHigh }]}>{title()}</Text>
         )}
       </If>
-      <View style={{ paddingHorizontal: 16, borderRadius: radius.xl, backgroundColor: colors().surface1, overflow: "hidden" }}>
-        {/* Every row has a line above it; the card cuts off the first one. */}
+      {/* As wide as the ripple of a pressed row, which reaches a little past the text. */}
+      <View style={{ marginHorizontal: -8, paddingHorizontal: 8, overflow: "hidden" }}>
+        {/* Every row has a line above it; the first one is cut off. */}
         <View style={{ marginTop: -1 }}>{props.children}</View>
       </View>
       <If when={props.note}>
@@ -275,14 +276,11 @@ export function Blocked() {
   );
 }
 
-/** Home Village or Builder Base. */
-export function VillageSwitch(props: { builderBase: boolean; onChange: (builderBase: boolean) => void }) {
+/** Choices side by side; the mark slides to the one `at` this place, from 0. */
+function Segments(props: { role: "tablist" | "radiogroup"; count: number; at: number; children?: JSX.Element }) {
   const ready = settled();
   return (
-    <View
-      role="tablist"
-      style={{ padding: 4, borderRadius: radius.lg, backgroundColor: colors().surface1 }}
-    >
+    <View role={props.role} style={{ padding: 4, borderRadius: radius.lg, backgroundColor: colors().surface1 }}>
       <View style={{ flexDirection: "row" }}>
         <View
           style={[
@@ -291,27 +289,48 @@ export function VillageSwitch(props: { builderBase: boolean; onChange: (builderB
               left: 0,
               top: 0,
               bottom: 0,
-              width: "50%",
+              width: `${100 / props.count}%`,
               borderRadius: radius.sm,
               backgroundColor: colors().surface3,
-              translate: props.builderBase ? "100% 0" : "0% 0",
+              translate: `${props.at * 100}% 0`,
             },
             ready() ? sliding() : undefined,
           ]}
         />
-        <Segment icon={House} title="Home Village" selected={!props.builderBase} onPress={() => props.onChange(false)} />
-        <Segment icon={Hammer} title="Builder Base" selected={props.builderBase} onPress={() => props.onChange(true)} />
+        {props.children}
       </View>
     </View>
   );
 }
 
-/** One of two halves of the village switch; the mark of the selected one slides below them. */
-function Segment(props: { icon: string; title: string; selected: boolean; onPress: () => void }) {
+/** Home Village or Builder Base. */
+export function VillageSwitch(props: { builderBase: boolean; onChange: (builderBase: boolean) => void }) {
+  return (
+    <Segments role="tablist" count={2} at={props.builderBase ? 1 : 0}>
+      <Segment icon={House} title="Home Village" selected={!props.builderBase} onPress={() => props.onChange(false)} />
+      <Segment icon={Hammer} title="Builder Base" selected={props.builderBase} onPress={() => props.onChange(true)} />
+    </Segments>
+  );
+}
+
+/** One of a few settings, where a tap changes it at once. */
+export function Choices<T extends string>(props: { of: { id: T; title: string }[]; chosen: T; onChange: (id: T) => void }) {
+  return (
+    <Segments role="radiogroup" count={props.of.length} at={props.of.findIndex((c) => c.id === props.chosen)}>
+      <Each of={props.of}>
+        {(c) => <Segment radio title={c().title} selected={props.chosen === c().id} onPress={() => props.onChange(c().id)} />}
+      </Each>
+    </Segments>
+  );
+}
+
+/** A part of `Segments`. */
+function Segment(props: { icon?: string; title: string; radio?: boolean; selected: boolean; onPress: () => void }) {
   return (
     <View
-      role="tab"
-      accessibilityState={{ selected: props.selected }}
+      role={props.radio ? "radio" : "tab"}
+      accessibilityLabel={props.title}
+      accessibilityState={props.radio ? { checked: props.selected } : { selected: props.selected }}
       onPress={props.onPress}
       android={ripple()}
       style={{
@@ -324,8 +343,8 @@ function Segment(props: { icon: string; title: string; selected: boolean; onPres
         borderRadius: radius.sm,
       }}
     >
-      <If when={!largeText()}>
-        <Icon icon={props.icon} size={18} tone={props.selected ? "accent" : "low"} />
+      <If when={largeText() ? undefined : props.icon}>
+        {(icon) => <Icon icon={icon()} size={18} tone={props.selected ? "accent" : "low"} />}
       </If>
       <Text style={[type.titleSmall, { flexShrink: 1, textAlign: "center", color: props.selected ? colors().textHigh : colors().textLow }]}>
         {props.title}
