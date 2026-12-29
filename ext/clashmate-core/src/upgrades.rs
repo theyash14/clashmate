@@ -393,7 +393,7 @@ impl Overview {
     }
 
     /// What the home screen widget shows of the player shown, for `Widget.update` of nsh-widget: the Home Village's
-    /// builders and the timers of both villages. "null" before the first import.
+    /// builders, the timers of both villages, and without any the shortest upgrades. "null" before the first import.
     pub fn widget(dir: String) -> String {
         json(db::with(&dir, |o| match o.village()? {
             Some(village) => village.widget(&o.conn, db::now_ms()).map(|v| to_json(&v)),

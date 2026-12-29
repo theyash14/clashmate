@@ -10,7 +10,7 @@ use super::{CostLeft, Progress, Queue, Row, Timer, Village, ends_at, queue, reso
 use crate::reminders::uses_builder;
 
 const DAY: i64 = 86_400;
-/// How many upgrades the Overview names for a category.
+/// How many upgrades the Overview names for a category, and the widget while nothing runs.
 const NEXT: usize = 3;
 
 /// Each Builder's Hut is a builder. One more is B.O.B, who comes to a hut of his own once B.O.B Control in the Builder
@@ -71,6 +71,8 @@ pub struct WidgetPlan {
     builders: WidgetBuilders,
     /// Of both villages, in the order they end, so that the finished ones are always first.
     timers: Vec<WidgetTimer>,
+    /// What a builder of the Home Village could start, the shortest first; empty while there is a timer.
+    next: Vec<WidgetUpgrade>,
 }
 
 /// The Home Village's.
@@ -96,6 +98,14 @@ struct WidgetTimer {
     from: Option<i64>,
     to: Option<i64>,
     ends_at: i64,
+    art: Option<String>,
+}
+
+#[derive(Serialize)]
+struct WidgetUpgrade {
+    title: String,
+    from: i64,
+    to: Option<i64>,
     seconds: Option<i64>,
     art: Option<String>,
 }
@@ -158,8 +168,7 @@ impl Village {
         // The official one is the newer of the two, unless a later export says otherwise.
         let official = self.halls[usize::from(builder)];
         let hall = official.or(self.hall(builder));
-        let mut upgrades: Vec<_> = self.rows(builder, now_ms).into_iter().map(|r| self.shown(r, now_ms)).filter(Row::can_time).collect();
-        upgrades.sort_by(|a, b| (a.seconds, &a.order).cmp(&(b.seconds, &b.order)));
+        let upgrades = self.upgrades(builder, now_ms);
         let ids = ["defenses", "army", "heroes"];
         let categories: Vec<_> = ids.into_iter().filter_map(|id| self.category(id, builder, hall, &upgrades, now_ms)).collect();
         let (current, maximum) = categories.iter().fold((0, 0), |(c, m), of| (c + of.current, m + of.maximum));
@@ -190,10 +199,31 @@ impl Village {
             from: t.from,
             to: t.to,
             ends_at: t.ends_at,
-            seconds: t.seconds,
             art: t.art,
         });
-        Ok(WidgetPlan { builders, timers: timers.collect() })
+        let timers: Vec<_> = timers.collect();
+        let upgrades = if timers.is_empty() { self.upgrades(false, now_ms) } else { Vec::new() };
+        let next = self.shortest(upgrades.iter().filter(|r| r.uses_builder)).map(|r| WidgetUpgrade {
+            title: self.items[r.item].name.clone(),
+            from: r.level,
+            to: r.next,
+            seconds: r.seconds,
+            art: r.art.clone(),
+        });
+        Ok(WidgetPlan { builders, next: next.collect(), timers })
+    }
+
+    /// The upgrades that could start now or after the one before them, the shortest first.
+    fn upgrades(&self, builder: bool, now_ms: i64) -> Vec<Row> {
+        let mut rows: Vec<_> = self.rows(builder, now_ms).into_iter().map(|r| self.shown(r, now_ms)).filter(Row::can_time).collect();
+        rows.sort_by(|a, b| (a.seconds, &a.order).cmp(&(b.seconds, &b.order)));
+        rows
+    }
+
+    /// The first few of them, each item once.
+    fn shortest<'a>(&self, upgrades: impl Iterator<Item = &'a Row>) -> impl Iterator<Item = &'a Row> {
+        let mut named = HashSet::new();
+        upgrades.filter(move |r| named.insert(self.items[r.item].data_id)).take(NEXT)
     }
 
     /// The upgrades a village's builders are at.
@@ -302,11 +332,8 @@ impl Village {
             .collect()
     }
 
-    /// `upgrades` are those that could start now or after the one before them, the shortest first.
     fn category(&self, id: &'static str, builder: bool, hall: Option<i64>, upgrades: &[Row], now_ms: i64) -> Option<Category> {
         let of = self.total(id, builder, hall)?;
-        let mut named = HashSet::new();
-        let next = upgrades.iter().filter(|r| of.items.contains(&r.item) && named.insert(self.items[r.item].data_id));
         Some(Category {
             id,
             current: of.current,
@@ -314,7 +341,7 @@ impl Village {
             percent: of.current * 100 / of.maximum,
             running: self.running(now_ms).iter().filter(|(at, _)| of.items.contains(at)).map(|(_, timers)| timers.len()).sum(),
             days_left: (id == "defenses").then(|| days(of.seconds)).flatten(),
-            next: next.take(NEXT).cloned().collect(),
+            next: self.shortest(upgrades.iter().filter(|r| of.items.contains(&r.item))).cloned().collect(),
             costs: self.costs_left(of.items.into_iter().collect(), builder, now_ms),
         })
     }

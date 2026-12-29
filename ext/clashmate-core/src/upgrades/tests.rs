@@ -834,7 +834,6 @@ fn the_widget_knows_ahead_when_builders_are_free() {
     let timers = plan["timers"].as_array().unwrap();
     let titles: Vec<_> = timers.iter().map(|t| t["title"].as_str().unwrap().split(" #").next().unwrap()).collect();
     assert_eq!(titles, ["Cannon", "Cannon", "Double Cannon", "Lab · Barbarian", "Cannon"]);
-    assert!(timers.iter().all(|t| t["seconds"].is_i64() || t["seconds"].is_null()));
     assert_eq!((&timers[1]["from"], &timers[1]["to"], timers[1]["art"].is_string()), (&json!(3), &json!(4), true));
     // Neither the Laboratory nor the Builder Base takes a builder of the Home Village.
     let busy = |plan: &Value| -> Vec<(i64, i64)> {
@@ -849,6 +848,20 @@ fn the_widget_knows_ahead_when_builders_are_free() {
     assert_eq!(super::Overview::set_builders(dir.d(), 5), "");
     let plan = widget();
     assert_eq!((&plan["builders"]["total"], busy(&plan)), (&json!(5), vec![(end(1), 1), (end(4), 1)]));
+    assert_eq!(plan["next"], json!([]));
+
+    // Without a timer, what a builder could start: each item once, and nothing of the Laboratory.
+    let mut idle = export(json!({
+        "buildings": [{ "data": 1000001, "lvl": 14 }, { "data": 1000008, "lvl": 3 }, { "data": 1000008, "lvl": 1 }],
+        "units": [{ "data": 4000000, "lvl": 1 }],
+    }));
+    idle["timestamp"] = json!(db::now());
+    dir.import(&idle);
+    let plan = widget();
+    let titles: Vec<_> = plan["next"].as_array().unwrap().iter().map(|t| t["title"].as_str().unwrap()).collect();
+    assert_eq!((&plan["timers"], titles), (&json!([]), vec!["Cannon", "Town Hall"]));
+    let next = &plan["next"][0];
+    assert_eq!((&next["title"], &next["from"], &next["to"], next["seconds"].is_i64()), (&json!("Cannon"), &json!(1), &json!(2), true));
 
     assert_eq!(super::Profiles::delete_all(dir.d()), "");
     assert_eq!(widget(), Value::Null);

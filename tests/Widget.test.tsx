@@ -32,6 +32,18 @@ test("the widget gets the builders and timers, and nothing once the profile is d
   expect(JSON.parse(Profiles.list(dir))).toEqual([]);
 });
 
+test("without a timer the widget gets the shortest upgrades", async () => {
+  await save({ buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3 }] });
+  const plans: string[] = [];
+  const app = await start({ "Widget.update": (plan: string) => void plans.push(plan) });
+  await app.waitUntil(() => plans.length > 0);
+  const plan = JSON.parse(plans.at(-1)!);
+  expect(plan.timers).toEqual([]);
+  const next: { title: string; from: number; to: number; seconds: number }[] = plan.next;
+  expect(next.some((u) => u.title === "Cannon" && u.from === 3 && u.to === 4)).toBe(true);
+  expect(next.map((u) => u.seconds)).toEqual(next.map((u) => u.seconds).sort((a, b) => a - b));
+});
+
 test("the app downloads the widget's pictures, each once", async () => {
   await save(VILLAGE);
   const asked: string[] = [];

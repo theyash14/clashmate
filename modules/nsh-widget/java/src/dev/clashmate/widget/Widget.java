@@ -35,12 +35,10 @@ public final class Widget {
     static final String REFRESH = "dev.clashmate.widget.REFRESH";
     /** The shortest window Android 12 and later grant without the exact alarm permission. */
     private static final long WINDOW_MS = 10 * 60 * 1000;
-    /** How long the bars can stand still while someone may be looking. */
-    private static final long BARS_MS = 30 * 60 * 1000;
     /** Several timers can each lose an hour within minutes: one redraw is enough for them. */
     private static final long APART_MS = 5 * 60 * 1000;
-    /** The largest side of a kept picture: the 96dp of the next timer on a sharp screen. */
-    private static final int ART_PX = 288;
+    /** The largest side of a kept picture: 40dp on a sharp screen. */
+    private static final int ART_PX = 160;
 
     private Widget() {}
 
@@ -106,7 +104,7 @@ public final class Widget {
 
     /**
      * One alarm, for the next change: a timer's end, exact where the player wants and allows it, or what only has to be
-     * right when someone looks: the hours of the long ones, the move to a countdown, the bars. It never wakes the phone, as
+     * right when someone looks: the hours of the long ones, the move to a countdown. It never wakes the phone, as
      * nobody sees the widget then; an alarm that is due comes as soon as the phone is awake.
      */
     private static void arm(Context ctx, Plan plan, long now) {
@@ -115,11 +113,11 @@ public final class Widget {
             cancel(ctx);
             return;
         }
-        long look = Math.max(now + APART_MS, Math.min(now + BARS_MS, plan.nextHour(now)));
+        long look = Math.max(now + APART_MS, plan.nextHour(now));
         AlarmManager alarms = ctx.getSystemService(AlarmManager.class);
         PendingIntent refresh = refresh(ctx, PendingIntent.FLAG_UPDATE_CURRENT);
         // The other one may come at the end of its window; a timer that ends before that has to be on time.
-        if (end <= look + WINDOW_MS && prefs(ctx).getBoolean(EXACT, false) && (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms())) {
+        if (end - WINDOW_MS <= look && prefs(ctx).getBoolean(EXACT, false) && (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms())) {
             try {
                 alarms.setExact(AlarmManager.RTC, end, refresh);
                 return;
@@ -147,9 +145,7 @@ public final class Widget {
         Plan plan = plan(ctx);
         Set<String> missing = new LinkedHashSet<>();
         if (plan != null) {
-            for (Plan.Timer timer : plan.timers) {
-                if (timer.art != null && !artFile(ctx, timer.art).isFile()) missing.add(timer.art);
-            }
+            for (String path : plan.art()) if (!artFile(ctx, path).isFile()) missing.add(path);
         }
         return new JSONArray(missing).toString();
     }
@@ -188,10 +184,10 @@ public final class Widget {
         return path == null ? null : BitmapFactory.decodeFile(artFile(ctx, path).getPath());
     }
 
-    /** Deletes the pictures no timer has any more: which ones there are would say something about the player. */
+    /** Deletes the pictures the plan has no more: which ones there are would say something about the player. */
     private static void forgetArt(Context ctx, Plan plan) {
         Set<String> keep = new HashSet<>();
-        if (plan != null) for (Plan.Timer timer : plan.timers) if (timer.art != null) keep.add(artFile(ctx, timer.art).getName());
+        if (plan != null) for (String path : plan.art()) keep.add(artFile(ctx, path).getName());
         File[] files = artDir(ctx).listFiles();
         if (files != null) for (File file : files) if (!keep.contains(file.getName())) file.delete();
     }

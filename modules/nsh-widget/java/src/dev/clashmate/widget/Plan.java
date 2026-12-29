@@ -4,6 +4,9 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.util.LinkedHashSet;
+import java.util.Set;
+
 /** What Rust worked out ({@code WidgetPlan} in clashmate-core), so that nothing here knows the game's rules. */
 final class Plan {
     static final long DAY_MS = 24 * 60 * 60 * 1000L;
@@ -16,19 +19,15 @@ final class Plan {
         final String levels;
         final String spokenLevels;
         final long endMs;
-        /** 0 when it is not known how long the whole upgrade takes. */
-        final long totalMs;
         final String art;
 
         Timer(JSONObject o) throws JSONException {
             id = o.getInt("id");
             title = o.getString("title");
-            boolean known = !o.isNull("from") && !o.isNull("to");
-            levels = known ? o.getInt("from") + " → " + o.getInt("to") : "";
-            spokenLevels = known ? ", level " + o.getInt("from") + " to " + o.getInt("to") : "";
+            levels = levels(o);
+            spokenLevels = spokenLevels(o);
             endMs = o.getLong("endsAt") * 1000;
-            totalMs = o.isNull("seconds") ? 0 : o.getLong("seconds") * 1000;
-            art = o.isNull("art") ? null : o.getString("art");
+            art = art(o);
         }
 
         boolean ready(long now) {
@@ -36,8 +35,39 @@ final class Plan {
         }
     }
 
+    /** An upgrade a builder could start. */
+    static final class Upgrade {
+        final String title;
+        final String levels;
+        final String spokenLevels;
+        final long takesMs;
+        final String art;
+
+        Upgrade(JSONObject o) throws JSONException {
+            title = o.getString("title");
+            levels = levels(o);
+            spokenLevels = spokenLevels(o);
+            takesMs = o.isNull("seconds") ? 0 : o.getLong("seconds") * 1000;
+            art = art(o);
+        }
+    }
+
+    private static String levels(JSONObject o) throws JSONException {
+        return o.isNull("from") || o.isNull("to") ? "" : o.getInt("from") + " → " + o.getInt("to");
+    }
+
+    private static String spokenLevels(JSONObject o) throws JSONException {
+        return o.isNull("from") || o.isNull("to") ? "" : ", level " + o.getInt("from") + " to " + o.getInt("to");
+    }
+
+    private static String art(JSONObject o) throws JSONException {
+        return o.isNull("art") ? null : o.getString("art");
+    }
+
     /** In the order they end. */
     final Timer[] timers;
+    /** The shortest first; empty while there is a timer. */
+    final Upgrade[] next;
     /** 0 when it is not known. */
     final int builders;
     private final long[] busyUntil;
@@ -47,6 +77,10 @@ final class Plan {
         JSONArray list = o.getJSONArray("timers");
         timers = new Timer[list.length()];
         for (int i = 0; i < timers.length; i++) timers[i] = new Timer(list.getJSONObject(i));
+        // A plan kept by a version before 1.8.0 has none, until the app is opened.
+        JSONArray upgrades = o.optJSONArray("next");
+        next = new Upgrade[upgrades == null ? 0 : upgrades.length()];
+        for (int i = 0; i < next.length; i++) next[i] = new Upgrade(upgrades.getJSONObject(i));
         JSONObject of = o.getJSONObject("builders");
         builders = of.isNull("total") ? 0 : of.getInt("total");
         JSONArray busy = of.getJSONArray("busy");
@@ -61,6 +95,14 @@ final class Plan {
     /** Null for "null". */
     static Plan parse(String json) throws JSONException {
         return "null".equals(json) ? null : new Plan(new JSONObject(json));
+    }
+
+    /** The paths of all pictures. */
+    Set<String> art() {
+        Set<String> paths = new LinkedHashSet<>();
+        for (Timer timer : timers) if (timer.art != null) paths.add(timer.art);
+        for (Upgrade upgrade : next) if (upgrade.art != null) paths.add(upgrade.art);
+        return paths;
     }
 
     int busy(long now) {

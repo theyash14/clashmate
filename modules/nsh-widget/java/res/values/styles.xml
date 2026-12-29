@@ -32,18 +32,11 @@
     <style name="Widget.Time.Ready">
         <item name="android:textColor">@color/widget_ready</item>
     </style>
-    <!-- The timer that ends next, large and light as in the app; Draw.java gives it the size that fits. -->
-    <style name="Widget.Time.Next">
+    <!-- How long an upgrade takes that has not started: no colour, as nothing runs. -->
+    <style name="Widget.Time.Takes">
         <item name="android:textColor">@color/widget_text_high</item>
-        <item name="android:textSize">36sp</item>
-        <item name="android:fontFamily">sans-serif-light</item>
-        <item name="android:textFontWeight">300</item>
     </style>
-    <style name="Widget.Time.Next.Ready">
-        <item name="android:textColor">@color/widget_ready</item>
-        <item name="android:fontFamily">sans-serif</item>
-        <item name="android:textFontWeight">400</item>
-    </style>
+    <!-- One row high, with a single timer. -->
     <style name="Widget.Time.One">
         <item name="android:textColor">@color/widget_text_high</item>
         <item name="android:textSize">20sp</item>
