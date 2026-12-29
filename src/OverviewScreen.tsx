@@ -8,9 +8,10 @@ import { amount, artUrl, changed, dayTitle, duration, moment, overview, spokenDu
 import { Artwork, artworkLoaded, createArtwork, Icon, ResourceIcon, sharpSize } from "./Icon";
 import { failureText, officialState, refreshOfficial } from "./player";
 import { DeleteProfileDialog, ProfilesSheet } from "./ProfileSheets";
-import { ProgressChart } from "./ProgressChart";
+import { CATEGORIES, ProgressChart, type Picked } from "./ProgressChart";
 import { PULL, RefreshIndicator } from "./RefreshIndicator";
 import { createFade } from "./motion";
+import { createSheet } from "./sheet";
 import { colors, radius, ripple, type } from "./theme";
 import { largeText, pageBottom, pageGutter, twoColumns } from "./layout";
 import { TimerRow } from "./TimerRow";
@@ -36,6 +37,11 @@ export function OverviewScreen(props: {
   const deleting = signal<Profile | null>(null);
   const updating = signal(false);
   const fade = createFade(() => builderBase());
+  /** The part of the progress that shows more; another village starts with none. */
+  const picking = signal<{ of: string; id: Picked }>({ of: "", id: null });
+  const shownVillage = computed(() => `${village()?.tag} ${builderBase()}`);
+  const picked = computed(() => (picking().of === shownVillage() ? picking().id : null));
+  const sheet = createSheet(() => (data()?.categories ?? []).flatMap((c) => c.next), { builderBase, onImport: () => props.onImport() });
   let scroll: ScrollRef | undefined;
   // The other village starts at its top.
   effect(() => {
@@ -136,7 +142,8 @@ export function OverviewScreen(props: {
                   title="Progress"
                   detail=""
                   action="Details"
-                  onAction={() => props.onDetails("defenses")}
+                  of={picked() ? CATEGORIES[picked()!].title : undefined}
+                  onAction={() => props.onDetails(CATEGORIES[picked() ?? "defenses"].opens)}
                 />
                 <If when={village()?.catalogReady === false}>
                   <If when={catalogPhase() !== "loading"} else={<Placeholder label="Downloading game data" rows={4} art={72} />}>
@@ -149,7 +156,7 @@ export function OverviewScreen(props: {
                   </If>
                 </If>
                 <If when={data()?.categories.length}>
-                  <ProgressChart categories={data()?.categories ?? []} percent={data()?.percent ?? 0} of={`${village()?.tag} ${builderBase()}`} onDetails={props.onDetails} />
+                  <ProgressChart categories={data()?.categories ?? []} percent={data()?.percent ?? 0} of={shownVillage()} picked={picked()} onPick={(id) => picking.set({ of: shownVillage(), id })} onOpen={sheet.open} />
                 </If>
               </View>
             </View>
@@ -162,6 +169,7 @@ export function OverviewScreen(props: {
         </Scroll>
         <RefreshIndicator pull={pull} refreshing={pulled()} />
       </View>
+      <sheet.Sheet />
       <ProfilesSheet
         open={switching()}
         now={now()}
@@ -220,14 +228,14 @@ function Welcome(props: { onImport: () => void }) {
   );
 }
 
-function SectionHeader(props: { title: string; detail: string; action?: string | null; onAction?: () => void }) {
+function SectionHeader(props: { title: string; detail: string; action?: string | null; /** What the action is for, when not all of it. */ of?: string; onAction?: () => void }) {
   return (
     <View style={{ minHeight: 48, flexDirection: "row", flexWrap: largeText() ? "wrap" : "nowrap", alignItems: "center", gap: 8 }}>
       <Text role="header" accessibilityLabel={[props.title, props.detail].filter(Boolean).join(", ")} style={[type.titleMedium, { flexShrink: 1, color: colors().textHigh }]}>{props.title}</Text>
       <Text importantForAccessibility="no" style={[type.numeralSmall, { flexGrow: 1, flexShrink: 1, color: colors().textLow }]}>{props.detail}</Text>
       <If when={props.action}>
         {(action) => (
-          <View role="button" accessibilityLabel={`${action()}, ${props.title}`} onPress={props.onAction} activeStyle={{ opacity: 0.6 }} style={{ minHeight: 48, paddingLeft: 12, justifyContent: "center" }}>
+          <View role="button" accessibilityLabel={`${action()}, ${props.of ?? props.title}`} onPress={props.onAction} activeStyle={{ opacity: 0.6 }} style={{ minHeight: 48, paddingLeft: 12, justifyContent: "center" }}>
             <Text style={[type.labelLarge, { color: colors().accent }]}>{action()}</Text>
           </View>
         )}

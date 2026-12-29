@@ -6,10 +6,12 @@ use std::collections::{BTreeSet, HashSet};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 
-use super::{CostLeft, Progress, Queue, Timer, Village, ends_at, queue, resource_key, resource_name, seconds, tab, worker};
+use super::{CostLeft, Progress, Queue, Row, Timer, Village, ends_at, queue, resource_key, resource_name, seconds, tab, worker};
 use crate::reminders::uses_builder;
 
 const DAY: i64 = 86_400;
+/// How many upgrades the Overview names for a category.
+const NEXT: usize = 3;
 
 /// Each Builder's Hut is a builder. One more is B.O.B, who comes to a hut of his own once B.O.B Control in the Builder
 /// Base has its last level.
@@ -109,6 +111,10 @@ struct Category {
     running: usize,
     /// The builder time of the levels left, in days; defenses only.
     days_left: Option<i64>,
+    /// What the levels left still cost.
+    costs: Vec<CostLeft>,
+    /// The upgrades that take the shortest, each item once.
+    next: Vec<Row>,
 }
 
 #[derive(Serialize)]
@@ -152,9 +158,10 @@ impl Village {
         // The official one is the newer of the two, unless a later export says otherwise.
         let official = self.halls[usize::from(builder)];
         let hall = official.or(self.hall(builder));
-        let running = self.running(now_ms);
+        let mut upgrades: Vec<_> = self.rows(builder, now_ms).into_iter().map(|r| self.shown(r, now_ms)).filter(Row::can_time).collect();
+        upgrades.sort_by(|a, b| (a.seconds, &a.order).cmp(&(b.seconds, &b.order)));
         let ids = ["defenses", "army", "heroes"];
-        let categories: Vec<_> = ids.into_iter().filter_map(|id| self.category(id, builder, hall, &running)).collect();
+        let categories: Vec<_> = ids.into_iter().filter_map(|id| self.category(id, builder, hall, &upgrades, now_ms)).collect();
         let (current, maximum) = categories.iter().fold((0, 0), |(c, m), of| (c + of.current, m + of.maximum));
         Ok(Overview {
             hall: official.or(if builder { self.info.builder_hall } else { self.info.town_hall }).or(hall),
@@ -295,21 +302,20 @@ impl Village {
             .collect()
     }
 
-    fn category(
-        &self,
-        id: &'static str,
-        builder: bool,
-        hall: Option<i64>,
-        running: &std::collections::HashMap<usize, Vec<&super::Timer>>,
-    ) -> Option<Category> {
+    /// `upgrades` are those that could start now or after the one before them, the shortest first.
+    fn category(&self, id: &'static str, builder: bool, hall: Option<i64>, upgrades: &[Row], now_ms: i64) -> Option<Category> {
         let of = self.total(id, builder, hall)?;
+        let mut named = HashSet::new();
+        let next = upgrades.iter().filter(|r| of.items.contains(&r.item) && named.insert(self.items[r.item].data_id));
         Some(Category {
             id,
             current: of.current,
             maximum: of.maximum,
             percent: of.current * 100 / of.maximum,
-            running: running.iter().filter(|(at, _)| of.items.contains(at)).map(|(_, timers)| timers.len()).sum(),
+            running: self.running(now_ms).iter().filter(|(at, _)| of.items.contains(at)).map(|(_, timers)| timers.len()).sum(),
             days_left: (id == "defenses").then(|| days(of.seconds)).flatten(),
+            next: next.take(NEXT).cloned().collect(),
+            costs: self.costs_left(of.items.into_iter().collect(), builder, now_ms),
         })
     }
 

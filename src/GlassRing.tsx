@@ -1,7 +1,7 @@
 import { Canvas, computed, createAnimatedValue, effect, reduceMotion, untracked, View, type AnimatedValue, type JSX } from "nsh";
 
-/** A part of the ring: its angles in radians from the start of the ring, and its colour, dim for what is left. */
-export type Part = { from: number; to: number; color: { base: string; light: string }; left: boolean };
+/** A part of the ring: its angles in radians from the start of the ring, and its colour, dim for what is left; `shows` is how much of it can be seen, from 0 to 1. */
+export type Part = { from: number; to: number; color: { base: string; light: string }; left: boolean; shows?: AnimatedValue };
 
 /** It waits for the page to be there first, or a slow first frame would swallow most of it. */
 const DRAW_IN = { duration: 900, delay: 250, easing: "easeInOut" } as const;
@@ -52,18 +52,19 @@ export function createDrawIn(of: () => string): AnimatedValue {
 /**
  * A ring of glass: light comes in at the inner edge of each part, fades to its full colour and rises again a little to the outer edge.
  * Around it run a thin rim and a fine line just inside. What is left is dark glass of the same colour, lying lower.
- * It draws itself in once for each `of`.
+ * It draws itself in once for each `of`. A press says where it was, in points from the top left.
  */
-export function GlassRing(props: { parts: Part[]; of: string; size: number; thickness: number; accessibilityLabel: string; children: JSX.Element }) {
+export function GlassRing(props: { parts: Part[]; of: string; size: number; thickness: number; accessibilityLabel: string; onPress?: (at: { x: number; y: number }) => void; children: JSX.Element }) {
   const shown = createDrawIn(() => props.of);
   return (
-    <View role="image" accessibilityLabel={props.accessibilityLabel} style={{ width: props.size, height: props.size }}>
+    <View role="image" accessibilityLabel={props.accessibilityLabel} onPress={(e) => props.onPress?.(e.position)} style={{ width: props.size, height: props.size }}>
       <Canvas
         style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }}
         draw={(cx, { width }) => {
           const c = width / 2;
           const start = -Math.PI / 2;
-          const paint = ({ from, to, color: { base, light }, left }: Part) => {
+          const paint = ({ from, to, color: { base, light }, left, shows }: Part) => {
+            cx.globalAlpha = shows ?? 1;
             const lower = left ? LOWER : 0;
             const outer = c - 1 - lower;
             const inner = c - 1 - props.thickness + lower;

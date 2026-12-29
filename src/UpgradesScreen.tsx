@@ -13,7 +13,7 @@ import { createSheet } from "./sheet";
 import { createFade } from "./motion";
 import { colors, radius, ripple, SLIDE, sliding, tabColor, type } from "./theme";
 import { largeText, pageBottom, pageGutter } from "./layout";
-import { UpgradeRow } from "./UpgradeRow";
+import { StillNeeded, stillNeeded, UpgradeRow } from "./UpgradeRow";
 
 const TITLES: Partial<Record<Section, string>> = {
   defenses: "Defenses",
@@ -419,7 +419,7 @@ function Summary(props: { percent: number; title: string; detail: string | null;
   return (
     <View
       accessible
-      accessibilityLabel={[`${props.percent}%`, props.title, props.detail, props.costs.length && `Still needed: ${props.costs.map((c) => `${amount(c.amount)} ${c.name.toLowerCase()}`).join(", ")}`].filter(Boolean).join(", ")}
+      accessibilityLabel={[`${props.percent}%`, props.title, props.detail, stillNeeded(props.costs)].filter(Boolean).join(", ")}
       style={{ gap: 12, paddingVertical: 8 }}
     >
       <View style={{ flexDirection: "row", flexWrap: largeText() ? "wrap" : "nowrap", alignItems: "center", columnGap: 16 }}>
@@ -435,17 +435,7 @@ function Summary(props: { percent: number; title: string; detail: string | null;
       </View>
       <Bar percent={props.percent} color={props.color} height={8} moves />
       <If when={props.costs.length}>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 16, rowGap: 4 }}>
-          <Text style={[type.bodySmall, { color: colors().textMedium }]}>Still needed</Text>
-          <Each of={props.costs} key={(c) => c.name}>
-            {(c) => (
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                <ResourceIcon url={c().art && artUrl(c().art!)} size={20} name={c().name} />
-                <Text style={[type.numeralBody, { color: colors().textHigh }]}>{amount(c().amount)}</Text>
-              </View>
-            )}
-          </Each>
-        </View>
+        <StillNeeded costs={props.costs} />
       </If>
     </View>
   );

@@ -251,6 +251,10 @@ export interface Overview {
     percent: number;
     running: number;
     daysLeft: number | null;
+    /** What the levels left still cost. */
+    costs: CostLeft[];
+    /** The up to three upgrades that take the shortest, each item once. */
+    next: Upgrade[];
   }[];
   /** `null` without a snapshot of the official data. */
   stats: {

@@ -18,7 +18,7 @@ src/                         the screens, their rows and sheets, and access to d
   FirstRunScreen.tsx         the first start: the welcome, how to copy the export, and the reminders after the first import
   FocusCard.tsx              the one large card of a page
   SheetHead.tsx              the top of an upgrade's or timer's sheet and of an import: name, level, picture and facts
-  ProgressChart.tsx          the progress of the Overview: its ring and the rows that name the parts
+  ProgressChart.tsx          the progress of the Overview: its ring, the rows that name the parts, and what a picked part still needs
   LevelsLine.tsx             the line of History: the levels gained since the first import, and what a finger on it reads
   GlassRing.tsx              draws that ring on a canvas, as parts of lit and dim glass
   CollapsingHeader.tsx, RefreshIndicator.tsx  a header that folds away; pull to refresh (both after shadcn-nsh, MIT)
@@ -74,7 +74,8 @@ Motion is short and says something, mostly in 150 to 250 ms (`motion.ts`, and th
   takes under a second and holds up no press.
 - A sheet that changes what it shows slides to its new height, and shows the new content from the first frame (`smoothly`, `PanelContent`).
 - A timer that ends while its page is open turns green in its place, then moves to the ready ones.
-- The ring draws itself in for each village (`GlassRing.tsx`), and the line of History when its page opens.
+- The ring draws itself in for each village (`GlassRing.tsx`), and its other parts grow dim when one is picked. The line of
+  History draws itself when its page opens.
 
 Rows that a list reuses never animate on their own, as they would move while scrolling. With animations off in Android all of it
 is at once: transitions, animated values and layout animations each have to look at `reduceMotion` for that.

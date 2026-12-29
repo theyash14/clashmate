@@ -23,7 +23,11 @@ export function loadArtworkAhead() {
     const villages = untracked(village)?.builderHall === null ? [false] : [false, true];
     const steps = villages.flatMap((builder) => [
       () => listHeroes(builder, arrangement()).heroes.map((h) => h.art && figureUrl(h.art)),
-      () => (overview(builder)?.timers ?? []).map((t) => t.art && artUrl(t.art)),
+      () => {
+        const of = overview(builder);
+        const next = (of?.categories ?? []).flatMap((c) => [...c.next.flatMap((u) => [u.art, u.resourceArt]), ...c.costs.map((r) => r.art)]);
+        return [...(of?.timers ?? []).map((t) => t.art), ...next].map((art) => art && artUrl(art));
+      },
       () => {
         const { rows, progress, walls } = listUpgrades(builder, tab(), "", arrangement());
         const costs = (progress ?? walls)?.costs ?? [];

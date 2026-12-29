@@ -753,14 +753,21 @@ fn the_overview_counts_builders_timers_and_the_levels_of_this_hall() {
         .collect();
     assert_eq!(timers, ["Cannon #3 1>2", "Cannon #2 3>4", "Lab · Barbarian 2>3"]);
     // Town Hall 14 allows cannons of level 4: 3 + 1 + 4 of 12 levels, with 4 h, and 2 + 3 + 4 h left.
-    let defenses = &home["categories"][0];
+    let category = |at: usize| {
+        let mut category = home["categories"][at].clone();
+        let next = category["next"].as_array().unwrap().iter().map(|r| format!("{} {}>{}", r["name"].as_str().unwrap(), r["level"], r["next"]));
+        category["next"] = next.collect();
+        category
+    };
+    // The shortest upgrades that aren't running, each item once; the running ones are paid.
     assert_eq!(
-        defenses,
-        &json!({ "id": "defenses", "current": 8, "maximum": 12, "percent": 66, "running": 1, "daysLeft": 1 })
+        category(0),
+        json!({ "id": "defenses", "current": 8, "maximum": 12, "percent": 66, "running": 1, "daysLeft": 1, "costs": [cost("Gold", "gold", 700)], "next": ["Cannon #3 1>2"] })
     );
+    // They wait for the Laboratory, which the Barbarian keeps busy.
     assert_eq!(
-        &home["categories"][1],
-        &json!({ "id": "army", "current": 4, "maximum": 8, "percent": 50, "running": 1, "daysLeft": null })
+        category(1),
+        json!({ "id": "army", "current": 4, "maximum": 8, "percent": 50, "running": 1, "daysLeft": null, "costs": [cost("Elixir", "elixir", 70)], "next": ["Archer 1>2", "Healing Spell 1>2"] })
     );
     // Running upgrades are paid, and so is the cannon that is over: one to level 4 is left, by way of 3.
     // The Upgrades screen says the same, whatever its filter shows, and nothing in a search.
