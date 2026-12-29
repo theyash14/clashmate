@@ -4,7 +4,6 @@
 use nsh_core::prelude::*;
 use rusqlite::params;
 use serde::Serialize;
-use serde_json::Value;
 
 use crate::{
     backup, catalog, db, history,
@@ -277,16 +276,9 @@ const LICENSES: &str = include_str!("../data/licenses.json");
 
 #[module]
 impl Licenses {
-    /// `[{title, packages, text}]` of "lucide", "geist", "shadcn-nsh" or, by license, of all "libraries".
-    pub fn texts(id: String) -> String {
-        let one = |packages: &str, text: &str| to_json(&[serde_json::json!({ "title": "", "packages": packages, "text": text })]);
-        match id.as_str() {
-            "lucide" => one("Lucide icons", include_str!("../data/LUCIDE-LICENSE.txt")),
-            "shadcn-nsh" => one("shadcn-nsh", include_str!("../data/SHADCN-NSH-LICENSE.txt")),
-            "geist" => one("Geist font", include_str!("../../../assets/fonts/GEIST-OFL.txt")),
-            "libraries" => LICENSES.into(),
-            _ => "[]".into(),
-        }
+    /// `[{title, packages, text}]` of all of them, by license: `title` is its name.
+    pub fn texts() -> String {
+        LICENSES.into()
     }
 }
 

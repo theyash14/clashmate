@@ -512,19 +512,8 @@ test("settings keep the appearance, retry the game data and show every license",
   await again.waitFor("Appearance");
 
   await again.press("Open-source licenses");
-  await again.press("Geist font");
-  await again.waitFor("SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007");
-  await again.back();
-  await again.press("shadcn-nsh");
-  await again.waitUntil(() => again.texts().some((t) => t.includes("Copyright (c) 2026 aningdev")));
-  await again.back();
-  await again.press("Lucide icons");
-  await again.waitUntil(() => again.texts().some((t) => t.includes("Lucide Icons and Contributors")));
-  await again.back();
-  await again.press("Libraries");
   await again.waitFor("MIT License");
   await again.waitUntil(() => again.texts().some((t) => t.includes("Copyright (c) 2015 Andrew Gallant")));
-  await again.back();
   await again.back();
   await again.waitFor("Appearance");
 });

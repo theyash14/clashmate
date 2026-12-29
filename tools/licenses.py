@@ -18,6 +18,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / "target/aarch64-linux-android/runner/build"
 OUT = ROOT / "ext/clashmate-core/data/licenses.json"
+SHADCN = ROOT / "ext/clashmate-core/data/SHADCN-NSH-LICENSE.txt"
+GEIST = ROOT / "assets/fonts/GEIST-OFL.txt"
 OWN = {"clashmate-core", "nsh-alarms", "nsh-save", "nsh-widget"}
 # Its Java part is in every NSH package, also where the crate itself is not.
 JAVA = {"rustls-platform-verifier-android"}
@@ -50,6 +52,7 @@ TITLES = {
     "CC0-1.0": "CC0 1.0 Universal",
     "CDLA-Permissive-2.0": "CDLA Permissive 2.0",
     "0BSD": "BSD Zero Clause License",
+    "OFL-1.1": "SIL Open Font License 1.1",
 }
 FILES = re.compile(r"^(licen[sc]e|copying|unlicense|notice|copyright)", re.I)
 
@@ -158,6 +161,9 @@ def main():
                 pages.setdefault("NOTICES", {}).setdefault(text, []).append(label)
     rust = MIT.replace("WHO", "The Rust Project Developers (see https://thanks.rust-lang.org)")
     pages["MIT"].setdefault(rust, []).append("Rust standard library")
+    # No build knows these: parts of shadcn-nsh are copied into src/, and the font is a file of the app.
+    pages["MIT"].setdefault(SHADCN.read_text("utf-8"), []).append("shadcn-nsh")
+    pages["OFL-1.1"] = {GEIST.read_text("utf-8").strip(): ["Geist font"]}
     result = shorten(pages)
     OUT.write_text(json.dumps(result, ensure_ascii=False, indent=1) + "\n", "utf-8", newline="\n")
     print(f"{count} packages, {len(result)} texts, {OUT.stat().st_size // 1024} KB")
@@ -223,7 +229,7 @@ def shorten(pages: dict[str, dict[str, list[str]]]) -> list[dict[str, str]]:
             terms.setdefault(key, (text, []))[1].extend(names)
         pages["Apache-2.0"] = dict(terms.values())
     result, seen = [], set()
-    for kind in [*PREFERRED, "NOTICES"]:
+    for kind in [*PREFERRED, "OFL-1.1", "NOTICES"]:
         for text, names in pages.get(kind, {}).items():
             if text in seen:
                 continue

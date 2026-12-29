@@ -308,8 +308,8 @@ export const theme = () => {
 };
 export const setTheme = (to: Theme) => check(Settings.setTheme(dataDir, to));
 
-/** Of "lucide", "geist", "shadcn-nsh" or all "libraries", these by license: `title` is its name. */
-export const licenseTexts = (id: string) => parse<{ title: string; packages: string; text: string }[]>(Licenses.texts(id));
+/** Of all open-source work in the app, by license: `title` is its name. */
+export const licenseTexts = () => parse<{ title: string; packages: string; text: string }[]>(Licenses.texts());
 
 /** Newest first, of the profile that is shown. */
 export const history = async () => parse<HistoryEntry[]>(await History.list(dataDir));
