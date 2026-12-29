@@ -20,8 +20,8 @@ const THEMES: { id: Theme; title: string }[] = [
   { id: "dark", title: "Dark" },
 ];
 
-const FAN_CONTENT =
-  "This material is unofficial and is not endorsed by Supercell. For more information see Supercell’s Fan Content Policy: www.supercell.com/fan-content-policy.";
+// Supercell asks for this notice, or one much like it.
+const FAN_CONTENT = "ClashMate is unofficial and is not endorsed by Supercell. See supercell.com/fan-content-policy.";
 
 /** Appearance, notifications, data and about. */
 export function SettingsScreen(props: { onBack: () => void; onImport: () => void; onRestore: () => void; onLicenses: () => void; onDeleted: () => void }) {
@@ -82,10 +82,7 @@ export function SettingsScreen(props: { onBack: () => void; onImport: () => void
           />
         </View>
         <ReminderSettings title="Notifications" />
-        <Group
-          title="Data"
-          note="Profiles, history and timers stay on this device. Only your player tag is sent, to fetch official stats."
-        >
+        <Group title="Data">
           <SettingRow icon={ClipboardPaste} title="Import player data" onPress={props.onImport} />
           <SettingRow
             icon={Save}
