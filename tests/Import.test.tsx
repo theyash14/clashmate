@@ -582,6 +582,28 @@ test("a part of the progress shows what it still needs and its shortest upgrades
   expect(app.shows("Still needed")).toBe(false);
 });
 
+test("a part of the progress opens above the bar, and closing it leaves the page at its end", async () => {
+  await save({ buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 2 }, ...[1, 2, 3].map((n) => ({ data: 1000008, lvl: 2, timer: n * 90000 }))] });
+  const app = await open("../App.tsx", { ...android, width: 390, height: 640, safeArea: { bottom: 24 }, network: offline });
+  const row = "label:/^Defenses progress/";
+  await app.waitFor(row);
+  const bar = () => app.layout("label:Overview page")!.y;
+  await app.press(row);
+  await app.wait(900);
+  const cannon = app.layout("label:/^Cannon #1, level 2 to 3/")!;
+  expect(cannon.y + cannon.height).toBeLessThan(bar());
+  await app.scroll("overview", 2000);
+  await app.wait(300);
+  const last = () => app.layout("label:Refresh, Player stats")!.y;
+  const before = last();
+  await app.press(row);
+  await app.wait(900);
+  expect(Math.abs(last() - before)).toBeLessThan(1);
+  // The room below the page is gone again: there is nothing left to scroll to.
+  const scrolled = await app.scroll("overview", 200).then(() => true, () => false);
+  expect(scrolled).toBe(false);
+});
+
 test("Delete all data asks first, leaves the settings and starts over", async () => {
   await save({ buildings: [{ data: 1000001, lvl: 14 }] });
   await save({ tag: "#P0YL", buildings: [{ data: 1000001, lvl: 13 }] });

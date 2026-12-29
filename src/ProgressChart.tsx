@@ -99,9 +99,9 @@ export function ProgressChart(props: { categories: Category[]; percent: number; 
         <GlassRing parts={parts()} of={props.of} size={size()} thickness={THICKNESS} accessibilityLabel={`${props.percent}% of all levels done`} onPress={pressRing}>
           <View style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center", justifyContent: "center" }}>
             <Text maxFontSizeMultiplier={1.3} style={[type.headlineLarge, { fontWeight: 400, color: colors().textHigh }]}>{`${picked()?.percent ?? props.percent}%`}</Text>
-            {/* Large text leaves no room for it, and the picked row is marked too. */}
+            {/* As wide as the ring, or it would slide in from the side with the rest of the page. Large text leaves no room for it, and the picked row is marked too. */}
             <If when={!stacked()}>
-              <Text style={[type.bodySmall, { color: colors().textMedium }]}>{picked() ? CATEGORIES[picked()!.id].title : "All"}</Text>
+              <Text style={[type.bodySmall, { alignSelf: "stretch", textAlign: "center", color: colors().textMedium }]}>{picked() ? CATEGORIES[picked()!.id].title : "All"}</Text>
             </If>
           </View>
         </GlassRing>

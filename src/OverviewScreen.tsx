@@ -1,4 +1,4 @@
-import { cleanup, computed, createAnimatedValue, effect, Image, safeArea, Scroll, signal, Text, View, type ScrollRef, type Signal } from "nsh";
+import { batch, cleanup, computed, createAnimatedValue, effect, Image, reduceMotion, safeArea, Scroll, signal, Text, View, type ScrollRef, type Signal, type ViewRef } from "nsh";
 import { ChevronDown, ClipboardPaste, History, Info, Settings as SettingsIcon } from "nsh-icon-lucide";
 import { catalogPhase, syncCatalog } from "./catalog";
 import { BuilderStrip, Outdated } from "./BuilderStrip";
@@ -19,6 +19,8 @@ import { UpdateButton, UpdateSheet } from "./UpdateSheet";
 
 /** The timers that show before "View all". */
 const FIRST_TIMERS = 4;
+/** Room that a page gets below its end while a part of the progress opens or closes: more than either ever takes. */
+const ROOM = 2000;
 const seconds = () => Math.floor(Date.now() / 1000);
 
 /** Builders, timers, progress and official stats of one village. */
@@ -41,6 +43,25 @@ export function OverviewScreen(props: {
   const picking = signal<{ of: string; id: Picked }>({ of: "", id: null });
   const shownVillage = computed(() => `${village()?.tag} ${builderBase()}`);
   const picked = computed(() => (picking().of === shownVillage() ? picking().id : null));
+  const room = signal(0);
+  let progress: ViewRef | undefined;
+  let end: ViewRef | undefined;
+  let settling: ReturnType<typeof setTimeout> | undefined;
+  cleanup(() => clearTimeout(settling));
+  /** Shows what a part opens above the bar. A page that gets too short for where it stands glides to its new end: without the room it would jump. */
+  const pick = async (id: Picked) => {
+    clearTimeout(settling);
+    settling = setTimeout(() => room.set(0), 500);
+    batch(() => {
+      room.set(ROOM);
+      picking.set({ of: shownVillage(), id });
+    });
+    const [last, page] = await Promise.all([end?.measure(), scroll?.measure()]);
+    if (!last || !page) return;
+    const animated = !reduceMotion();
+    if (last.pagePosition.y + last.bounds.size.height < page.pagePosition.y + page.bounds.size.height) end?.reveal({ vertical: "end", animated });
+    else if (id) progress?.reveal({ vertical: "nearest", animated });
+  };
   const sheet = createSheet(() => (data()?.categories ?? []).flatMap((c) => c.next), { builderBase, onImport: () => props.onImport() });
   let scroll: ScrollRef | undefined;
   // The other village starts at its top.
@@ -108,7 +129,7 @@ export function OverviewScreen(props: {
           ref={(node) => (scroll = node)}
           testID="overview"
           style={{ flex: 1 }}
-          contentStyle={{ paddingHorizontal: pageGutter(1040), paddingBottom: 24 + pageBottom(), gap: 24 }}
+          contentStyle={{ paddingHorizontal: pageGutter(1040), paddingBottom: 24 + pageBottom() + room(), gap: 24 }}
           refreshing={pulled()}
           onRefresh={village() ? refresh : undefined}
           pullValue={pull}
@@ -138,6 +159,7 @@ export function OverviewScreen(props: {
                 </If>
               </View>
               <View style={{ flex: twoColumns() ? 1 : undefined }}>
+                <Reach ref={(node) => (progress = node)} />
                 <SectionHeader
                   title="Progress"
                   detail=""
@@ -156,7 +178,7 @@ export function OverviewScreen(props: {
                   </If>
                 </If>
                 <If when={data()?.categories.length}>
-                  <ProgressChart categories={data()?.categories ?? []} percent={data()?.percent ?? 0} of={shownVillage()} picked={picked()} onPick={(id) => picking.set({ of: shownVillage(), id })} onOpen={sheet.open} />
+                  <ProgressChart categories={data()?.categories ?? []} percent={data()?.percent ?? 0} of={shownVillage()} picked={picked()} onPick={(id) => void pick(id)} onOpen={sheet.open} />
                 </If>
               </View>
             </View>
@@ -165,6 +187,9 @@ export function OverviewScreen(props: {
                 <Stats stats={data()?.stats ?? null} now={now()} />
               </View>
             </If>
+            <View style={{ height: 0, marginTop: -24 }}>
+              <Reach ref={(node) => (end = node)} />
+            </View>
           </If>
         </Scroll>
         <RefreshIndicator pull={pull} refreshing={pulled()} />
@@ -187,6 +212,11 @@ export function OverviewScreen(props: {
       <DeleteProfileDialog profile={deleting()} onClose={() => deleting.set(null)} />
     </View>
   );
+}
+
+/** What has to show of the view it stands in: all of it, clear of the bar. */
+function Reach(props: { ref: (node: ViewRef) => void }) {
+  return <View ref={props.ref} style={{ position: "absolute", top: 0, right: 0, bottom: -(24 + pageBottom()), left: 0 }} />;
 }
 
 /** Where rows are on their way for the first time. */
