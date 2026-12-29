@@ -48,6 +48,7 @@ function Strip(props: { builders: Overview["builders"]; now: number; below: numb
   const title = computed(() => {
     const { busy, total } = props.builders;
     if (total === null) return busy === 0 ? "No builders busy" : `${plural(busy, "builder")} busy`;
+    if (total === 1) return busy ? "Your builder is busy" : "Your builder is free";
     if (busy >= total) return `All ${total} builders busy`;
     return busy === 0 ? `All ${total} builders free` : `${total - busy} of ${total} builders free`;
   });

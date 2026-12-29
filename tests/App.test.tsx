@@ -128,7 +128,7 @@ test("sorts, filters, shows the queues and walls, and takes a started timer back
   const app = await upgrades();
   // How far the tab is, then what runs, what comes next and what is done.
   expect(app.shows("6 levels left")).toBe(true);
-  expect(app.count("label:62%, 6 levels left, 1 day of builder time")).toBe(1);
+  expect(app.count("label:62%, 6 levels left, 1 day of builder time, Still needed: 1,600 gold")).toBe(1);
   expect(order(app, "Upgrading", "Cannon #2", "Next up", "Cannon #3", "Cannon #4", "At the maximum", "Cannon #1")).toBe(true);
   // More than one level is left: they stand below each other.
   await app.press("Cannon #4");

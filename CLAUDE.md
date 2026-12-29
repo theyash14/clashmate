@@ -113,7 +113,7 @@ builds installs beside the real app and never over it. Never put the real ID the
 the release workflow and `tools/release.ps1` build the real app, as both sign. A `v*` tag starts the workflow: push one, or start it by
 hand, only when Yash asks; only Yash runs the script. The version and build number are in `nsh.json`.
 
-NSH is held to `>=0.11.0, <0.12`, and the workflows in `.github/workflows` name the exact version. Read its release notes
+NSH is held to `>=0.11.1, <0.12`, and the workflows in `.github/workflows` name the exact version. Read its release notes
 and run everything here again before raising it, and raise it in both places. `rust.lock` fixes the versions of all Rust
 libraries for the workflows: after an upgrade or a change in dependencies, copy `.nsh/rust/Cargo.lock` over it.
 

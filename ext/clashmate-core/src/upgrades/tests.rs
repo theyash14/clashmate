@@ -9,6 +9,11 @@ const CATALOG: &str = include_str!("../../tests/fixtures/catalog.json");
 /// Every state a list can show.
 const ALL: &str = "upgrading,available,maxed";
 
+/// What is left to pay of one resource.
+fn cost(name: &str, key: &str, amount: i64) -> Value {
+    json!({ "name": name, "amount": amount, "art": format!("resources/{key}.webp") })
+}
+
 /// A database of its own for each test. One at a time: the app has one open database.
 pub struct Dir(pub PathBuf, #[expect(dead_code)] Option<MutexGuard<'static, ()>>);
 
@@ -393,7 +398,7 @@ fn a_list_has_its_parts_its_queues_and_the_order_and_states_asked_for() {
 
     // The walls count whatever shows, and keep their order.
     let walls = dir.page(false, "walls", "", "name", "maxed");
-    assert_eq!((&walls["walls"], walls["rows"].as_array().unwrap().len()), (&json!({ "maxed": 5, "total": 25 }), 1));
+    assert_eq!((&walls["walls"], walls["rows"].as_array().unwrap().len()), (&json!({ "maxed": 5, "total": 25, "costs": [cost("Gold", "gold", 5000)] }), 1));
     assert_eq!(dir.page(false, "walls", "", "name", ALL)["rows"][0]["level"], 1);
     // A search has neither parts nor queues.
     let found = dir.page(false, "army", "a", "name", ALL);
@@ -757,10 +762,11 @@ fn the_overview_counts_builders_timers_and_the_levels_of_this_hall() {
         &home["categories"][1],
         &json!({ "id": "army", "current": 4, "maximum": 8, "percent": 50, "running": 1, "daysLeft": null })
     );
+    // Running upgrades are paid, and so is the cannon that is over: one to level 4 is left, by way of 3.
     // The Upgrades screen says the same, whatever its filter shows, and nothing in a search.
     let progress = |tab: &str, search: &str, show: &str| dir.page(false, tab, search, "upgrading", show)["progress"].clone();
-    assert_eq!(progress("defenses", "", "maxed"), json!({ "percent": 66, "left": 4, "days": 1, "worker": "Builder" }));
-    assert_eq!(progress("army", "", ALL), json!({ "percent": 50, "left": 4, "days": 1, "worker": "Lab" }));
+    assert_eq!(progress("defenses", "", "maxed"), json!({ "percent": 66, "left": 4, "days": 1, "worker": "Builder", "costs": [cost("Gold", "gold", 700)] }));
+    assert_eq!(progress("army", "", ALL), json!({ "percent": 50, "left": 4, "days": 1, "worker": "Lab", "costs": [cost("Elixir", "elixir", 70)] }));
     assert_eq!((progress("traps", "", ALL), progress("defenses", "cannon", ALL)), (Value::Null, Value::Null));
     assert_eq!(dir.page(true, "defenses", "", "upgrading", ALL)["progress"]["worker"], "Builder");
     let sum = |key: &str| home["categories"].as_array().unwrap().iter().map(|c| c[key].as_i64().unwrap()).sum::<i64>();

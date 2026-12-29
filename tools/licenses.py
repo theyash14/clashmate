@@ -101,6 +101,13 @@ def texts(folder: Path) -> list[str]:
     return found
 
 
+def features() -> str:
+    """The NSH features of the newest build. The folder also keeps crates of older builds with other features."""
+    builds = BUILD.glob("nsh-app-*-android/*/fingerprint/lib-*.json")
+    newest = max(builds, key=lambda p: p.stat().st_mtime)
+    return ",".join(json.loads(json.loads(newest.read_text("utf-8"))["features"]))
+
+
 def main():
     built = {p.name for p in BUILD.iterdir()} | JAVA
     metadata = json.loads(
@@ -111,7 +118,7 @@ def main():
     )
     tree = subprocess.run(
         ["cargo", "tree", "--offline", "--target", "aarch64-linux-android", "-e", "normal,no-proc-macro", "--prefix", "none",
-         "--format", "{p}"],
+         "--format", "{p}", "--no-default-features", "--features", features()],
         cwd=ROOT / ".nsh/rust/android", capture_output=True, check=True, text=True, encoding="utf-8",
     ).stdout
     linked = {tuple(line.split()[:2]) for line in tree.splitlines() if line.strip()}
@@ -121,7 +128,7 @@ def main():
     packages = []
     for p in sorted(metadata["packages"], key=lambda p: p["name"]):
         name = p["name"]
-        if name not in built or name in OWN or name.startswith("nsh-app-") or (name, "v" + p["version"]) not in linked:
+        if name not in built or name in OWN or name.startswith("nsh-app-") or name not in JAVA and (name, "v" + p["version"]) not in linked:
             continue
         if not p["license"]:
             sys.exit(f"{name} names no license")

@@ -24,7 +24,11 @@ export function loadArtworkAhead() {
     const steps = villages.flatMap((builder) => [
       () => listHeroes(builder, arrangement()).heroes.map((h) => h.art && figureUrl(h.art)),
       () => (overview(builder)?.timers ?? []).map((t) => t.art && artUrl(t.art)),
-      () => listUpgrades(builder, tab(), "", arrangement()).rows.slice(0, ROWS).map((u) => u.art && artUrl(u.art)),
+      () => {
+        const { rows, progress, walls } = listUpgrades(builder, tab(), "", arrangement());
+        const costs = (progress ?? walls)?.costs ?? [];
+        return [...rows.slice(0, ROWS).flatMap((u) => [u.art, u.resourceArt]), ...costs.map((c) => c.art)].map((art) => art && artUrl(art));
+      },
     ]);
     let timer = setTimeout(function next() {
       for (const url of untracked(steps.shift()!)) if (url) prefetchArtwork(url);

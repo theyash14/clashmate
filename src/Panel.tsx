@@ -3,6 +3,7 @@ import { Sheet } from "nsh/base";
 import { Icon } from "./Icon";
 import { colors, divider, GUTTER, pressRow, radius, ripple, type } from "./theme";
 import { sheetMargin } from "./layout";
+import { createFade } from "./motion";
 
 /** A bottom sheet with a grabber, closed by a swipe, back or a press beside it. */
 export function Panel(props: { open: boolean; label: string; onClose: () => void; children?: JSX.Element }) {
@@ -33,15 +34,16 @@ export function Panel(props: { open: boolean; label: string; onClose: () => void
   );
 }
 
-/** What a panel shows, scrolled when it is taller than the screen. */
-export function PanelContent(props: { children?: JSX.Element }) {
+/** What a panel shows, scrolled when it is taller than the screen. It fades in again each time that `of` changes. */
+export function PanelContent(props: { of?: unknown; children?: JSX.Element }) {
+  const fade = createFade(() => props.of);
   return (
     <Scroll
       style={{ flexShrink: 1 }}
       keyboardShouldPersistTaps="handled"
-      contentStyle={{ paddingHorizontal: GUTTER, paddingTop: 4, paddingBottom: GUTTER + safeArea().bottom, gap: 16 }}
+      contentStyle={{ paddingHorizontal: GUTTER, paddingTop: 4, paddingBottom: GUTTER + safeArea().bottom }}
     >
-      {props.children}
+      <View style={{ gap: 16, opacity: fade }}>{props.children}</View>
     </Scroll>
   );
 }

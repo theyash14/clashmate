@@ -19,14 +19,18 @@ export function createFade(of: () => unknown): AnimatedValue {
   return shown;
 }
 
-/** Makes a change that adds, removes or moves views: what comes fades in, what goes fades out, and the rest slides to its place. */
-export function smoothly(change: () => void) {
+/**
+ * Makes a change that adds, removes or moves views: what comes fades in, what goes is gone at once on Android, and the rest
+ * slides to its place. A sheet that changes all it shows would be empty meanwhile: it passes `fades` as `false`, so that the
+ * new content is there from the first frame, and fades it itself (`PanelContent`).
+ */
+export function smoothly(change: () => void, fades = true) {
   if (!untracked(reduceMotion)) {
     LayoutAnimation.configureNext({
       duration: 240,
-      create: { type: "easeOut", property: "opacity", delay: 80, duration: 160 },
+      create: fades ? { type: "easeOut", property: "opacity", duration: 160 } : undefined,
       update: { type: "bezier", bezier: SETTLE },
-      delete: { type: "easeOut", property: "opacity", duration: 80 },
+      delete: fades ? { type: "easeOut", property: "opacity", duration: 80 } : undefined,
     });
   }
   change();

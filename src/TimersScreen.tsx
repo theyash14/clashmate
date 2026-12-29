@@ -17,7 +17,7 @@ import { Progress, TimeText } from "./UpgradeRow";
 
 const seconds = () => Math.floor(Date.now() / 1000);
 
-/** How long a finished timer stays in its place: its green takes 600 ms, and then it can be read. */
+/** How long a finished timer stays in its place: it turns green, and then it can be read. */
 const HOLD = 1500;
 
 /** The timers of one village: what is ready, then the next to finish, large, and the rest by the day they end. */
