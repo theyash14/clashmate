@@ -186,6 +186,9 @@ export function SettingRow(props: {
   live?: boolean;
   onPress?: () => void;
 }) {
+  const Value = (value: { text: string }) => (
+    <Text style={[type.numeralBody, { color: props.onPress ? colors().accent : colors().textMedium }]}>{value.text}</Text>
+  );
   return (
     <View style={divider()}>
       <View
@@ -203,12 +206,10 @@ export function SettingRow(props: {
           <If when={props.detail}>
             {(detail) => <Text style={[type.bodySmall, { color: colors().textLow }]}>{detail()}</Text>}
           </If>
+          {/* Beside large text it would break the title. */}
+          <If when={largeText() ? props.value : undefined}>{(value) => <Value text={value()} />}</If>
         </View>
-        <If when={props.value}>
-          {(value) => (
-            <Text style={[type.numeralBody, { color: props.onPress ? colors().accent : colors().textMedium }]}>{value()}</Text>
-          )}
-        </If>
+        <If when={largeText() ? undefined : props.value}>{(value) => <Value text={value()} />}</If>
         <If when={props.onPress && !props.value}>
           <Icon icon={ChevronRight} size={18} tone="low" />
         </If>
