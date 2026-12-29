@@ -250,7 +250,7 @@ export function StartTime(props: {
         {(total) => (
           <Note
             icon={Info}
-            text={`All ${total()} builders are busy in ClashMate. If one finished in the game, import new data first. You can still start this timer.`}
+            text={`${total() === 1 ? "Your builder is" : `All ${total()} builders are`} busy in ClashMate. If one finished in the game, import new data first. You can still start this timer.`}
           />
         )}
       </If>
