@@ -19,12 +19,13 @@ export function createFade(of: () => unknown): AnimatedValue {
   return shown;
 }
 
-/** Makes a change that adds, removes or moves views: what comes fades in, what goes fades out, and the rest slides to its place. */
+/** Makes a change that adds, removes or moves views: what comes fades in while what goes fades out, so that
+ * the place is never empty, and the rest slides to its place. */
 export function smoothly(change: () => void) {
   if (!untracked(reduceMotion)) {
     LayoutAnimation.configureNext({
       duration: 240,
-      create: { type: "easeOut", property: "opacity", delay: 80, duration: 160 },
+      create: { type: "easeOut", property: "opacity", delay: 30, duration: 170 },
       update: { type: "bezier", bezier: SETTLE },
       delete: { type: "easeOut", property: "opacity", duration: 80 },
     });
