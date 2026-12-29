@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: native-shell/setup-nsh@v1
         with:
-          version: "0.11.0"
+          version: "0.11.1"
       - name: Cache Rust builds
         uses: actions/cache@v6
         with:
@@ -41,7 +41,7 @@ jobs:
             modules/nsh-alarms/target
             modules/nsh-save/target
             modules/nsh-widget/target
-          key: test-0.11.0-${{ hashFiles('nsh.lock', 'rust.lock', 'ext/*/Cargo.lock', 'modules/*/Cargo.lock') }}
+          key: test-0.11.1-${{ hashFiles('nsh.lock', 'rust.lock', 'ext/*/Cargo.lock', 'modules/*/Cargo.lock') }}
       # NSH keeps these versions out of Git, and a build from nothing would take newer ones.
       - name: Use the library versions in rust.lock
         run: |
@@ -68,7 +68,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: native-shell/setup-nsh@v1
         with:
-          version: "0.11.0"
+          version: "0.11.1"
           components: android
       - name: Cache Rust builds
         uses: actions/cache@v6
@@ -77,7 +77,7 @@ jobs:
             ~/.cargo/registry
             .nsh
             target
-          key: android-0.11.0-${{ hashFiles('nsh.lock', 'rust.lock', 'ext/*/Cargo.lock', 'modules/*/Cargo.lock') }}
+          key: android-0.11.1-${{ hashFiles('nsh.lock', 'rust.lock', 'ext/*/Cargo.lock', 'modules/*/Cargo.lock') }}
       # NSH keeps these versions out of Git, and a build from nothing would take newer ones.
       - name: Use the library versions in rust.lock
         run: |
