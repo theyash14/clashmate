@@ -1,57 +1,53 @@
 import { computed, List, safeArea, Scroll, Text } from "nsh";
 import { Group, SettingRow } from "./controls";
-import { licenses, licenseTexts } from "./data";
+import { licenseTexts } from "./data";
 import { SubPage } from "./SubPage";
 import { colors, type } from "./theme";
 import { gutter } from "./layout";
 
-const OWN = [
+const PARTS = [
   { id: "lucide", title: "Lucide icons", detail: "ISC License, with MIT for the Feather icons" },
   { id: "geist", title: "Geist font", detail: "SIL Open Font License 1.1" },
   { id: "shadcn-nsh", title: "shadcn-nsh", detail: "MIT License" },
+  { id: "libraries", title: "Libraries", detail: "Native Shell, QuickJS, SQLite and Rust libraries" },
 ];
 
-/** The licenses of the open-source work in the app; each opens its full text. */
+/** The open-source work in the app; each opens its licenses. */
 export function LicensesScreen(props: { onBack: () => void; onOpen: (id: string) => void }) {
   return (
     <SubPage title="Open-source licenses" onBack={props.onBack}>
-      <Scroll
-        style={{ flex: 1 }}
-        contentStyle={{ paddingHorizontal: gutter(720), paddingTop: 8, paddingBottom: 32 + safeArea().bottom, gap: 24 }}
-      >
-        <Group title="Design">
-          <Each of={OWN}>{(l) => <SettingRow title={l().title} detail={l().detail} onPress={() => props.onOpen(l().id)} />}</Each>
-        </Group>
-        <Group title="Native Shell, QuickJS, SQLite and Rust libraries">
-          <Each of={licenses()}>
-            {(l) => (
-              <SettingRow
-                title={l().title}
-                detail={`${l().packages} ${l().packages === 1 ? "package" : "packages"}`}
-                onPress={() => props.onOpen(l().id)}
-              />
-            )}
-          </Each>
+      <Scroll style={{ flex: 1 }} contentStyle={{ paddingHorizontal: gutter(720), paddingTop: 8, paddingBottom: 32 + safeArea().bottom }}>
+        <Group>
+          <Each of={PARTS}>{(p) => <SettingRow title={p().title} detail={p().detail} onPress={() => props.onOpen(p().id)} />}</Each>
         </Group>
       </Scroll>
     </SubPage>
   );
 }
 
-/** The full texts of one license, each under what it is for. */
+/** The full texts of one part, each under what it is for. */
 export function LicenseScreen(props: { id: string; onBack: () => void }) {
-  const title = computed(() => [...OWN, ...licenses()].find((l) => l.id === props.id)?.title ?? "License");
+  const title = computed(() => PARTS.find((p) => p.id === props.id)?.title ?? "License");
   // By paragraph, so that the list draws only what is in view; the lines wrap to the screen.
-  const rows = computed(() =>
-    licenseTexts(props.id).flatMap(({ packages, text }, i) => [
-      { key: `${i}`, heading: true, text: packages },
-      ...text
-        .split(/\n\s*\n/)
-        .map((p) => p.replace(/[-=*_]{5,}/g, "").replace(/\s+/g, " ").trim())
-        .filter(Boolean)
-        .map((p, n) => ({ key: `${i}-${n}`, heading: false, text: p })),
-    ]),
-  );
+  const rows = computed(() => {
+    let last = "";
+    return licenseTexts(props.id).flatMap(({ title, packages, text }, i) => {
+      const heads = [
+        { key: `${i}-title`, kind: "title" as const, text: title === last ? "" : title },
+        { key: `${i}`, kind: "packages" as const, text: packages },
+      ];
+      last = title;
+      return [
+        ...heads,
+        ...text
+          .split(/\n\s*\n/)
+          .map((p) => p.replace(/[-=*_]{5,}/g, "").replace(/\s+/g, " ").trim())
+          .map((p, n) => ({ key: `${i}-${n}`, kind: "text" as const, text: p })),
+      ].filter((r) => r.text);
+    });
+  });
+  const look = { title: type.titleLarge, packages: type.titleSmall, text: type.bodySmall };
+  const above = { title: 32, packages: 24, text: 8 };
   return (
     <SubPage title={title()} onBack={props.onBack}>
       <List
@@ -64,10 +60,10 @@ export function LicenseScreen(props: { id: string; onBack: () => void }) {
       >
         {(row) => (
           <Text
-            role={row().heading ? "header" : undefined}
+            role={row().kind === "text" ? undefined : "header"}
             style={[
-              row().heading ? type.titleSmall : type.bodySmall,
-              { paddingTop: row().heading ? 24 : 8, color: row().heading ? colors().textHigh : colors().textMedium },
+              look[row().kind],
+              { paddingTop: above[row().kind], color: row().kind === "text" ? colors().textMedium : colors().textHigh },
             ]}
           >
             {row().text}

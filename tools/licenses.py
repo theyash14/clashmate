@@ -158,22 +158,78 @@ def main():
                 pages.setdefault("NOTICES", {}).setdefault(text, []).append(label)
     rust = MIT.replace("WHO", "The Rust Project Developers (see https://thanks.rust-lang.org)")
     pages["MIT"].setdefault(rust, []).append("Rust standard library")
-    order = [*PREFERRED, "NOTICES"]
-    result = [
-        {
-            "id": kind,
-            "title": TITLES.get(kind, "Other notices"),
-            "packages": len({n for names in pages[kind].values() for n in names}),
-            "texts": [{"packages": ", ".join(dict.fromkeys(names)), "text": text} for text, names in pages[kind].items()],
-        }
-        for kind in order
-        if kind in pages
-    ]
+    result = shorten(pages)
     OUT.write_text(json.dumps(result, ensure_ascii=False, indent=1) + "\n", "utf-8", newline="\n")
-    print(f"{count} packages, {OUT.stat().st_size // 1024} KB")
-    for page in result:
-        print(f"  {page['title']}: {page['packages']} packages, {len(page['texts'])} texts")
+    print(f"{count} packages, {len(result)} texts, {OUT.stat().st_size // 1024} KB")
     print("filled in:", ", ".join(filled) or "none")
+
+
+def plain(text: str) -> str:
+    """The words alone: two texts that differ only in line breaks, quotes or addresses are the same text."""
+    return re.sub(r"[\W_]+", " ", re.sub(r"https?://\S+", "", text)).lower().strip()
+
+
+def paragraphs(text: str) -> list[str]:
+    return [p for p in re.split(r"\n\s*\n", text.strip()) if plain(p)]
+
+
+def copyrights(text: str) -> str | None:
+    """The copyright lines of a text that is nothing but the usual MIT License, else None."""
+    usual = {plain(p) for p in paragraphs(MIT)[2:]}
+    rest = [p for p in paragraphs(text) if plain(p) not in {"mit license", "the mit license", "the mit license mit"}]
+    own = [p for p in rest if plain(p) not in usual]
+    if len(rest) - len(own) != len(usual) or any(len(p) > 400 or not re.search(r"copyright|\(c\)|©", p, re.I) for p in own):
+        return None
+    return " ".join(" ".join(own).split())
+
+
+def shorten(pages: dict[str, dict[str, list[str]]]) -> list[dict[str, str]]:
+    """One list, by license, that says everything once but leaves out no copyright line and no notice about copied code.
+
+    The usual MIT License comes once, with the copyright lines of all who use it, and so does the Apache License. A
+    notice that only says between which licenses one can choose is left out, as the chosen one is here, and so is the
+    GPL that zstd offers beside its BSD License.
+    """
+    pages = {kind: dict(texts) for kind, texts in pages.items()}
+    mit: dict[str, list[str]] = {}
+    for text, names in list(pages.get("MIT", {}).items()):
+        lines = copyrights(text)
+        if lines is not None:
+            mit.setdefault(lines, []).extend(names)
+            del pages["MIT"][text]
+    for text, names in list(pages.get("NOTICES", {}).items()):
+        choice = re.search(r"at your\s+option|Licensed under the Apache License, Version 2\.0 \(the", text) and not re.search(r"adapted from", text)
+        if not choice and not text.startswith("GNU GENERAL PUBLIC LICENSE"):
+            continue
+        del pages["NOTICES"][text]
+        # Its copyright lines can be others than those of the license.
+        for line in paragraphs(text) if choice else []:
+            if len(line) < 200 and re.search(r"copyright \d{4}", line, re.I):
+                mit.setdefault(" ".join(line.split()), []).extend(names)
+    if mit:
+        without = mit.pop("", None)
+        credits = [f"{', '.join(dict.fromkeys(names))}: {line}" for line, names in mit.items()]
+        if without:
+            credits.append(f"Without a copyright line: {', '.join(dict.fromkeys(without))}")
+        usual = "\n\n".join([*credits, *paragraphs(MIT)[2:]])
+        pages["MIT"] = {usual: [], **pages["MIT"]}
+    if "Apache-2.0" in pages:
+        terms: dict[str, tuple[str, list[str]]] = {}
+        for text, names in pages["Apache-2.0"].items():
+            # What follows the terms is how to apply the license; a real copyright line there would keep it apart.
+            end = text.partition("END OF TERMS AND CONDITIONS")[2]
+            own = re.findall(r"^\s*Copyright (?!\[yyyy\]).*$", end, re.M)
+            key = plain(text.partition("END OF TERMS AND CONDITIONS")[0] + "".join(own))
+            terms.setdefault(key, (text, []))[1].extend(names)
+        pages["Apache-2.0"] = dict(terms.values())
+    result, seen = [], set()
+    for kind in [*PREFERRED, "NOTICES"]:
+        for text, names in pages.get(kind, {}).items():
+            if text in seen:
+                continue
+            seen.add(text)
+            result.append({"title": TITLES.get(kind, "Other notices"), "packages": ", ".join(dict.fromkeys(names)), "text": text})
+    return result
 
 
 MIT = """MIT License
@@ -186,4 +242,5 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."""
 
-main()
+if __name__ == "__main__":
+    main()

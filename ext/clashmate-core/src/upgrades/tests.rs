@@ -1247,13 +1247,23 @@ fn delete_all_leaves_no_player_data_in_the_files() {
 }
 
 #[test]
-fn every_license_has_its_texts() {
-    let list: Vec<Value> = serde_json::from_str(&Licenses::list()).unwrap();
-    assert!(list.iter().any(|l| l["id"] == "MIT") && list.iter().any(|l| l["id"] == "Apache-2.0"));
-    for id in list.iter().map(|l| l["id"].as_str().unwrap()).chain(["lucide", "geist"]) {
-        let texts: Vec<Value> = serde_json::from_str(&Licenses::texts(id.into())).unwrap();
-        assert!(!texts.is_empty(), "{id}");
-        assert!(texts.iter().all(|t| !t["packages"].as_str().unwrap().is_empty() && t["text"].as_str().unwrap().len() > 100));
+fn every_license_has_its_text_once() {
+    let texts = |id: &str| -> Vec<Value> { serde_json::from_str(&Licenses::texts(id.into())).unwrap() };
+    for id in ["libraries", "lucide", "geist", "shadcn-nsh"] {
+        assert!(!texts(id).is_empty(), "{id}");
+        assert!(texts(id).iter().all(|t| t["text"].as_str().unwrap().len() > 100), "{id}");
+    }
+    let all = texts("libraries");
+    for title in ["MIT License", "Apache License 2.0", "BSD 3-Clause License"] {
+        assert!(all.iter().any(|t| t["title"] == title), "{title}");
+    }
+    // The usual MIT License names everyone who uses it; what others add to it stands below, each with its packages.
+    assert!(all[0]["text"].as_str().unwrap().contains("Rust standard library: Copyright (c) The Rust Project Developers"));
+    assert!(all[1..].iter().all(|t| !t["packages"].as_str().unwrap().is_empty()));
+    assert_eq!(all.iter().filter(|t| t["title"] == "Apache License 2.0").count(), 1);
+    // What names copied code stays.
+    for package in ["escape-simd", "quickjs-jit-stdlib"] {
+        assert!(all.iter().any(|t| t["title"] == "Other notices" && t["packages"].as_str().unwrap().contains(package)), "{package}");
     }
     assert_eq!(Licenses::texts("?".into()), "[]");
 }

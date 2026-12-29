@@ -521,8 +521,9 @@ test("settings keep the appearance, retry the game data and show every license",
   await again.press("Lucide icons");
   await again.waitUntil(() => again.texts().some((t) => t.includes("Lucide Icons and Contributors")));
   await again.back();
-  await again.press("ISC License");
-  await again.waitUntil(() => again.texts().some((t) => t.startsWith("Permission to use, copy, modify")));
+  await again.press("Libraries");
+  await again.waitFor("MIT License");
+  await again.waitUntil(() => again.texts().some((t) => t.includes("Copyright (c) 2015 Andrew Gallant")));
   await again.back();
   await again.back();
   await again.waitFor("Appearance");
