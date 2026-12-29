@@ -23,6 +23,30 @@ test("counts the builders of an import with huts, and asks nothing", async () =>
   expect(app.shows("How many Home Village builders?")).toBe(false);
 });
 
+test("a single builder is free or busy, not all of them", async () => {
+  await save({ tag: "#P0Y8", buildings: [{ data: 1000001, lvl: 14 }, { data: 1000015, lvl: 1 }] });
+  const app = await open("../App.tsx", { ...android, network: offline });
+  await app.waitFor("Your builder is free");
+  await save({ tag: "#P0Y8", timestamp: now() + 1, buildings: [{ data: 1000001, lvl: 14 }, { data: 1000015, lvl: 1 }, { data: 1000008, lvl: 3, timer: 7200 }] });
+  const again = await open("../App.tsx", { ...android, network: offline });
+  await again.waitFor("Your builder is busy");
+});
+
+test("each tab of Upgrades says what its levels still cost, without what runs", async () => {
+  await save({
+    tag: "#P0Y8",
+    buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3, timer: 7200 }, { data: 1000008, lvl: 2 }, { data: 1000010, lvl: 1, cnt: 20 }],
+  });
+  const app = await open("../App.tsx", { ...android, network: offline });
+  await app.press("Upgrades");
+  // Level 3 and 4 of the second cannon; the first one is on its way to 4.
+  await app.waitFor("Still needed");
+  expect(JSON.stringify(app.accessibility())).toContain("Still needed: 700 gold");
+  await app.press("Walls");
+  await app.waitFor("5,000");
+  expect(JSON.stringify(app.accessibility())).toContain("Still needed: 5,000 gold");
+});
+
 test("reviews, saves and shows an import with its hall, locks and timers", async () => {
   await save(OTHER);
   const text = JSON.stringify({
@@ -429,6 +453,14 @@ test("History shows the levels gained since the first import, and a finger on th
   await app.press("label:History");
   await app.waitFor("levels so far. Your next import starts the line.");
   expect(app.shows("14")).toBe(true);
+
+  // Another import without a new level says so, and draws no line.
+  await app.press("label:Back");
+  await save(copy(30, 13, 1));
+  await app.press("label:History");
+  await app.waitFor("14");
+  expect(app.texts().some((t) => /^levels so far\. Nothing gained since \d+ \w{3}( \d{4})?\.$/.test(t))).toBe(true);
+  expect(app.layout("id:levels-line")).toBeNull();
 
   await app.press("label:Back");
   await save(copy(20, 14, 1));
