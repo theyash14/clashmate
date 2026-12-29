@@ -21,6 +21,8 @@ import { UpdateButton, UpdateSheet } from "./UpdateSheet";
 const FIRST_TIMERS = 4;
 /** Room that a page gets below its end while a part of the progress opens or closes: more than either ever takes. */
 const ROOM = 2000;
+/** How long the page glides to what opened, or to its new end, in milliseconds. */
+const GLIDE = 240;
 const seconds = () => Math.floor(Date.now() / 1000);
 
 /** Builders, timers, progress and official stats of one village. */
@@ -44,10 +46,14 @@ export function OverviewScreen(props: {
   const shownVillage = computed(() => `${village()?.tag} ${builderBase()}`);
   const picked = computed(() => (picking().of === shownVillage() ? picking().id : null));
   const room = signal(0);
+  let top: ViewRef | undefined;
   let progress: ViewRef | undefined;
   let end: ViewRef | undefined;
   let settling: ReturnType<typeof setTimeout> | undefined;
-  cleanup(() => clearTimeout(settling));
+  cleanup(() => {
+    clearTimeout(settling);
+    stop();
+  });
   /** Shows what a part opens above the bar. A page that gets too short for where it stands glides to its new end: without the room it would jump. */
   const pick = async (id: Picked) => {
     clearTimeout(settling);
@@ -56,17 +62,36 @@ export function OverviewScreen(props: {
       room.set(ROOM);
       picking.set({ of: shownVillage(), id });
     });
-    const [last, page] = await Promise.all([end?.measure(), scroll?.measure()]);
-    if (!last || !page) return;
-    const animated = !reduceMotion();
-    if (last.pagePosition.y + last.bounds.size.height < page.pagePosition.y + page.bounds.size.height) end?.reveal({ vertical: "end", animated });
-    else if (id) progress?.reveal({ vertical: "nearest", animated });
+    stop();
+    const [last, page, first, shown] = await Promise.all([end?.measure(), scroll?.measure(), top?.measure(), progress?.measure()]);
+    if (!last || !page || !first || !shown || picked() !== id) return;
+    const below = (m: typeof last) => m.pagePosition.y + m.bounds.size.height - page.pagePosition.y - page.bounds.size.height;
+    const from = page.pagePosition.y - first.pagePosition.y;
+    // Only the room that it needs, so that nobody can scroll into the empty rest.
+    const missing = Math.max(0, -below(last));
+    room.set(missing);
+    const by = missing ? -missing : id ? Math.max(0, Math.min(below(shown), shown.pagePosition.y - page.pagePosition.y)) : 0;
+    if (!by) return;
+    closing = by < 0;
+    // By hand: after a fling, Android's own animated scroll (`reveal` or `scrollTo`) runs far past its goal.
+    const start = performance.now();
+    const step = () => {
+      const part = reduceMotion() ? 1 : Math.min(1, (performance.now() - start) / GLIDE);
+      scroll?.scrollTo({ y: from + by * (1 - (1 - part) ** 3), animated: false });
+      if (part < 1) gliding = requestAnimationFrame(step);
+    };
+    step();
   };
   const sheet = createSheet(() => (data()?.categories ?? []).flatMap((c) => c.next), { builderBase, onImport: () => props.onImport() });
   let scroll: ScrollRef | undefined;
+  /** The frame that moves the page on. A finger stops it, unless the page is getting shorter: it would jump then. */
+  let gliding = 0;
+  let closing = false;
+  const stop = () => cancelAnimationFrame(gliding);
   // The other village starts at its top.
   effect(() => {
     builderBase();
+    stop();
     scroll?.scrollTo({ y: 0, animated: false });
   });
 
@@ -99,7 +124,7 @@ export function OverviewScreen(props: {
   const hallName = computed(() => (data()?.hall ? `${builderBase() ? "Builder" : "Town"} Hall ${data()?.hall}` : ""));
 
   return (
-    <View style={{ flex: 1, paddingTop: safeArea().top }}>
+    <View onTouchStartCapture={() => closing || stop()} style={{ flex: 1, paddingTop: safeArea().top }}>
       <View style={{ minHeight: 64, flexDirection: "row", alignItems: "center", paddingHorizontal: pageGutter(1040) - 12 }}>
         <View
           role="button"
@@ -135,6 +160,7 @@ export function OverviewScreen(props: {
           pullValue={pull}
           refreshIndicator={{ height: PULL }}
         >
+          <View ref={(node) => (top = node)} style={{ position: "absolute", top: 0, left: 0, width: 1, height: 1 }} />
           <If when={village()} else={<Welcome onImport={props.onImport} />}>
             <Outdated now={now()} />
             <If when={hasBuilderBase()}>
