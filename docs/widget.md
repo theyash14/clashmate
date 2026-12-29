@@ -4,7 +4,7 @@ One widget, "Timers". It starts at 4 × 2 cells, can shrink to one row or get wi
 
 | Size | Shows |
 |---|---|
-| 4 × 2 | The builders, and the three timers that end next, a line each |
+| 4 × 2 | The builders, and the timers that end next, a line each: three timers, or four where the cells are higher |
 | 4 × 2 without timers | The builders, and the three shortest upgrades a builder could start, with how long they take |
 | 4 × 1 | The timer that ends next and how many Home Village builders are free; without timers only the builders |
 

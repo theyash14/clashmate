@@ -86,7 +86,7 @@ final class Draw {
         if (width < WIDE) return narrow(width);
         float room = height - HEADER - BOTTOM;
         // The picture or the text, whichever is higher; the list is one button, so together never less than a finger needs.
-        float row = Math.max(36, 14 + 20 * text);
+        float row = Math.max(42, 14 + 20 * text);
         if (room < Math.max(48, row)) return plan.timers.length == 0 ? builders(R.layout.widget_line, width) : line(width, height);
         RemoteViews views = builders(R.layout.widget_wide, width);
         views.removeAllViews(R.id.rows);
