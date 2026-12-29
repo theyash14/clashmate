@@ -52,7 +52,7 @@ in the background, push notifications, a planner, a paid version, iOS.
 - **Timers** end at the export's time plus their seconds. Only the end is stored, in UTC.
 - **Reminders** are opt-in, and there is at most one for each deadline. Permission is asked when a reminder is turned on.
   They come at the exact time; there is no setting for that.
-- **The widget** shows the open profile's builders and timers, or the shortest upgrades when none runs, and saves nothing. Its paste button leads to the same review as
+- **The widget** shows the open profile's builders and timers, in free rows the shortest upgrades, and saves nothing. Its paste button leads to the same review as
   every import; the clipboard is read only with the button's one-use token, never for a link alone.
 - **App updates** come from the newest release on GitHub. The app looks at most once a day and downloads only when the
   player presses Update; Android installs it only with the same key and the player's yes. ClashMate Dev never looks.

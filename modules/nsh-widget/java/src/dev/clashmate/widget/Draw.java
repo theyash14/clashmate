@@ -91,7 +91,8 @@ final class Draw {
         RemoteViews views = builders(R.layout.widget_wide, width);
         views.removeAllViews(R.id.rows);
         views.setOnClickPendingIntent(R.id.rows, opens(TIMERS));
-        int count = plan.timers.length > 0 ? plan.timers.length : plan.next.length;
+        // The rows no timer needs show what a free builder could start.
+        int count = plan.timers.length + (plan.builderFree(now) ? plan.next.length : 0);
         if (count == 0) {
             RemoteViews none = new RemoteViews(ctx.getPackageName(), R.layout.widget_none);
             if (room < 60 * text) none.setViewVisibility(R.id.none_text, View.GONE);
@@ -99,12 +100,12 @@ final class Draw {
             return views;
         }
         // Closer together only when that shows more; otherwise a little higher, with what is left over below.
-        int rows = Math.min((int) (room / row), Math.max(count, (int) (room / (row + 8))));
+        int rows = Math.min((int) (room / row), Math.max(plan.timers.length > 0 ? plan.timers.length : count, (int) (room / (row + 8))));
         for (int i = 0; i < rows; i++) {
             RemoteViews line = new RemoteViews(ctx.getPackageName(), i < count ? R.layout.widget_row : R.layout.widget_space);
             if (i < count) {
-                if (plan.timers.length > 0) timer(line, plan.timers[i]);
-                else upgrade(line, plan.next[i]);
+                if (i < plan.timers.length) timer(line, plan.timers[i]);
+                else upgrade(line, plan.next[i - plan.timers.length]);
                 // At most a third of the row, so that the name has room.
                 size(line, Math.min(16 * text, (width - 36) / 3 / TIME));
             }
@@ -151,7 +152,7 @@ final class Draw {
         int total = plan.builders;
         int busy = plan.busy(now);
         views.setTextViewText(R.id.builders_title, free());
-        boolean free = total == 0 ? busy == 0 : busy < total;
+        boolean free = plan.builderFree(now);
         views.setImageViewResource(R.id.hammer, free ? R.drawable.widget_hammer_free : R.drawable.widget_hammer_busy);
         views.removeAllViews(R.id.marks);
         // Beside the icons and gaps, the title takes about 9dp for each letter of its size.

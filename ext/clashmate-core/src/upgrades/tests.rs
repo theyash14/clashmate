@@ -848,9 +848,13 @@ fn the_widget_knows_ahead_when_builders_are_free() {
     assert_eq!(super::Overview::set_builders(dir.d(), 5), "");
     let plan = widget();
     assert_eq!((&plan["builders"]["total"], busy(&plan)), (&json!(5), vec![(end(1), 1), (end(4), 1)]));
-    assert_eq!(plan["next"], json!([]));
+    // What a free builder could start is there too, but not again the upgrade that is done.
+    let titles = |plan: &Value| -> Vec<String> {
+        plan["next"].as_array().unwrap().iter().map(|t| t["title"].as_str().unwrap().to_owned()).collect()
+    };
+    assert_eq!(titles(&plan), ["Town Hall"]);
 
-    // Without a timer, what a builder could start: each item once, and nothing of the Laboratory.
+    // Without a timer: each item once, and nothing of the Laboratory.
     let mut idle = export(json!({
         "buildings": [{ "data": 1000001, "lvl": 14 }, { "data": 1000008, "lvl": 3 }, { "data": 1000008, "lvl": 1 }],
         "units": [{ "data": 4000000, "lvl": 1 }],
@@ -858,8 +862,7 @@ fn the_widget_knows_ahead_when_builders_are_free() {
     idle["timestamp"] = json!(db::now());
     dir.import(&idle);
     let plan = widget();
-    let titles: Vec<_> = plan["next"].as_array().unwrap().iter().map(|t| t["title"].as_str().unwrap()).collect();
-    assert_eq!((&plan["timers"], titles), (&json!([]), vec!["Cannon", "Town Hall"]));
+    assert_eq!((&plan["timers"], titles(&plan)), (&json!([]), vec!["Cannon".into(), "Town Hall".into()]));
     let next = &plan["next"][0];
     assert_eq!((&next["title"], &next["from"], &next["to"], next["seconds"].is_i64()), (&json!("Cannon"), &json!(1), &json!(2), true));
 

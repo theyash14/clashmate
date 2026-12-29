@@ -66,7 +66,7 @@ final class Plan {
 
     /** In the order they end. */
     final Timer[] timers;
-    /** The shortest first; empty while there is a timer. */
+    /** The shortest first. */
     final Upgrade[] next;
     /** 0 when it is not known. */
     final int builders;
@@ -108,6 +108,10 @@ final class Plan {
     int busy(long now) {
         for (int i = 0; i < busyUntil.length; i++) if (now < busyUntil[i]) return busyCount[i];
         return 0;
+    }
+
+    boolean builderFree(long now) {
+        return builders == 0 ? busy(now) == 0 : busy(now) < builders;
     }
 
     /** When the next timer ends; {@code Long.MAX_VALUE} without one. */

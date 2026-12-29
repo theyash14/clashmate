@@ -10,7 +10,7 @@ use super::{CostLeft, Progress, Queue, Row, Timer, Village, ends_at, queue, reso
 use crate::reminders::uses_builder;
 
 const DAY: i64 = 86_400;
-/// How many upgrades the Overview names for a category, and the widget while nothing runs.
+/// How many upgrades the Overview names for a category, and the widget at most.
 const NEXT: usize = 3;
 
 /// Each Builder's Hut is a builder. One more is B.O.B, who comes to a hut of his own once B.O.B Control in the Builder
@@ -71,7 +71,7 @@ pub struct WidgetPlan {
     builders: WidgetBuilders,
     /// Of both villages, in the order they end, so that the finished ones are always first.
     timers: Vec<WidgetTimer>,
-    /// What a builder of the Home Village could start, the shortest first; empty while there is a timer.
+    /// What a builder of the Home Village could start, the shortest first. For the rows no timer needs, while one is free.
     next: Vec<WidgetUpgrade>,
 }
 
@@ -202,8 +202,8 @@ impl Village {
             art: t.art,
         });
         let timers: Vec<_> = timers.collect();
-        let upgrades = if timers.is_empty() { self.upgrades(false, now_ms) } else { Vec::new() };
-        let next = self.shortest(upgrades.iter().filter(|r| r.uses_builder)).map(|r| WidgetUpgrade {
+        let upgrades = self.upgrades(false, now_ms);
+        let next = self.shortest(upgrades.iter().filter(|r| r.uses_builder && !self.done(r, now_ms))).map(|r| WidgetUpgrade {
             title: self.items[r.item].name.clone(),
             from: r.level,
             to: r.next,
@@ -211,6 +211,13 @@ impl Village {
             art: r.art.clone(),
         });
         Ok(WidgetPlan { builders, next: next.collect(), timers })
+    }
+
+    /// Whether timers that are over were this upgrade of all copies the row stands for: the export still has the old level.
+    fn done(&self, row: &Row, now_ms: i64) -> bool {
+        let item = &self.items[row.item];
+        let over = self.timers.iter().filter(|t| t.ends_ms <= now_ms && (t.item == Some(item.id) || t.data_id == Some(item.data_id)));
+        over.filter(|t| t.target().is_some() && t.target() == row.next).count() as i64 >= row.copies
     }
 
     /// The upgrades that could start now or after the one before them, the shortest first.
