@@ -7,8 +7,8 @@ import { Outdated, plural, QueueStrip } from "./BuilderStrip";
 import { catalogPhase, syncCatalog } from "./catalog";
 import { CollapsingHeader, createCollapse } from "./CollapsingHeader";
 import { Action, Bar, IconButton, MoreMenu, Note, VillageSwitch } from "./controls";
-import { artUrl, listUpgrades, TABS, village, type Queue, type Section, type Tab, type Upgrade } from "./data";
-import { prefetchArtwork } from "./Icon";
+import { amount, artUrl, listUpgrades, TABS, village, type CostLeft, type Queue, type Section, type Tab, type Upgrade } from "./data";
+import { prefetchArtwork, ResourceIcon } from "./Icon";
 import { createSheet } from "./sheet";
 import { createFade } from "./motion";
 import { colors, radius, ripple, SLIDE, sliding, tabColor, type } from "./theme";
@@ -92,13 +92,14 @@ export function UpgradesScreen(props: {
   const summary = computed(() => {
     const { walls, progress } = page();
     if (part()) return null;
-    if (walls) return { percent: Math.floor((walls.maxed / walls.total) * 100), title: `${walls.maxed} of ${walls.total} walls maxed`, detail: null };
+    if (walls) return { percent: Math.floor((walls.maxed / walls.total) * 100), title: `${walls.maxed} of ${walls.total} walls maxed`, detail: null, costs: walls.costs };
     if (!progress) return null;
-    const { percent, left, days, worker } = progress;
+    const { percent, left, days, worker, costs } = progress;
     return {
       percent,
       title: left ? `${plural(left, "level")} left` : "All at the maximum",
       detail: days && `${plural(days, "day")} of ${worker === "Builder" ? "builder" : worker} time`,
+      costs,
     };
   });
   const arranging = signal(false);
@@ -271,7 +272,7 @@ export function UpgradesScreen(props: {
             <View style={{ gap: 12, paddingBottom: 8 }}>
               <Outdated now={now()} />
               <If when={summary()}>
-                {(of) => <Summary percent={of().percent} title={of().title} detail={of().detail || null} color={tabColor(tab())} />}
+                {(of) => <Summary percent={of().percent} title={of().title} detail={of().detail || null} costs={of().costs} color={tabColor(tab())} />}
               </If>
               <If when={village()?.catalogReady && unresolved().length}>
                 {(n) => (
@@ -413,12 +414,12 @@ function Parts(props: { of: Section[]; picked: Section | null; onPick: (part: Se
   );
 }
 
-/** How far the tab is: a large percentage, what is left, and a bar. */
-function Summary(props: { percent: number; title: string; detail: string | null; color: string }) {
+/** How far the tab is: a large percentage, what is left, a bar, and what that still costs. */
+function Summary(props: { percent: number; title: string; detail: string | null; costs: CostLeft[]; color: string }) {
   return (
     <View
       accessible
-      accessibilityLabel={[`${props.percent}%`, props.title, props.detail].filter(Boolean).join(", ")}
+      accessibilityLabel={[`${props.percent}%`, props.title, props.detail, props.costs.length && `Still needed: ${props.costs.map((c) => `${amount(c.amount)} ${c.name.toLowerCase()}`).join(", ")}`].filter(Boolean).join(", ")}
       style={{ gap: 12, paddingVertical: 8 }}
     >
       <View style={{ flexDirection: "row", flexWrap: largeText() ? "wrap" : "nowrap", alignItems: "center", columnGap: 16 }}>
@@ -433,6 +434,19 @@ function Summary(props: { percent: number; title: string; detail: string | null;
         </View>
       </View>
       <Bar percent={props.percent} color={props.color} height={8} moves />
+      <If when={props.costs.length}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 16, rowGap: 4 }}>
+          <Text style={[type.bodySmall, { color: colors().textMedium }]}>Still needed</Text>
+          <Each of={props.costs} key={(c) => c.name}>
+            {(c) => (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <ResourceIcon url={c().art && artUrl(c().art!)} size={20} name={c().name} />
+                <Text style={[type.numeralBody, { color: colors().textHigh }]}>{amount(c().amount)}</Text>
+              </View>
+            )}
+          </Each>
+        </View>
+      </If>
     </View>
   );
 }

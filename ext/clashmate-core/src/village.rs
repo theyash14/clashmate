@@ -228,6 +228,16 @@ struct Progress {
     days: Option<i64>,
     /// Whose time that is.
     worker: Option<&'static str>,
+    costs: Vec<CostLeft>,
+}
+
+/// What the levels up to the hall's maximum still cost of one resource, without those that run and are paid.
+#[derive(Serialize)]
+struct CostLeft {
+    /// "Builder gold".
+    name: String,
+    amount: i64,
+    art: Option<String>,
 }
 
 /// A queue that holds one upgrade: `null` while it is free.
@@ -240,6 +250,7 @@ struct Strip {
 struct Walls {
     maxed: i64,
     total: i64,
+    costs: Vec<CostLeft>,
 }
 
 /// The Heroes screen of one village.
@@ -911,6 +922,7 @@ impl Village {
         let walls = (search.is_empty() && tab == "walls" && !rows.is_empty()).then(|| Walls {
             maxed: rows.iter().filter(|r| r.state == State::Max).map(|r| r.copies).sum(),
             total: rows.iter().map(|r| r.copies).sum(),
+            costs: self.costs_left(rows.iter().map(|r| r.item).collect(), builder, now_ms),
         });
         let army = search.is_empty() && tab == "army";
         let pets = army && rows.iter().any(|r| r.section == "pets");
@@ -930,7 +942,7 @@ impl Village {
             lab: army.then(|| strip(if builder { Queue::StarLaboratory } else { Queue::Laboratory })),
             pets: pets.then(|| strip(Queue::PetHouse)),
             walls,
-            progress: search.is_empty().then(|| self.progress(tab, builder)).flatten(),
+            progress: search.is_empty().then(|| self.progress(tab, builder, now_ms)).flatten(),
         }
     }
 

@@ -1,12 +1,12 @@
 //! The Overview screen of one village: the rules of ClashMate's `OverviewViewModel` and
 //! `BuilderOccupancy`. Official stats come from the newest snapshot.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 
-use super::{Progress, Queue, Timer, Village, ends_at, queue, seconds, tab, worker};
+use super::{CostLeft, Progress, Queue, Timer, Village, ends_at, queue, resource_key, resource_name, seconds, tab, worker};
 use crate::reminders::uses_builder;
 
 const DAY: i64 = 86_400;
@@ -314,7 +314,7 @@ impl Village {
     }
 
     /// How far a tab of the Upgrades screen is; walls have a count of their own.
-    pub(super) fn progress(&self, tab: &str, builder: bool) -> Option<Progress> {
+    pub(super) fn progress(&self, tab: &str, builder: bool, now_ms: i64) -> Option<Progress> {
         let of = self.total(tab, builder, self.halls[usize::from(builder)].or(self.hall(builder)))?;
         let days = days(of.seconds);
         let kind = if tab == "army" { "troop" } else { "building" };
@@ -323,7 +323,39 @@ impl Village {
             left: of.maximum - of.current,
             days,
             worker: days.and_then(|_| worker(kind, builder)),
+            costs: self.costs_left(of.items.into_iter().collect(), builder, now_ms),
         })
+    }
+
+    /// What the levels of these items still cost, the most used resource first.
+    pub(super) fn costs_left(&self, items: BTreeSet<usize>, builder: bool, now_ms: i64) -> Vec<CostLeft> {
+        const ORDER: [&str; 5] = ["gold", "elixir", "dark_elixir", "builder_gold", "builder_elixir"];
+        let hall = self.halls[usize::from(builder)].or(self.hall(builder));
+        let running = self.running(now_ms);
+        let mut sums = [0; ORDER.len()];
+        for at in items {
+            let item = &self.items[at];
+            let Some(cap) = self.hall_max(item, hall) else { continue };
+            // An upgrade is paid when it starts, also one that finished after the export.
+            let over = self.timers.iter().filter(|t| t.ends_ms <= now_ms && t.item == Some(item.id));
+            let paid: Vec<i64> = running
+                .get(&at)
+                .into_iter()
+                .flatten()
+                .copied()
+                .chain(over)
+                .map(|t| t.target.unwrap_or(item.level + 1))
+                .collect();
+            for level in self.levels(item).iter().filter(|l| l.level > item.level && l.level <= cap) {
+                let (Some(cost), Some(resource)) = (level.cost, &level.resource) else { continue };
+                let copies = item.count - paid.iter().filter(|&&to| to == level.level).count() as i64;
+                if let Some(n) = ORDER.iter().position(|key| *key == resource_key(resource, builder)) {
+                    sums[n] += cost * copies.max(0);
+                }
+            }
+        }
+        let costs = ORDER.iter().zip(sums).filter(|(_, amount)| *amount > 0);
+        costs.map(|(key, amount)| CostLeft { name: resource_name(key), amount, art: self.resources.get(*key).cloned() }).collect()
     }
 
     /// The levels of a category; the army is what the Laboratory upgrades.

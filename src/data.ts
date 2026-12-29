@@ -73,9 +73,15 @@ export interface UpgradePage {
   /** The Pet House, on the Army tab of a village with pets. */
   pets: Queue | null;
   /** On the Walls tab: all of them, whatever the filter shows. */
-  walls: { maxed: number; total: number } | null;
+  walls: { maxed: number; total: number; costs: CostLeft[] } | null;
   /** How far the tab is, whatever the filter shows: the levels left and the days they take. `null` for walls. */
-  progress: { percent: number; left: number; days: number | null; worker: Worker | null } | null;
+  progress: { percent: number; left: number; days: number | null; worker: Worker | null; costs: CostLeft[] } | null;
+}
+/** What the levels left still cost of one resource, without the upgrades that run. */
+export interface CostLeft {
+  name: string;
+  amount: number;
+  art: string | null;
 }
 export interface Queue {
   timer: Timer | null;
@@ -374,7 +380,8 @@ export const figureUrl = (path: string) => artUrl(path.replace(/^((?:heroes|troo
 export function amount(n: number): string {
   if (n < 100_000) return String(n).replace(/\B(?=(\d{3})+$)/g, ",");
   if (n < 1_000_000) return `${Math.floor(n / 100) / 10}K`;
-  return `${(n / 1_000_000).toFixed(1).replace(".0", "")}M`;
+  if (n < 999_950_000) return `${(n / 1_000_000).toFixed(1).replace(".0", "")}M`;
+  return `${(n / 1_000_000_000).toFixed(2).replace(/\.?0+$/, "")}B`;
 }
 
 /** Seconds as "14d 12h", "5h 30m" or "45m". */
