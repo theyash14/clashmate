@@ -44,7 +44,7 @@ export function createSheet(rows: () => Upgrade[], page: { builderBase: () => bo
         starting={starting()}
         builders={builders()}
         onClose={() => shown.set(false)}
-        onStarting={() => smoothly(() => starting.set(true))}
+        onStarting={() => smoothly(() => starting.set(true), false)}
         onStart={(u, left, remind) => {
           shown.set(false);
           started(u, left, remind);

@@ -139,7 +139,7 @@ function Start(props: {
   const chosen = signal<Upgrade | null>(null);
   const choices = computed(() => timerChoices(props.builderBase));
   return (
-    <PanelContent>
+    <PanelContent of={chosen()?.id}>
       <If
         when={chosen()}
         else={
@@ -152,7 +152,7 @@ function Start(props: {
               <Each of={choices()} key={(u) => u.id}>
               {(u, i) => (
                   <View style={divider(i() > 0)}>
-                    <Choice item={u()} onPick={() => smoothly(() => chosen.set(u()))} />
+                    <Choice item={u()} onPick={() => smoothly(() => chosen.set(u()), false)} />
                   </View>
                 )}
               </Each>
@@ -165,7 +165,7 @@ function Start(props: {
             item={item()}
             builders={props.builders}
             now={props.now}
-            onChange={() => smoothly(() => chosen.set(null))}
+            onChange={() => smoothly(() => chosen.set(null), false)}
             onStart={(seconds, remind) => {
               props.onStart(item(), seconds, remind);
               props.onClose();

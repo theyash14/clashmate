@@ -1,4 +1,4 @@
-import { computed, Text, View } from "nsh";
+import { computed, signal, Text, View } from "nsh";
 import { Info, Lock, Timer } from "nsh-icon-lucide";
 import { Action, Note } from "./controls";
 import { amount, duration, spokenDuration, levelsAfter, type Level, type Overview, type Timer as RunningTimer, type Upgrade } from "./data";
@@ -22,11 +22,13 @@ export function UpgradeSheet(props: {
   onImport: () => void;
   onRemove: (item: Upgrade) => void;
 }) {
+  /** Counts the changes to "Start timer", which the content fades in after. */
+  const turned = signal(0);
   return (
     <Panel open={props.open} label={props.item?.name ?? "Upgrade"} onClose={props.onClose}>
       <If when={props.item}>
         {(item) => (
-          <PanelContent>
+          <PanelContent of={turned()}>
             <If when={props.starting}>
               <StartTime
                 item={item()}
@@ -40,7 +42,10 @@ export function UpgradeSheet(props: {
               <TimerDetails timer={running(item())} now={props.now} onRemove={() => props.onRemove(item())} />
             </If>
             <If when={!props.starting && item().endsAt === null}>
-              <Details item={item()} onStart={props.onStarting} />
+              <Details item={item()} onStart={() => {
+                turned.update((n) => n + 1);
+                props.onStarting();
+              }} />
             </If>
           </PanelContent>
         )}

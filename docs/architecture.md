@@ -72,7 +72,7 @@ Motion is short and says something, mostly in 150 to 250 ms (`motion.ts`, and th
 - Buttons and cards give way under the finger. Rows of a list have only Android's ripple.
 - After an import the picture and level of the greatest upgrade change from the old to the new, then the bar grows. All of it
   takes under a second and holds up no press.
-- A sheet that changes what it shows slides to its new height, and is never empty meanwhile (`smoothly`).
+- A sheet that changes what it shows slides to its new height, and shows the new content from the first frame (`smoothly`, `PanelContent`).
 - A timer that ends while its page is open turns green in its place, then moves to the ready ones.
 - The ring draws itself in for each village (`GlassRing.tsx`), and the line of History when its page opens.
 
