@@ -1,9 +1,10 @@
-import { computed, effect, signal, Image, List, safeArea, Text, View, type ListRef, type Signal } from "nsh";
+import { computed, effect, signal, Image, List, safeArea, Text, View, type ListRef } from "nsh";
 import { Bell, ChevronRight, ClipboardPaste, Crown, Info, SlidersHorizontal } from "nsh-icon-lucide";
-import { arrangement, FilterSheet, untouched, UPGRADE_CHOICES } from "./arrange";
+import { arrangement, FilterSheet, setArrangement, untouched, UPGRADE_CHOICES } from "./arrange";
 import { plural } from "./BuilderStrip";
 import { catalogPhase, syncCatalog } from "./catalog";
 import { amount, artUrl, duration, figureUrl, listHeroes, spokenDuration, type Upgrade, village } from "./data";
+import { hasBuilderBase, inBuilderBase, showBuilderBase } from "./place";
 import { createSheet } from "./sheet";
 import { Bar } from "./ui/Bar";
 import { Action, IconButton, PressRow } from "./ui/Button";
@@ -16,17 +17,15 @@ import { colors, divider, radius, type } from "./ui/theme";
 import { Levels, Ores, Pair, Progress } from "./UpgradeRow";
 
 /** The heroes of one village as cards, two to four in a row, then the Home Village's equipment. */
-export function HeroesScreen(props: { builderBase: Signal<boolean>; onImport: () => void; onReminders: () => void }) {
-  const hasBuilderBase = computed(() => (village()?.builderHall ?? null) !== null);
-  const builderBase = computed(() => props.builderBase() && hasBuilderBase());
-  const data = computed(() => listHeroes(builderBase(), arrangement()));
-  const sheet = createSheet(() => [...data().heroes, ...data().equipment], { builderBase, onImport: () => props.onImport() });
+export function HeroesScreen(props: { onImport: () => void; onReminders: () => void }) {
+  const data = computed(() => listHeroes(inBuilderBase(), arrangement()));
+  const sheet = createSheet(() => [...data().heroes, ...data().equipment], { builderBase: inBuilderBase, onImport: () => props.onImport() });
   const arranging = signal(false);
-  const fade = createFade(() => builderBase());
+  const fade = createFade(() => inBuilderBase());
   let list: ListRef | undefined;
   // The other village starts at its top.
   effect(() => {
-    builderBase();
+    inBuilderBase();
     list?.scrollToOffset({ offset: 0, animated: false });
   });
   const filtered = computed(() => arrangement().show.length < UPGRADE_CHOICES.show.length);
@@ -68,7 +67,7 @@ export function HeroesScreen(props: { builderBase: Signal<boolean>; onImport: ()
         header={
           <View style={{ gap: 8 }}>
             <If when={hasBuilderBase()}>
-              <VillageSwitch builderBase={builderBase()} onChange={(on) => props.builderBase.set(on)} />
+              <VillageSwitch builderBase={inBuilderBase()} onChange={(on) => showBuilderBase(on)} />
             </If>
             <View style={{ opacity: fade }}>
               <Each of={lines()} key={(l) => l.id}>
@@ -108,7 +107,7 @@ export function HeroesScreen(props: { builderBase: Signal<boolean>; onImport: ()
         value={arrangement()}
         choices={UPGRADE_CHOICES}
         onClose={() => arranging.set(false)}
-        onApply={(to) => arrangement.set(to)}
+        onApply={(to) => setArrangement(to)}
       />
     </View>
   );
@@ -206,7 +205,7 @@ function HeroCard(props: { item: Upgrade; now: number; onOpen: () => void }) {
         </View>
         <Text style={[type.titleSmall, { color: colors().textMedium, numberOfLines: largeText() ? 2 : 1 }]}>{props.item.name}</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: 4 }}>
-          <Text style={[type.displaySmall, { fontWeight: 400, color: max() ? colors().textMedium : colors().textHigh }]}>
+          <Text style={[type.displaySmallLight, { color: max() ? colors().textMedium : colors().textHigh }]}>
             {`${props.item.level}`}
           </Text>
           <Text style={[type.numeralSmall, { color: max() ? colors().textMedium : colors().textLow }]}>{beside()}</Text>

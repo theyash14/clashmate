@@ -12,7 +12,7 @@ import { Note } from "./ui/Note";
 import { Panel, PanelContent } from "./ui/Panel";
 import { SwitchRow } from "./ui/Settings";
 import { colors, divider, radius, type } from "./ui/theme";
-import { Progress, progress } from "./UpgradeRow";
+import { progress, Progress } from "./UpgradeRow";
 
 /** What a press on a timer opens: time left, progress, its reminder, and removal of one started here. */
 export function TimerSheet(props: { open: boolean; timer: Timer | null; now: number; onClose: () => void; onRemove: () => void }) {

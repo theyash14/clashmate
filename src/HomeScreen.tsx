@@ -5,7 +5,7 @@ import { loadArtworkAhead } from "./ahead";
 import { village } from "./data";
 import { HeroesScreen } from "./HeroesScreen";
 import { OverviewScreen } from "./OverviewScreen";
-import { builderBase, page, type Page, tab } from "./place";
+import { type Page, page, showPage, showTab } from "./place";
 import { type Failure, officialState, refreshOfficial } from "./player";
 import { TimersScreen } from "./TimersScreen";
 import { railed } from "./ui/layout";
@@ -41,7 +41,7 @@ export function HomeScreen(props: {
   });
   BackHandler.on("press", () => {
     if (!props.top || page() === "overview") return false;
-    page.set("overview");
+    showPage("overview");
     return true;
   });
   return (
@@ -49,23 +49,20 @@ export function HomeScreen(props: {
       <View style={{ flex: 1 }}>
         <PageView id="overview" still={first === "overview"}>
           <OverviewScreen
-            builderBase={builderBase}
             onImport={props.onImport}
             onSettings={props.onSettings}
             onHistory={props.onHistory}
-            onTimers={() => page.set("timers")}
+            onTimers={() => showPage("timers")}
             onDetails={(t) => {
-              if (t === "heroes") return page.set("heroes");
-              tab.set(t);
-              page.set("upgrades");
+              if (t === "heroes") return showPage("heroes");
+              showTab(t);
+              showPage("upgrades");
             }}
           />
         </PageView>
         <If when={upgrades()}>
           <PageView id="upgrades" still={first === "upgrades"}>
             <UpgradesScreen
-              tab={tab}
-              builderBase={builderBase}
               shown={props.top && page() === "upgrades"}
               onImport={props.onImport}
               onReminders={props.onReminders}
@@ -74,17 +71,17 @@ export function HomeScreen(props: {
         </If>
         <If when={heroes()}>
           <PageView id="heroes" still={first === "heroes"}>
-            <HeroesScreen builderBase={builderBase} onImport={props.onImport} onReminders={props.onReminders} />
+            <HeroesScreen onImport={props.onImport} onReminders={props.onReminders} />
           </PageView>
         </If>
         <If when={timers()}>
           <PageView id="timers" still={first === "timers"}>
-            <TimersScreen builderBase={builderBase} onImport={props.onImport} onReminders={props.onReminders} />
+            <TimersScreen onImport={props.onImport} onReminders={props.onReminders} />
           </PageView>
         </If>
         <Snackbar />
       </View>
-      <Navigation of={PAGES} chosen={page()} onChoose={(id) => page.set(id)} />
+      <Navigation of={PAGES} chosen={page()} onChoose={(id) => showPage(id)} />
     </View>
   );
 }

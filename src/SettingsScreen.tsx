@@ -4,7 +4,7 @@ import { ArchiveRestore, ClipboardList, ClipboardPaste, Database, Info, Save, Ti
 import manifest from "../nsh.json";
 import { backupStep, forgetBackup, lastBackup, saveBackup } from "./backup";
 import { catalogPhase, catalogStatus, syncCatalog } from "./catalog";
-import { dataDir, dayTitle, deleteAllProfiles, goldPass, moment, profiles, setTheme, type Theme, theme, village } from "./data";
+import { dataDir, dayTitle, deleteAllProfiles, goldPass, moment, profiles, setTheme, theme, type Theme, village } from "./data";
 import { GoldPassSheet } from "./GoldPassSheet";
 import { ReminderSettings } from "./ReminderSettings";
 import { DeleteDialog } from "./ui/DeleteDialog";

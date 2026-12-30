@@ -130,7 +130,7 @@ export function Pair(props: { left: JSX.Element; right: JSX.Element }) {
 export function Levels(props: { item: Upgrade }) {
   const parts = computed(() => levels(props.item));
   return (
-    <Text style={[type.bodyMedium, { flexShrink: 1, fontVariant: ["tabular-nums"], color: colors().textMedium }]}>
+    <Text style={[type.numeralText, { flexShrink: 1, color: colors().textMedium }]}>
       {parts()[0]}
       <Text style={{ color: colors().textLow }}>{parts()[1] && ` ${parts()[1]}`}</Text>
     </Text>

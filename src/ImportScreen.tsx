@@ -1,8 +1,6 @@
-import { cleanup, Clipboard, computed, createAnimatedValue, effect, lifecycle, reduceMotion, safeArea, Scroll, signal, Text, untracked, View } from "nsh";
-import type { JSX } from "nsh/types";
-import { ArrowLeft, ClipboardList, ClipboardPaste, Info, ShieldCheck, TriangleAlert } from "nsh-icon-lucide";
 import { BuilderStrip, plural } from "./BuilderStrip";
 import { catalogPhase, catalogStatus, syncCatalog } from "./catalog";
+import { createClock } from "./clock";
 import { age, artUrl, discardImport, type Gain, overview, type Review, reviewImport, saveImport, village } from "./data";
 import { RemindersStep } from "./FirstRunScreen";
 import { Fact, Facts, Figure, SheetHead } from "./SheetHead";
@@ -14,8 +12,10 @@ import { SETTLE } from "./ui/motion";
 import { Note } from "./ui/Note";
 import { colors, radius, type } from "./ui/theme";
 import { askPaste, pasteAsked } from "./widget";
+import { cleanup, Clipboard, computed, createAnimatedValue, effect, lifecycle, reduceMotion, safeArea, Scroll, signal, Text, untracked, View } from "nsh";
+import type { JSX } from "nsh/types";
+import { ArrowLeft, ClipboardList, ClipboardPaste, Info, ShieldCheck, TriangleAlert } from "nsh-icon-lucide";
 
-const seconds = () => Math.floor(Date.now() / 1000);
 const saved = signal(false);
 /** The import page shows a saved import: nothing on it is lost when a link leads away. */
 export const importSaved = () => saved();
@@ -43,13 +43,11 @@ export function ImportScreen(props: { first?: boolean; onBack: () => void; onDon
   const error = signal<string | null>(null);
   /** Those before the import was saved, of the same profile. */
   const before = signal<Before | null>(null);
-  const now = signal(seconds());
-  const clock = setInterval(() => now.set(seconds()), 1000);
+  const { now } = createClock();
   let left = false;
   cleanup(() => {
     left = true;
     saved.set(false);
-    clearInterval(clock);
     askPaste(false);
     discardImport();
   });
@@ -345,9 +343,9 @@ function Gains(props: { title: string; of: Gain[]; most: number }) {
 /** "84 → 85", the new one stronger; without `from` it alone. */
 function Step(props: { from: string | null; to: string }) {
   return (
-    <Text style={[type.numeralMedium, { fontWeight: 400, color: colors().textMedium }]}>
+    <Text style={[type.numeralLarge, { color: colors().textMedium }]}>
       {props.from === null ? "" : `${props.from} → `}
-      <Text style={{ fontWeight: 600, color: colors().textHigh }}>{props.to}</Text>
+      <Text style={[type.titleMedium, { color: colors().textHigh }]}>{props.to}</Text>
     </Text>
   );
 }
@@ -437,7 +435,7 @@ function Rolling(props: { from: number; to: number; at: Progress01 }) {
 }
 function Digit(props: { text: string }) {
   return (
-    <Text allowFontScaling={false} style={[type.displaySmall, { fontSize: 60, lineHeight: LINE, height: LINE, fontWeight: 400, color: colors().textHigh }]}>
+    <Text allowFontScaling={false} style={[type.result, { height: LINE, color: colors().textHigh }]}>
       {props.text}
     </Text>
   );

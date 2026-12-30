@@ -2,7 +2,7 @@ import { computed, effect, fontScale, List, safeArea, Scroll, signal, Text, untr
 import { ArrowLeftRight, ChevronRight, ClipboardPaste, Download, History, Info, Trash2 } from "nsh-icon-lucide";
 import { artUrl, compareImport, type Comparison, type Copies, date, dayTitle, deleteImport, history, type HistoryEntry, type LevelHistory, levelHistory, moment, revision, village } from "./data";
 import { LevelsLine } from "./LevelsLine";
-import { builderBase } from "./place";
+import { inBuilderBase } from "./place";
 import { Action, PressRow } from "./ui/Button";
 import { FilterChip } from "./ui/Choice";
 import { DeleteDialog } from "./ui/DeleteDialog";
@@ -30,8 +30,6 @@ type Row = { key: string; day: string; count: number; first: boolean } | { key: 
 export function HistoryScreen(props: { onBack: () => void; onImport: () => void }) {
   const entries = signal<HistoryEntry[] | null>(null);
   const levels = signal<LevelHistory | null>(null);
-  /** The village that the other pages show. */
-  const inBuilderBase = computed(() => builderBase() && (village()?.builderHall ?? null) !== null);
   const failed = signal(false);
   let asked = 0;
   // Read again on each change; only the last answer counts.
@@ -237,10 +235,10 @@ function Finished(props: { entry: HistoryEntry }) {
       <View style={{ flex: 1 }}>
         <Text style={[type.titleSmall, { color: colors().textHigh }]}>{name()}</Text>
         <If when={time()}>
-          {(t) => <Text style={[type.bodySmall, { fontVariant: ["tabular-nums"], color: colors().textMedium }]}>{t()}</Text>}
+          {(t) => <Text style={[type.numeralCaption, { color: colors().textMedium }]}>{t()}</Text>}
         </If>
       </View>
-      <Text style={[type.bodyLarge, { fontVariant: ["tabular-nums"], color: colors().textMedium }]}>
+      <Text style={[type.numeralLarge, { color: colors().textMedium }]}>
         {`${props.entry.from} → `}
         <Text style={[type.numeralMedium, { color: colors().textHigh }]}>{`${props.entry.to}`}</Text>
       </Text>

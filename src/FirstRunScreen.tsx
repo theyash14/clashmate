@@ -57,7 +57,7 @@ function Welcome(props: { onStart: () => void; onRestore: () => void }) {
           </View>
         </If>
         <View style={{ gap: 12 }}>
-          <Text role="header" style={[type.headlineLarge, { fontSize: 40, lineHeight: 48, color: colors().textHigh }]}>ClashMate</Text>
+          <Text role="header" style={[type.welcome, { color: colors().textHigh }]}>ClashMate</Text>
           <Text style={[type.bodyLarge, { color: colors().textMedium }]}>
             Track upgrades, heroes and timers for all your Clash of Clans accounts.
           </Text>
@@ -151,7 +151,7 @@ function Steps(props: { of: [title: string, detail: string][] }) {
       <Each of={props.of} key={(step) => step[0]}>
         {(step, i) => (
           <View accessible accessibilityLabel={`${i() + 1}. ${step()[0]}. ${step()[1]}`} style={{ flexDirection: "row", gap: 16 }}>
-            <Text maxFontSizeMultiplier={1.4} style={[type.displaySmall, { width: 36, fontWeight: 400, color: colors().textHigh }]}>{`${i() + 1}`}</Text>
+            <Text maxFontSizeMultiplier={1.4} style={[type.displaySmallLight, { width: 36, color: colors().textHigh }]}>{`${i() + 1}`}</Text>
             <View style={{ flex: 1, gap: 2, paddingTop: 6 }}>
               <Text style={[type.titleMedium, { color: colors().textHigh }]}>{step()[0]}</Text>
               <Text style={[type.bodyMedium, { color: colors().textMedium }]}>{step()[1]}</Text>

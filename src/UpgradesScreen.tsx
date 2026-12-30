@@ -1,11 +1,12 @@
-import { computed, effect, List, safeArea, Scroll, signal, Text, View, type ListRef, type Signal } from "nsh";
+import { computed, effect, List, safeArea, Scroll, signal, Text, View, type ListRef } from "nsh";
 import { BackHandler } from "nsh/mobile";
 import { Bell, ChevronRight, ClipboardPaste, FlaskConical, Info, PawPrint, Search, SlidersHorizontal, Ticket, X } from "nsh-icon-lucide";
-import { arrangement, FilterSheet, untouched, UPGRADE_CHOICES } from "./arrange";
+import { arrangement, FilterSheet, setArrangement, untouched, UPGRADE_CHOICES } from "./arrange";
 import { Outdated, plural, QueueStrip } from "./BuilderStrip";
 import { catalogPhase, syncCatalog } from "./catalog";
-import { artUrl, type CostLeft, goldPass, listUpgrades, type Queue, type Section, type Tab, TABS, type Upgrade, village } from "./data";
+import { artUrl, type CostLeft, goldPass, listUpgrades, type Queue, type Section, TABS, type Upgrade, village } from "./data";
 import { GoldPassSheet } from "./GoldPassSheet";
+import { hasBuilderBase, inBuilderBase, showBuilderBase, showTab, tab } from "./place";
 import { createSheet } from "./sheet";
 import { Bar } from "./ui/Bar";
 import { Action, IconButton, PressRow } from "./ui/Button";
@@ -50,19 +51,14 @@ interface Item {
 
 /** The Upgrades screen, read from SQLite again on each change. */
 export function UpgradesScreen(props: {
-  tab: Signal<Tab>;
-  builderBase: Signal<boolean>;
   /** `false` while another page shows in its place. */
   shown: boolean;
   onImport: () => void;
   onReminders: () => void;
 }) {
-  const tab = props.tab;
   const searching = signal(false);
   const query = signal("");
-  const hasBuilderBase = computed(() => (village()?.builderHall ?? null) !== null);
-  const builderBase = computed(() => props.builderBase() && hasBuilderBase());
-  const page = computed(() => listUpgrades(builderBase(), tab(), query(), arrangement()));
+  const page = computed(() => listUpgrades(inBuilderBase(), tab(), query(), arrangement()));
   /** The parts of the Army tab, which is long, and the one picked from them; the others hide. */
   const parts = computed(() => {
     const all = tab() === "army" && !query().trim() ? [...new Set(page().rows.map((u) => u.section))] : [];
@@ -118,15 +114,15 @@ export function UpgradesScreen(props: {
     return percent ? `${name}: next upgrades ${percent}% off` : null;
   });
   const collapse = createCollapse();
-  const fade = createFade(() => `${builderBase()} ${tab()} ${part()}`);
-  const sheet = createSheet(rows, { builderBase, onImport: () => props.onImport() });
+  const fade = createFade(() => `${inBuilderBase()} ${tab()} ${part()}`);
+  const sheet = createSheet(rows, { builderBase: inBuilderBase, onImport: () => props.onImport() });
   const now = sheet.now;
 
   let list: ListRef | undefined;
   const toTop = () => list?.scrollToOffset({ offset: 0, animated: false });
   // The other village starts at its top.
   effect(() => {
-    builderBase();
+    inBuilderBase();
     toTop();
   });
   const stopSearching = () => {
@@ -140,7 +136,7 @@ export function UpgradesScreen(props: {
     return true;
   });
 
-  const unresolved = computed(() => village()?.unresolved.filter((u) => u.builder === builderBase()) ?? []);
+  const unresolved = computed(() => village()?.unresolved.filter((u) => u.builder === inBuilderBase()) ?? []);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors().background, paddingTop: safeArea().top }}>
@@ -195,7 +191,7 @@ export function UpgradesScreen(props: {
           folding={
             <If when={hasBuilderBase()}>
               <View style={{ marginHorizontal: pageGutter(720), marginBottom: 4 }}>
-                <VillageSwitch builderBase={builderBase()} onChange={(on) => props.builderBase.set(on)} />
+                <VillageSwitch builderBase={inBuilderBase()} onChange={(on) => showBuilderBase(on)} />
               </View>
             </If>
           }
@@ -206,7 +202,7 @@ export function UpgradesScreen(props: {
             side={pageGutter(720)}
             onChoose={(id) => {
               stopSearching();
-              tab.set(id);
+              showTab(id);
             }}
           />
         </CollapsingHeader>
@@ -246,7 +242,7 @@ export function UpgradesScreen(props: {
                 {(n) => (
                   <Note
                     icon={Info}
-                    text={`${builderBase() ? "Builder Base" : "Home Village"}: ${n() === 1 ? "1 item isn’t" : `${n()} items aren’t`} in the game data, so this page leaves ${n() === 1 ? "it" : "them"} out.`}
+                    text={`${inBuilderBase() ? "Builder Base" : "Home Village"}: ${n() === 1 ? "1 item isn’t" : `${n()} items aren’t`} in the game data, so this page leaves ${n() === 1 ? "it" : "them"} out.`}
                   />
                 )}
               </If>
@@ -264,8 +260,8 @@ export function UpgradesScreen(props: {
                 {(lab) => (
                   <QueueStrip
                     icon={FlaskConical}
-                    name={builderBase() ? "Star Laboratory" : "Laboratory"}
-                    short={builderBase() ? "Star Lab" : "Lab"}
+                    name={inBuilderBase() ? "Star Laboratory" : "Laboratory"}
+                    short={inBuilderBase() ? "Star Lab" : "Lab"}
                     queue={lab()}
                     now={now()}
                   />
@@ -333,7 +329,7 @@ export function UpgradesScreen(props: {
         choices={UPGRADE_CHOICES}
         onClose={() => arranging.set(false)}
         onApply={(to) => {
-          arrangement.set(to);
+          setArrangement(to);
           toTop();
         }}
       />
@@ -374,7 +370,7 @@ function Summary(props: { percent: number; title: string; detail: string | null;
       style={{ gap: 12, paddingVertical: 8 }}
     >
       <View style={{ flexDirection: "row", flexWrap: largeText() ? "wrap" : "nowrap", alignItems: "center", columnGap: 16 }}>
-        <Text maxFontSizeMultiplier={1.3} style={[type.displaySmall, { fontSize: 48, lineHeight: 52, fontWeight: 400, color: colors().textHigh }]}>
+        <Text maxFontSizeMultiplier={1.3} style={[type.summary, { color: colors().textHigh }]}>
           {`${props.percent}%`}
         </Text>
         <View style={{ flexShrink: 1 }}>

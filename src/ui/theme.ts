@@ -31,6 +31,8 @@ export const colors = computed(() => ({
   inverseText: token("inverse-text"),
   inverseAccent: token("inverse-accent"),
   scrim: token("scrim"),
+  /** The fine line inside a part of the glass ring. */
+  shine: token("shine"),
   /** The glass bar: what is laid over the page behind it, thin enough to see the page and dense enough for the icons over anything. */
   glass: token("glass"),
   glassEdge: token("glass-edge"),
@@ -64,11 +66,35 @@ const numeral = (fontSize: number, lineHeight: number) => ({
   fontVariant: ["tabular-nums" as const],
 });
 
+const figures = (fontSize: number, lineHeight: number) => ({
+  ...text(fontSize, lineHeight, 400),
+  fontVariant: ["tabular-nums" as const],
+});
+/** Large and light, for what a page or sheet is about; its figures keep their width. */
+const large = (fontSize: number, lineHeight: number) => ({
+  ...figures(fontSize, lineHeight),
+  letterSpacing: -0.36,
+});
+
 export const type = {
+  /** What an import added up to. */
+  result: large(60, 72),
+  /** How far a tab of Upgrades is. */
+  summary: large(48, 52),
+  /** The levels gained, in the History. */
+  levels: large(44, 54),
+  /** The name of the app, at its first start. */
+  welcome: text(40, 48, 600),
   displaySmall: { ...numeral(36, 44), letterSpacing: -0.36 },
+  /** The level or time of a sheet or card. */
+  displaySmallLight: large(36, 44),
   headlineLarge: text(32, 40, 600),
+  /** The percentage in the ring. */
+  headlineLargeLight: text(32, 40, 400),
   headlineMedium: text(28, 36, 600),
   headlineSmall: text(24, 32, 600),
+  /** A figure with its name below it. */
+  headlineSmallLight: figures(24, 32),
   titleLarge: text(22, 28, 600),
   titleMedium: text(16, 24, 600),
   titleSmall: text(14, 20, 600),
@@ -78,6 +104,10 @@ export const type = {
   labelLarge: text(14, 20, 600),
   labelMedium: text(12, 16, 600),
   numeralMedium: numeral(16, 24),
+  /** A figure in a sentence, or with a stronger one beside it. */
+  numeralLarge: figures(16, 24),
+  numeralText: figures(14, 20),
+  numeralCaption: figures(12, 16),
   numeralBody: numeral(14, 20),
   numeralSmall: numeral(12, 16),
 };

@@ -1,9 +1,11 @@
-import { batch, cleanup, computed, createAnimatedValue, effect, Image, reduceMotion, safeArea, Scroll, signal, Text, View, type ScrollRef, type Signal, type ViewRef } from "nsh";
+import { batch, cleanup, computed, createAnimatedValue, effect, Image, reduceMotion, safeArea, Scroll, signal, Text, View, type ScrollRef, type ViewRef } from "nsh";
 import { ChevronDown, ClipboardPaste, History, Info, Settings as SettingsIcon } from "nsh-icon-lucide";
 import { BuilderStrip, Outdated } from "./BuilderStrip";
 import { catalogPhase, syncCatalog } from "./catalog";
-import { amount, artUrl, boostsEnded, changed, dayTitle, duration, moment, type Overview, overview, type Profile, spokenDuration, type Tab, updated, village } from "./data";
+import { createTimerClock } from "./clock";
+import { amount, artUrl, dayTitle, duration, moment, overview, type Overview, type Profile, spokenDuration, type Tab, updated, village } from "./data";
 import { FocusCard } from "./FocusCard";
+import { hasBuilderBase, inBuilderBase, showBuilderBase } from "./place";
 import { failureText, officialState, refreshOfficial } from "./player";
 import { DeleteProfileDialog, ProfilesSheet } from "./ProfileSheets";
 import { CATEGORIES, type Picked, ProgressChart } from "./ProgressChart";
@@ -25,27 +27,23 @@ const FIRST_TIMERS = 4;
 const ROOM = 2000;
 /** How long the page glides to what opened, or to its new end, in milliseconds. */
 const GLIDE = 240;
-const seconds = () => Math.floor(Date.now() / 1000);
 
 /** Builders, timers, progress and official stats of one village. */
 export function OverviewScreen(props: {
-  builderBase: Signal<boolean>;
   onImport: () => void;
   onSettings: () => void;
   onHistory: () => void;
   onDetails: (page: Tab | "heroes") => void;
   onTimers: () => void;
 }) {
-  const hasBuilderBase = computed(() => (village()?.builderHall ?? null) !== null);
-  const builderBase = computed(() => props.builderBase() && hasBuilderBase());
-  const data = computed(() => overview(builderBase()));
+  const data = computed(() => overview(inBuilderBase()));
   const switching = signal(false);
   const deleting = signal<Profile | null>(null);
   const updating = signal(false);
-  const fade = createFade(() => builderBase());
+  const fade = createFade(() => inBuilderBase());
   /** The part of the progress that shows more; another village starts with none. */
   const picking = signal<{ of: string; id: Picked }>({ of: "", id: null });
-  const shownVillage = computed(() => `${village()?.tag} ${builderBase()}`);
+  const shownVillage = computed(() => `${village()?.tag} ${inBuilderBase()}`);
   const picked = computed(() => (picking().of === shownVillage() ? picking().id : null));
   const room = signal(0);
   let top: ViewRef | undefined;
@@ -84,7 +82,7 @@ export function OverviewScreen(props: {
     };
     step();
   };
-  const sheet = createSheet(() => (data()?.categories ?? []).flatMap((c) => c.next), { builderBase, onImport: () => props.onImport() });
+  const sheet = createSheet(() => (data()?.categories ?? []).flatMap((c) => c.next), { builderBase: inBuilderBase, onImport: () => props.onImport() });
   let scroll: ScrollRef | undefined;
   /** The frame that moves the page on. A finger stops it, unless the page is getting shorter: it would jump then. */
   let gliding = 0;
@@ -92,7 +90,7 @@ export function OverviewScreen(props: {
   const stop = () => cancelAnimationFrame(gliding);
   // The other village starts at its top.
   effect(() => {
-    builderBase();
+    inBuilderBase();
     stop();
     scroll?.scrollTo({ y: 0, animated: false });
   });
@@ -114,16 +112,9 @@ export function OverviewScreen(props: {
     void refreshOfficial(tag).then(() => pulled.set(false));
   };
 
-  const now = signal(seconds());
-  const clock = setInterval(() => {
-    const before = now();
-    now.set(seconds());
-    // A finished timer frees its builder.
-    if (data()?.timers.some((t) => t.endsAt > before && t.endsAt <= now()) || boostsEnded(before, now())) changed();
-  }, 1000);
-  cleanup(() => clearInterval(clock));
+  const { now } = createTimerClock(() => data()?.timers ?? []);
 
-  const hallName = computed(() => (data()?.hall ? `${builderBase() ? "Builder" : "Town"} Hall ${data()?.hall}` : ""));
+  const hallName = computed(() => (data()?.hall ? `${inBuilderBase() ? "Builder" : "Town"} Hall ${data()?.hall}` : ""));
 
   return (
     <View onTouchStartCapture={() => closing || stop()} style={{ flex: 1, paddingTop: safeArea().top }}>
@@ -164,7 +155,7 @@ export function OverviewScreen(props: {
           <If when={village()} else={<Welcome onImport={props.onImport} />}>
             <Outdated now={now()} />
             <If when={hasBuilderBase()}>
-              <VillageSwitch builderBase={builderBase()} onChange={(on) => props.builderBase.set(on)} />
+              <VillageSwitch builderBase={inBuilderBase()} onChange={(on) => showBuilderBase(on)} />
             </If>
             {/* The stats stand under the timers when there are two columns, else after the progress. */}
             <View style={{ flexDirection: twoColumns() ? "row" : "column", gap: 24, opacity: fade }}>
@@ -450,7 +441,7 @@ function Poster(props: { stats: NonNullable<Overview["stats"]> }) {
             <View accessible accessibilityLabel={`${r().label}, ${r().value}`} style={{ gap: 2 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                 <ResourceIcon url={r().art} size={22} />
-                <Text style={[type.headlineSmall, { fontWeight: 400, color: colors().textHigh }]}>{r().value}</Text>
+                <Text style={[type.headlineSmallLight, { color: colors().textHigh }]}>{r().value}</Text>
               </View>
               <Text style={[type.bodySmall, { color: colors().textMedium }]}>{r().label}</Text>
             </View>

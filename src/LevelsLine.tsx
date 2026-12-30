@@ -57,7 +57,7 @@ export function LevelsLine(props: { history: LevelHistory; builderBase: boolean;
 
 function Large(props: { text: string }) {
   return (
-    <Text maxFontSizeMultiplier={LARGEST} style={[type.displaySmall, { fontSize: 44, lineHeight: 54, fontWeight: 400, color: colors().textHigh }]}>
+    <Text maxFontSizeMultiplier={LARGEST} style={[type.levels, { color: colors().textHigh }]}>
       {props.text}
     </Text>
   );

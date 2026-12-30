@@ -1,6 +1,6 @@
-import { batch, effect, lifecycle, signal, untracked } from "nsh";
+import { batch, computed, effect, lifecycle, signal, untracked } from "nsh";
 import { Reminders, Settings } from "clashmate-core";
-import { arrangement, TIMER_CHOICES, timerArrangement, UPGRADE_CHOICES } from "./arrange";
+import { arrangement, setArrangement, setTimerArrangement, TIMER_CHOICES, timerArrangement, UPGRADE_CHOICES } from "./arrange";
 import { dataDir, parse, selectProfile, type Tab, village } from "./data";
 
 /** How long the app opens where it was left; Android, too, starts an app anew after about half an hour. */
@@ -14,12 +14,21 @@ const ABOVE = ["history", "settings", "reminders"] as const;
 export type Page = (typeof PAGES)[number];
 export type Above = (typeof ABOVE)[number];
 
+const place = { page: signal<Page>("overview"), tab: signal<Tab>("defenses"), builderBase: signal(false) };
+
 /** The page of the navigation bar; the import returns to the first. */
-export const page = signal<Page>("overview");
+export const page = () => place.page();
+export const showPage = (id: Page) => place.page.set(id);
+
 /** The tab of Upgrades. */
-export const tab = signal<Tab>("defenses");
-/** The village of all pages. */
-export const builderBase = signal(false);
+export const tab = () => place.tab();
+export const showTab = (id: Tab) => place.tab.set(id);
+
+/** Whether the profile shown has a Builder Base. */
+export const hasBuilderBase = computed(() => (village()?.builderHall ?? null) !== null);
+/** The village of all pages. A profile without a Builder Base shows its Home Village, and the choice stays for the others. */
+export const inBuilderBase = computed(() => place.builderBase() && hasBuilderBase());
+export const showBuilderBase = (on: boolean) => place.builderBase.set(on);
 
 const oneOf = <T extends string>(of: readonly T[], value: unknown) => of.find((v) => v === value);
 
@@ -43,13 +52,13 @@ export function reopen(): Above | null {
   const ago = Date.now() - left.at;
   if (!(ago >= 0 && ago < KEPT)) return null;
   batch(() => {
-    page.set(oneOf(PAGES, left.page) ?? "overview");
-    tab.set(oneOf(TABS, left.tab) ?? "defenses");
-    builderBase.set(left.builderBase === true);
+    showPage(oneOf(PAGES, left.page) ?? "overview");
+    showTab(oneOf(TABS, left.tab) ?? "defenses");
+    showBuilderBase(left.builderBase === true);
     const upgrades = arranged(left.upgrades, UPGRADE_CHOICES);
-    if (upgrades) arrangement.set(upgrades);
+    if (upgrades) setArrangement(upgrades);
     const timers = arranged(left.timers, TIMER_CHOICES);
-    if (timers) timerArrangement.set(timers);
+    if (timers) setTimerArrangement(timers);
   });
   return oneOf(ABOVE, left.above) ?? null;
 }
@@ -61,8 +70,8 @@ export function follow(url: string): boolean {
   const at = link[1] ? parse<{ tag: string; builder: boolean } | null>(Reminders.place(dataDir, Number(link[1]))) : null;
   if (at && at.tag !== untracked(village)?.tag) selectProfile(at.tag);
   batch(() => {
-    if (at) builderBase.set(at.builder);
-    page.set("timers");
+    if (at) showBuilderBase(at.builder);
+    showPage("timers");
   });
   return true;
 }
@@ -78,7 +87,7 @@ export function keepPlace(above: () => unknown) {
           at: Date.now(),
           page: page(),
           tab: tab(),
-          builderBase: builderBase(),
+          builderBase: place.builderBase(),
           above: oneOf(ABOVE, above()) ?? null,
           upgrades: arrangement(),
           timers: timerArrangement(),

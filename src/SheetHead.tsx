@@ -27,7 +27,7 @@ export function SheetHead(props: {
         <Text role="header" style={[props.level === null ? type.headlineSmall : type.titleMedium, { color: colors().textHigh }]}>{props.name}</Text>
         <If when={props.of}>{(of) => <Text style={[type.bodyMedium, { color: colors().textMedium }]}>{of()}</Text>}</If>
         <If when={props.level !== null}>
-          <Text maxFontSizeMultiplier={LARGEST} style={[type.displaySmall, { fontWeight: 400, color: colors().textHigh }]}>
+          <Text maxFontSizeMultiplier={LARGEST} style={[type.displaySmallLight, { color: colors().textHigh }]}>
             {props.to === null ? `${props.level}` : `${props.level} → ${props.to}`}
           </Text>
         </If>
@@ -102,7 +102,7 @@ export function Fact(props: { label: string; value: string; spoken: string; icon
         </If>
         <Text
           maxFontSizeMultiplier={LARGEST}
-          style={[type.headlineSmall, { fontWeight: 400, fontVariant: ["tabular-nums"], color: colors().textHigh }]}
+          style={[type.headlineSmallLight, { color: colors().textHigh }]}
         >
           {props.value}
         </Text>

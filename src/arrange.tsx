@@ -45,9 +45,14 @@ const start = <S extends string, F extends string>(of: Choices<S, F>): Arrangeme
   show: of.show.map((s) => s.id),
 });
 
+const arrangements = { upgrades: signal(start(UPGRADE_CHOICES)), timers: signal(start(TIMER_CHOICES)) };
+
 /** Of the Upgrades and Heroes screens, until the app closes. */
-export const arrangement = signal(start(UPGRADE_CHOICES));
-export const timerArrangement = signal(start(TIMER_CHOICES));
+export const arrangement = () => arrangements.upgrades();
+export const setArrangement = (to: Arrangement) => arrangements.upgrades.set(to);
+
+export const timerArrangement = () => arrangements.timers();
+export const setTimerArrangement = (to: Arrangement<TimerSort, TimerShow>) => arrangements.timers.set(to);
 
 export const untouched = <S extends string, F extends string>(by: Arrangement<S, F>, of: Choices<S, F>) =>
   by.sort === of.sort[0].id && by.show.length === of.show.length;

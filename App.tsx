@@ -10,7 +10,7 @@ import { HomeScreen } from "./src/HomeScreen";
 import { importSaved, ImportScreen } from "./src/ImportScreen";
 import { LicensesScreen } from "./src/LicensesScreen";
 import { MoveScreen } from "./src/MoveScreen";
-import { follow, keepPlace, page, reopen } from "./src/place";
+import { follow, keepPlace, reopen, showPage } from "./src/place";
 import { keepOfficial } from "./src/player";
 import { keepReminders } from "./src/reminders";
 import { ReminderScreen } from "./src/ReminderScreen";
@@ -67,7 +67,7 @@ function Main() {
   });
   /** Back to the Overview, or to the first run when no profile is left. */
   const restart = () => {
-    page.set("overview");
+    showPage("overview");
     stack.popToRoot();
   };
   // At the start and on each return to the app; both ask at most once a day.
