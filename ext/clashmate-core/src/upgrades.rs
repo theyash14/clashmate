@@ -3,8 +3,7 @@
 
 use nsh_core::prelude::*;
 use rusqlite::params;
-use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde::Serialize;
 
 use crate::{
     backup, catalog, db, history,
@@ -275,35 +274,11 @@ pub struct Licenses;
 
 const LICENSES: &str = include_str!("../data/licenses.json");
 
-#[derive(Deserialize)]
-struct License {
-    id: String,
-    title: String,
-    packages: usize,
-    texts: Vec<Value>,
-}
-
 #[module]
 impl Licenses {
-    /// `[{id, title, packages}]` of the Rust packages; `packages` is how many use it.
-    pub fn list() -> String {
-        let licenses: Vec<License> = serde_json::from_str(LICENSES).unwrap_or_default();
-        let brief = |l: &License| serde_json::json!({ "id": l.id, "title": l.title, "packages": l.packages });
-        to_json(&licenses.iter().map(brief).collect::<Vec<_>>())
-    }
-
-    /// `[{packages, text}]` of one license, or of "lucide", "geist" or "shadcn-nsh".
-    pub fn texts(id: String) -> String {
-        let one = |packages: &str, text: &str| to_json(&[serde_json::json!({ "packages": packages, "text": text })]);
-        match id.as_str() {
-            "lucide" => one("Lucide icons", include_str!("../data/LUCIDE-LICENSE.txt")),
-            "shadcn-nsh" => one("shadcn-nsh", include_str!("../data/SHADCN-NSH-LICENSE.txt")),
-            "geist" => one("Geist font", include_str!("../../../assets/fonts/GEIST-OFL.txt")),
-            _ => {
-                let licenses: Vec<License> = serde_json::from_str(LICENSES).unwrap_or_default();
-                to_json(&licenses.into_iter().find(|l| l.id == id).map(|l| l.texts).unwrap_or_default())
-            }
-        }
+    /// `[{title, packages, text}]` of all of them, by license: `title` is its name.
+    pub fn texts() -> String {
+        LICENSES.into()
     }
 }
 
@@ -365,6 +340,19 @@ impl Settings {
     pub fn set_later(dir: String, version: String) -> String {
         db::with(&dir, |o| set(&o.conn, "later", &version)).err().unwrap_or_default()
     }
+
+    /// When this phone last saved a backup, in Unix seconds; 0 when it never did. No backup has it.
+    pub fn backed_up(dir: String) -> u32 {
+        db::with(&dir, |o| {
+            o.conn.query_row("SELECT coalesce((SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'backed_up'), 0)", [], |r| r.get(0))
+        })
+        .unwrap_or(0)
+    }
+
+    /// Keeps that time; "" on success, else the error.
+    pub fn set_backed_up(dir: String, at: u32) -> String {
+        db::with(&dir, |o| set(&o.conn, "backed_up", &at.to_string())).err().unwrap_or_default()
+    }
 }
 
 /// The official player data of the app's own backend.
@@ -405,7 +393,7 @@ impl Overview {
     }
 
     /// What the home screen widget shows of the player shown, for `Widget.update` of nsh-widget: the Home Village's
-    /// builders and the timers of both villages. "null" before the first import.
+    /// builders, the timers of both villages and the shortest upgrades. "null" before the first import.
     pub fn widget(dir: String) -> String {
         json(db::with(&dir, |o| match o.village()? {
             Some(village) => village.widget(&o.conn, db::now_ms()).map(|v| to_json(&v)),

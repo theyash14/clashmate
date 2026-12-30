@@ -70,6 +70,7 @@ Settings › Save backup writes one JSON file with what cannot be had again othe
 exports as the game made them, the timers started in the app, the reminders, and the settings for appearance and
 notifications. What the exports say is worked out again from their text; the game data and the official data are
 downloaded. `backup.rs` makes the text and reads it back before it is saved, and `nsh-save` lets Android ask where it goes.
+When the last one was saved is a setting of this phone (`backed_up`) that no backup has.
 
 Restoring checks the whole file first, each export with the rules of an import, and shows what each profile would get. For
 that it restores everything and takes it back, so the review cannot differ from the result. Then it saves all of it in one

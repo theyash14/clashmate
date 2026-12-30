@@ -1,6 +1,6 @@
 import { computed, Image, Text, View, type JSX } from "nsh";
 import { ChevronRight, FlaskConical, Hammer, Lock, Sparkles, Timer } from "nsh-icon-lucide";
-import { amount, artUrl, duration, spokenDuration, type Upgrade } from "./data";
+import { amount, artUrl, duration, spokenDuration, type CostLeft, type Upgrade } from "./data";
 import { Artwork, createArtwork, iconImage, ResourceIcon } from "./Icon";
 import { Bar } from "./controls";
 import { colors, finishing, pressRow, radius, ripple, type } from "./theme";
@@ -194,6 +194,27 @@ export function Ores(props: { item: Upgrade }) {
         </Each>
       </View>
     </If>
+  );
+}
+
+/** "Still needed: 700 gold", for a screen reader. */
+export const stillNeeded = (costs: CostLeft[]) =>
+  costs.length ? `Still needed: ${costs.map((c) => `${amount(c.amount)} ${c.name.toLowerCase()}`).join(", ")}` : "";
+
+/** What the levels left still cost, each resource after its artwork. */
+export function StillNeeded(props: { costs: CostLeft[] }) {
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 16, rowGap: 4 }}>
+      <Text style={[type.bodySmall, { color: colors().textMedium }]}>Still needed</Text>
+      <Each of={props.costs} key={(c) => c.name}>
+        {(c) => (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <ResourceIcon url={c().art && artUrl(c().art!)} size={20} name={c().name} />
+            <Text style={[type.numeralBody, { color: colors().textHigh }]}>{amount(c().amount)}</Text>
+          </View>
+        )}
+      </Each>
+    </View>
   );
 }
 

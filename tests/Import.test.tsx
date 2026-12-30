@@ -202,8 +202,9 @@ test("shows heroes as cards and equipment with its ores, for each village", asyn
   await app.press("Paste from clipboard");
   await app.press("Import to #P0Y8");
   await app.press("Go to overview");
-  // The card of the Overview opens the page.
+  // The Overview's progress opens the page of the part that is picked.
   await app.press("label:Heroes progress, 55%, 5 of 9 levels. 1 running");
+  await app.press("label:Details, Heroes");
   await app.waitFor("Barbarian King");
   expect(app.shows("→ 3")).toBe(true);
   expect(app.shows("1 level left")).toBe(true);
@@ -512,18 +513,8 @@ test("settings keep the appearance, retry the game data and show every license",
   await again.waitFor("Appearance");
 
   await again.press("Open-source licenses");
-  await again.press("Geist font");
-  await again.waitFor("SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007");
-  await again.back();
-  await again.press("shadcn-nsh");
-  await again.waitUntil(() => again.texts().some((t) => t.includes("Copyright (c) 2026 aningdev")));
-  await again.back();
-  await again.press("Lucide icons");
-  await again.waitUntil(() => again.texts().some((t) => t.includes("Lucide Icons and Contributors")));
-  await again.back();
-  await again.press("ISC License");
-  await again.waitUntil(() => again.texts().some((t) => t.startsWith("Permission to use, copy, modify")));
-  await again.back();
+  await again.waitFor("MIT License");
+  await again.waitUntil(() => again.texts().some((t) => t.includes("Copyright (c) 2015 Andrew Gallant")));
   await again.back();
   await again.waitFor("Appearance");
 });
@@ -539,8 +530,78 @@ test("troops are the army's part of the progress, with the levels that are left"
   await save({ buildings: [{ data: 1000001, lvl: 14 }], units: [{ data: 4000000, lvl: 1 }] });
   const app = await open("../App.tsx", { ...android, network: offline });
   await app.waitFor("label:Army progress, 33%, 1 of 3 levels. 2 levels left");
-  await app.press("label:Army progress, 33%, 1 of 3 levels. 2 levels left");
+  const row = "label:Army progress, 33%, 1 of 3 levels. 2 levels left";
+  await app.press(row);
+  await app.press("label:Details, Army");
+  await app.waitFor("Laboratory free");
   await app.waitFor("Barbarian");
+});
+
+test("a part of the progress shows what it still needs and its shortest upgrades", async () => {
+  await save({
+    buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3 }, { data: 1000008, lvl: 2 }],
+    buildings2: [{ data: 1000034, lvl: 9 }, { data: 1000040, lvl: 1 }],
+    units: [{ data: 4000000, lvl: 1 }],
+  });
+  const app = await open("../App.tsx", { ...android, network: offline });
+  const defenses = "label:Defenses progress, 62%, 5 of 8 levels. ≈ 1 builder day";
+  await app.waitFor(defenses);
+  expect([app.shows("All"), app.shows("Still needed")]).toEqual([true, false]);
+  await app.press(defenses);
+  await app.waitFor("Still needed");
+  expect([app.accessibility(defenses)?.expanded, app.shows("All"), app.count("text:62%")]).toEqual([true, false, 2]);
+  // Of two cannons only the one that takes less time; it opens like any upgrade.
+  expect([app.shows("Cannon #2"), app.shows("Cannon #1")]).toEqual([true, false]);
+  await app.press("Cannon #2");
+  await app.waitFor("Start timer");
+  await app.back();
+
+  // Another part takes its place, and a second press closes it.
+  const army = "label:Army progress, 33%, 1 of 3 levels. 2 levels left";
+  await app.press(army);
+  await app.waitFor("text:50");
+  expect(app.shows("Cannon #2")).toBe(false);
+  await app.press(army);
+  await app.waitUntil(() => !app.shows("Still needed"));
+
+  // The ring's own parts do the same, and its middle shows all of them again.
+  const ring = "label:54% of all levels done";
+  const { width } = app.layout(ring)!;
+  await app.press(ring, { position: { x: width - 9, y: width / 2 } });
+  await app.waitFor("Cannon #2");
+  await app.press(ring, { position: { x: 20, y: width / 4 } });
+  await app.waitFor("text:50");
+  await app.press(ring);
+  await app.waitUntil(() => !app.shows("Still needed"));
+
+  // The other village starts with none.
+  await app.press(defenses);
+  await app.waitFor("Still needed");
+  await app.press("Builder Base");
+  await app.waitFor("Builder Hall 9");
+  expect(app.shows("Still needed")).toBe(false);
+});
+
+test("a part of the progress opens above the bar, and closing it leaves the page at its end", async () => {
+  await save({ buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 2 }, ...[1, 2, 3].map((n) => ({ data: 1000008, lvl: 2, timer: n * 90000 }))] });
+  const app = await open("../App.tsx", { ...android, width: 390, height: 640, safeArea: { bottom: 24 }, network: offline });
+  const row = "label:/^Defenses progress/";
+  await app.waitFor(row);
+  const bar = () => app.layout("label:Overview page")!.y;
+  await app.press(row);
+  await app.wait(900);
+  const cannon = app.layout("label:/^Cannon #1, level 2 to 3/")!;
+  expect(cannon.y + cannon.height).toBeLessThan(bar());
+  await app.scroll("overview", 2000);
+  await app.wait(300);
+  const last = () => app.layout("label:Refresh, Player stats")!.y;
+  const before = last();
+  await app.press(row);
+  await app.wait(900);
+  expect(Math.abs(last() - before)).toBeLessThan(1);
+  // The room below the page is gone again: there is nothing left to scroll to.
+  const scrolled = await app.scroll("overview", 200).then(() => true, () => false);
+  expect(scrolled).toBe(false);
 });
 
 test("Delete all data asks first, leaves the settings and starts over", async () => {

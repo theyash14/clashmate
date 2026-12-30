@@ -251,6 +251,10 @@ export interface Overview {
     percent: number;
     running: number;
     daysLeft: number | null;
+    /** What the levels left still cost. */
+    costs: CostLeft[];
+    /** The up to three upgrades that take the shortest, each item once. */
+    next: Upgrade[];
   }[];
   /** `null` without a snapshot of the official data. */
   stats: {
@@ -308,9 +312,8 @@ export const theme = () => {
 };
 export const setTheme = (to: Theme) => check(Settings.setTheme(dataDir, to));
 
-/** Of the packages the app ships, apart from the icons and the font. */
-export const licenses = () => parse<{ id: string; title: string; packages: number }[]>(Licenses.list());
-export const licenseTexts = (id: string) => parse<{ packages: string; text: string }[]>(Licenses.texts(id));
+/** Of all open-source work in the app, by license: `title` is its name. */
+export const licenseTexts = () => parse<{ title: string; packages: string; text: string }[]>(Licenses.texts());
 
 /** Newest first, of the profile that is shown. */
 export const history = async () => parse<HistoryEntry[]>(await History.list(dataDir));

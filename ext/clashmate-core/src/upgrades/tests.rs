@@ -753,14 +753,21 @@ fn the_overview_counts_builders_timers_and_the_levels_of_this_hall() {
         .collect();
     assert_eq!(timers, ["Cannon #3 1>2", "Cannon #2 3>4", "Lab · Barbarian 2>3"]);
     // Town Hall 14 allows cannons of level 4: 3 + 1 + 4 of 12 levels, with 4 h, and 2 + 3 + 4 h left.
-    let defenses = &home["categories"][0];
+    let category = |at: usize| {
+        let mut category = home["categories"][at].clone();
+        let next = category["next"].as_array().unwrap().iter().map(|r| format!("{} {}>{}", r["name"].as_str().unwrap(), r["level"], r["next"]));
+        category["next"] = next.collect();
+        category
+    };
+    // The shortest upgrades that aren't running, each item once; the running ones are paid.
     assert_eq!(
-        defenses,
-        &json!({ "id": "defenses", "current": 8, "maximum": 12, "percent": 66, "running": 1, "daysLeft": 1 })
+        category(0),
+        json!({ "id": "defenses", "current": 8, "maximum": 12, "percent": 66, "running": 1, "daysLeft": 1, "costs": [cost("Gold", "gold", 700)], "next": ["Cannon #3 1>2"] })
     );
+    // They wait for the Laboratory, which the Barbarian keeps busy.
     assert_eq!(
-        &home["categories"][1],
-        &json!({ "id": "army", "current": 4, "maximum": 8, "percent": 50, "running": 1, "daysLeft": null })
+        category(1),
+        json!({ "id": "army", "current": 4, "maximum": 8, "percent": 50, "running": 1, "daysLeft": null, "costs": [cost("Elixir", "elixir", 70)], "next": ["Archer 1>2", "Healing Spell 1>2"] })
     );
     // Running upgrades are paid, and so is the cannon that is over: one to level 4 is left, by way of 3.
     // The Upgrades screen says the same, whatever its filter shows, and nothing in a search.
@@ -827,7 +834,6 @@ fn the_widget_knows_ahead_when_builders_are_free() {
     let timers = plan["timers"].as_array().unwrap();
     let titles: Vec<_> = timers.iter().map(|t| t["title"].as_str().unwrap().split(" #").next().unwrap()).collect();
     assert_eq!(titles, ["Cannon", "Cannon", "Double Cannon", "Lab · Barbarian", "Cannon"]);
-    assert!(timers.iter().all(|t| t["seconds"].is_i64() || t["seconds"].is_null()));
     assert_eq!((&timers[1]["from"], &timers[1]["to"], timers[1]["art"].is_string()), (&json!(3), &json!(4), true));
     // Neither the Laboratory nor the Builder Base takes a builder of the Home Village.
     let busy = |plan: &Value| -> Vec<(i64, i64)> {
@@ -842,6 +848,23 @@ fn the_widget_knows_ahead_when_builders_are_free() {
     assert_eq!(super::Overview::set_builders(dir.d(), 5), "");
     let plan = widget();
     assert_eq!((&plan["builders"]["total"], busy(&plan)), (&json!(5), vec![(end(1), 1), (end(4), 1)]));
+    // What a free builder could start is there too, but not again the upgrade that is done.
+    let titles = |plan: &Value| -> Vec<String> {
+        plan["next"].as_array().unwrap().iter().map(|t| t["title"].as_str().unwrap().to_owned()).collect()
+    };
+    assert_eq!(titles(&plan), ["Town Hall"]);
+
+    // Without a timer: each item once, and nothing of the Laboratory.
+    let mut idle = export(json!({
+        "buildings": [{ "data": 1000001, "lvl": 14 }, { "data": 1000008, "lvl": 3 }, { "data": 1000008, "lvl": 1 }],
+        "units": [{ "data": 4000000, "lvl": 1 }],
+    }));
+    idle["timestamp"] = json!(db::now());
+    dir.import(&idle);
+    let plan = widget();
+    assert_eq!((&plan["timers"], titles(&plan)), (&json!([]), vec!["Cannon".into(), "Town Hall".into()]));
+    let next = &plan["next"][0];
+    assert_eq!((&next["title"], &next["from"], &next["to"], next["seconds"].is_i64()), (&json!("Cannon"), &json!(1), &json!(2), true));
 
     assert_eq!(super::Profiles::delete_all(dir.d()), "");
     assert_eq!(widget(), Value::Null);
@@ -1247,15 +1270,34 @@ fn delete_all_leaves_no_player_data_in_the_files() {
 }
 
 #[test]
-fn every_license_has_its_texts() {
-    let list: Vec<Value> = serde_json::from_str(&Licenses::list()).unwrap();
-    assert!(list.iter().any(|l| l["id"] == "MIT") && list.iter().any(|l| l["id"] == "Apache-2.0"));
-    for id in list.iter().map(|l| l["id"].as_str().unwrap()).chain(["lucide", "geist"]) {
-        let texts: Vec<Value> = serde_json::from_str(&Licenses::texts(id.into())).unwrap();
-        assert!(!texts.is_empty(), "{id}");
-        assert!(texts.iter().all(|t| !t["packages"].as_str().unwrap().is_empty() && t["text"].as_str().unwrap().len() > 100));
+fn every_license_has_its_text_once() {
+    let all: Vec<Value> = serde_json::from_str(&Licenses::texts()).unwrap();
+    assert!(all.iter().all(|t| t["text"].as_str().unwrap().len() > 100));
+    for title in ["MIT License", "Apache License 2.0", "BSD 3-Clause License", "SIL Open Font License 1.1"] {
+        assert!(all.iter().any(|t| t["title"] == title), "{title}");
     }
-    assert_eq!(Licenses::texts("?".into()), "[]");
+    // The usual MIT License names everyone who uses it; what others add to it stands below, each with its packages.
+    assert!(all[0]["text"].as_str().unwrap().contains("Rust standard library: Copyright (c) The Rust Project Developers"));
+    assert!(all[0]["text"].as_str().unwrap().contains("shadcn-nsh: Copyright (c) 2026 aningdev"));
+    assert!(all[1..].iter().all(|t| !t["packages"].as_str().unwrap().is_empty()));
+    assert_eq!(all.iter().filter(|t| t["title"] == "Apache License 2.0").count(), 1);
+    // What names copied code stays.
+    assert!(all.iter().any(|t| t["packages"].as_str().unwrap().contains("nsh-icon-lucide")));
+    for package in ["escape-simd", "quickjs-jit-stdlib"] {
+        assert!(all.iter().any(|t| t["title"] == "Other notices" && t["packages"].as_str().unwrap().contains(package)), "{package}");
+    }
+}
+
+#[test]
+fn the_time_of_the_last_backup_stays_on_this_phone() {
+    let dir = filled("backed-up");
+    assert_eq!(Settings::backed_up(dir.d()), 0);
+    assert_eq!(Settings::set_backed_up(dir.d(), 1_800_000_000), "");
+    assert_eq!(Settings::backed_up(dir.d()), 1_800_000_000);
+    let phone = Dir::new_unlocked("backed-up-phone");
+    phone.catalog(CATALOG, "e").unwrap();
+    phone.restore(&dir.backup());
+    assert_eq!(Settings::backed_up(phone.d()), 0);
 }
 
 /// A made-up answer of the backend for `#P0Y8`.

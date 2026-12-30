@@ -1,5 +1,5 @@
 import { Picker, setColorScheme, signal } from "nsh";
-import { Backup } from "clashmate-core";
+import { Backup, Settings } from "clashmate-core";
 import { SaveFile } from "nsh-save";
 import { changed, dataDir, parse, theme } from "./data";
 
@@ -20,6 +20,9 @@ const step = signal<"saving" | "saved" | "failed" | null>(null);
 export const backupStep = () => step();
 export const forgetBackup = () => step.set(null);
 
+/** When this phone last saved one, in Unix seconds; 0 when it never did. */
+export const lastBackup = () => Settings.backedUp(dataDir);
+
 /** "ClashMate backup 2026-12-26.json", with the device's date. */
 function fileName() {
   const d = new Date();
@@ -32,7 +35,10 @@ export async function saveBackup() {
   if (step() === "saving") return;
   step.set("saving");
   try {
-    step.set((await SaveFile.save(fileName(), "application/json", await Backup.make(dataDir))) ? "saved" : null);
+    const saved = await SaveFile.save(fileName(), "application/json", await Backup.make(dataDir));
+    // The file is there, also when its time can't be kept.
+    if (saved) Settings.setBackedUp(dataDir, Math.floor(Date.now() / 1000));
+    step.set(saved ? "saved" : null);
   } catch {
     step.set("failed");
   }

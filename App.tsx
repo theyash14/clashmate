@@ -8,7 +8,7 @@ import { FirstRunScreen } from "./src/FirstRunScreen";
 import { HistoryScreen } from "./src/HistoryScreen";
 import { HomeScreen } from "./src/HomeScreen";
 import { ImportScreen, importSaved } from "./src/ImportScreen";
-import { LicenseScreen, LicensesScreen } from "./src/LicensesScreen";
+import { LicensesScreen } from "./src/LicensesScreen";
 import { MoveScreen } from "./src/MoveScreen";
 import { follow, keepPlace, page, reopen } from "./src/place";
 import { keepOfficial } from "./src/player";
@@ -44,7 +44,7 @@ function App() {
   );
 }
 
-type Route = "home" | "import" | "first-import" | "restore" | "first-restore" | "reminders" | "history" | "settings" | "licenses" | { license: string };
+type Route = "home" | "import" | "first-import" | "restore" | "first-restore" | "reminders" | "history" | "settings" | "licenses";
 
 function Main() {
   const above = untracked(profiles).length > 0 ? reopen() : null;
@@ -98,9 +98,7 @@ function Main() {
               onDeleted={restart}
             />
           ) : route === "licenses" ? (
-            <LicensesScreen onBack={() => stack.pop()} onOpen={(license) => stack.push({ license })} />
-          ) : typeof route === "object" ? (
-            <LicenseScreen id={route.license} onBack={() => stack.pop()} />
+            <LicensesScreen onBack={() => stack.pop()} />
           ) : route === "history" ? (
             <HistoryScreen onBack={() => stack.pop()} onImport={() => stack.push("import")} />
           ) : (

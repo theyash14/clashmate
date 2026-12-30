@@ -1,7 +1,7 @@
 // Saving and restoring a backup. The phone's dialogs are stand-ins and the players are made up.
 import { beforeEach, expect, open, test } from "nsh/test";
 import { Settings } from "clashmate-core";
-import { dir, empty, fresh, offline, save } from "./testing";
+import { dir, empty, fresh, now, offline, save } from "./testing";
 
 const android = { platform: "android", colorScheme: "dark" } as const;
 const VILLAGE = { buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3 }] };
@@ -33,7 +33,7 @@ test("a backup brings the profiles to an empty app, and the reminders are asked 
   const { files, options } = phone();
   const old = await settings(options);
   await old.press("Save backup");
-  await old.waitFor("Saved");
+  await old.waitFor("Saved just now");
   expect(/^ClashMate backup \d{4}-\d\d-\d\d\.json$/.test(files[0].name)).toBe(true);
 
   empty();
@@ -62,7 +62,7 @@ test("restoring what is here already has nothing to do", async () => {
   const { files, options } = phone();
   const app = await settings(options);
   await app.press("Save backup");
-  await app.waitFor("Saved");
+  await app.waitFor("Saved just now");
   app.onPick(() => files);
   await app.press("Restore backup");
   await app.waitFor("Everything in this backup is already in the app.");
@@ -97,4 +97,24 @@ test("a backup that is cancelled or fails says so", async () => {
   const failed = await settings(phone(new Error("disk full")).options);
   await failed.press("Save backup");
   await failed.waitFor("Couldn’t save the backup");
+});
+
+test("Settings say when the last backup was saved, on this phone only", async () => {
+  await save(VILLAGE);
+  const app = await settings(phone().options);
+  expect(app.shows("Everything in one private file")).toBe(true);
+  await app.press("Save backup");
+  await app.waitFor("Saved just now");
+  await app.back();
+  await app.press("label:Settings");
+  await app.waitFor("Last saved today");
+  // By the calendar, not by hours.
+  Settings.setBackedUp(dir, now() - 86_400);
+  await (await settings(phone().options)).waitFor("Last saved yesterday");
+  Settings.setBackedUp(dir, Math.floor(new Date(2025, 11, 16, 12).getTime() / 1000));
+  await (await settings(phone().options)).waitFor("Last saved on Tue, 16 Dec 2025");
+  // One that is cancelled or fails keeps it.
+  const cancelled = await settings(phone(false).options);
+  await cancelled.press("Save backup");
+  await cancelled.waitFor("Last saved on Tue, 16 Dec 2025");
 });

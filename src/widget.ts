@@ -19,14 +19,14 @@ export function keepWidget() {
 const refused = new Set<string>();
 let loading = false;
 
-/** Downloads the pictures of the widget's timers once each: the widget itself never goes online. */
+/** Downloads the widget's pictures once each: the widget itself never goes online. */
 async function keepArt() {
   if (loading) return;
   loading = true;
   let kept = false;
   const tried = new Set(refused);
   try {
-    // Read again for each one, as the timers can change meanwhile.
+    // Read again for each one, as the plan can change meanwhile.
     for (;;) {
       const missing: string[] = JSON.parse(Widget.missingArt());
       const path = missing.find((p) => !tried.has(p));

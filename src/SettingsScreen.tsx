@@ -2,14 +2,14 @@ import { cleanup, computed, safeArea, Scroll, setColorScheme, signal, Text, View
 import { Move } from "clashmate-core";
 import { ArchiveRestore, ClipboardList, ClipboardPaste, Database, Info, Save, Trash2 } from "nsh-icon-lucide";
 import manifest from "../nsh.json";
-import { backupStep, forgetBackup, saveBackup } from "./backup";
+import { backupStep, forgetBackup, lastBackup, saveBackup } from "./backup";
 import { catalogPhase, catalogStatus, syncCatalog } from "./catalog";
-import { Group, RadioMark, SettingRow } from "./controls";
-import { dataDir, deleteAllProfiles, profiles, setTheme, theme, type Theme } from "./data";
+import { Choices, Group, SettingRow } from "./controls";
+import { dataDir, dayTitle, deleteAllProfiles, profiles, setTheme, theme, type Theme } from "./data";
 import { DeleteDialog } from "./DeleteDialog";
 import { ReminderSettings } from "./ReminderSettings";
 import { SubPage } from "./SubPage";
-import { colors, divider, pressRow, ripple, type } from "./theme";
+import { colors, type } from "./theme";
 import { checkUpdate, updateStatus, updates } from "./update";
 import { UpdateSheet } from "./UpdateSheet";
 import { gutter } from "./layout";
@@ -20,8 +20,8 @@ const THEMES: { id: Theme; title: string }[] = [
   { id: "dark", title: "Dark" },
 ];
 
-const FAN_CONTENT =
-  "This material is unofficial and is not endorsed by Supercell. For more information see Supercell’s Fan Content Policy: www.supercell.com/fan-content-policy.";
+// Supercell asks for this notice, or one much like it.
+const FAN_CONTENT = "ClashMate is unofficial and is not endorsed by Supercell. See supercell.com/fan-content-policy.";
 
 /** Appearance, notifications, data and about. */
 export function SettingsScreen(props: { onBack: () => void; onImport: () => void; onRestore: () => void; onLicenses: () => void; onDeleted: () => void }) {
@@ -57,44 +57,32 @@ export function SettingsScreen(props: { onBack: () => void; onImport: () => void
     const step = backupStep();
     if (step === "saving") return { value: "Saving…" };
     if (step === "failed") return { value: "Retry", detail: "Couldn’t save the backup" };
-    return { value: "", detail: step === "saved" ? "Saved" : "Everything in one private file" };
+    if (step === "saved") return { value: "", detail: "Saved just now" };
+    const at = lastBackup();
+    if (!at) return { value: "", detail: "Everything in one private file" };
+    const day = dayTitle(at, Date.now() / 1000);
+    return { value: "", detail: `Last saved ${/^(Today|Yesterday)$/.test(day) ? day.toLowerCase() : `on ${day}`}` };
   });
   return (
     <SubPage title="Settings" onBack={props.onBack}>
       <Scroll
         testID="settings"
         style={{ flex: 1 }}
-        contentStyle={{ paddingHorizontal: gutter(720), paddingTop: 8, paddingBottom: 32 + safeArea().bottom, gap: 24 }}
+        contentStyle={{ paddingHorizontal: gutter(720), paddingTop: 8, paddingBottom: 32 + safeArea().bottom, gap: 32 }}
       >
-        <Group title="Appearance">
-          <View role="radiogroup">
-            <Each of={THEMES}>
-              {(t) => (
-                <View style={divider()}>
-                  <View
-                    role="radio"
-                    accessibilityLabel={t().title}
-                    accessibilityState={{ checked: theme() === t().id }}
-                    onPress={() => {
-                      setTheme(t().id);
-                      setColorScheme(t().id);
-                    }}
-                    android={ripple()}
-                    style={[pressRow, { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 16, paddingVertical: 8 }]}
-                  >
-                    <Text style={[type.bodyLarge, { flex: 1, color: colors().textHigh }]}>{t().title}</Text>
-                    <RadioMark checked={theme() === t().id} />
-                  </View>
-                </View>
-              )}
-            </Each>
-          </View>
-        </Group>
+        <View style={{ gap: 12 }}>
+          <Text role="header" style={[type.titleMedium, { color: colors().textHigh }]}>Appearance</Text>
+          <Choices
+            of={THEMES}
+            chosen={theme()}
+            onChange={(id) => {
+              setTheme(id);
+              setColorScheme(id);
+            }}
+          />
+        </View>
         <ReminderSettings title="Notifications" />
-        <Group
-          title="Data"
-          note="Profiles, history and timers stay on this device. Only your player tag is sent, to fetch official stats."
-        >
+        <Group title="Data">
           <SettingRow icon={ClipboardPaste} title="Import player data" onPress={props.onImport} />
           <SettingRow
             icon={Save}
@@ -106,11 +94,14 @@ export function SettingsScreen(props: { onBack: () => void; onImport: () => void
           />
           <SettingRow icon={ArchiveRestore} title="Restore backup" onPress={props.onRestore} />
           <SettingRow
-            icon={Trash2}
-            title="Delete all data"
-            danger
-            onPress={() => deleting.set(true)}
+            icon={Database}
+            title="Game data"
+            detail={gameData().detail}
+            value={gameData().value}
+            live
+            onPress={() => void check()}
           />
+          <SettingRow icon={Trash2} title="Delete all data" danger onPress={() => deleting.set(true)} />
         </Group>
         <Group title="About" note={FAN_CONTENT}>
           <If when={updates} else={<SettingRow icon={Info} title="ClashMate" value={manifest.version} />}>
@@ -123,14 +114,6 @@ export function SettingsScreen(props: { onBack: () => void; onImport: () => void
               onPress={() => (updateStatus().version ? updating.set(true) : void checkUpdate())}
             />
           </If>
-          <SettingRow
-            icon={Database}
-            title="Game data"
-            detail={gameData().detail}
-            value={gameData().value}
-            live
-            onPress={() => void check()}
-          />
           <SettingRow icon={ClipboardList} title="Open-source licenses" onPress={props.onLicenses} />
         </Group>
       </Scroll>
