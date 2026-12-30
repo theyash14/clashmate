@@ -1,5 +1,5 @@
 import { cleanup, computed, signal } from "nsh";
-import { changed, overview, type Upgrade } from "./data";
+import { boostsEnded, changed, overview, type Upgrade } from "./data";
 import { smoothly } from "./motion";
 import { removed, started } from "./Snackbar";
 import { UpgradeSheet } from "./UpgradeSheet";
@@ -21,7 +21,7 @@ export function createSheet(rows: () => Upgrade[], page: { builderBase: () => bo
     const before = now();
     now.set(seconds());
     // A finished timer frees its queue, so the other rows change too.
-    if (rows().some((u) => u.endsAt !== null && u.endsAt > before && u.endsAt <= now())) changed();
+    if (rows().some((u) => u.endsAt !== null && u.endsAt > before && u.endsAt <= now()) || boostsEnded(before, now())) changed();
   }, 1000);
   cleanup(() => clearInterval(clock));
 

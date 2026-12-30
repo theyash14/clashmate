@@ -4,7 +4,7 @@ import { catalogPhase, syncCatalog } from "./catalog";
 import { BuilderStrip, Outdated } from "./BuilderStrip";
 import { FocusCard } from "./FocusCard";
 import { Action, IconButton, Note, VillageSwitch } from "./controls";
-import { amount, artUrl, changed, dayTitle, duration, moment, overview, spokenDuration, updated, village, type Overview, type Profile, type Tab } from "./data";
+import { amount, artUrl, boostsEnded, changed, dayTitle, duration, moment, overview, spokenDuration, updated, village, type Overview, type Profile, type Tab } from "./data";
 import { Artwork, artworkLoaded, createArtwork, Icon, ResourceIcon, sharpSize } from "./Icon";
 import { failureText, officialState, refreshOfficial } from "./player";
 import { DeleteProfileDialog, ProfilesSheet } from "./ProfileSheets";
@@ -117,7 +117,7 @@ export function OverviewScreen(props: {
     const before = now();
     now.set(seconds());
     // A finished timer frees its builder.
-    if (data()?.timers.some((t) => t.endsAt > before && t.endsAt <= now())) changed();
+    if (data()?.timers.some((t) => t.endsAt > before && t.endsAt <= now()) || boostsEnded(before, now())) changed();
   }, 1000);
   cleanup(() => clearInterval(clock));
 

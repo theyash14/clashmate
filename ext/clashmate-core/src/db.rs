@@ -12,7 +12,7 @@ use rusqlite::Connection;
 
 use crate::{catalog, village::Village};
 
-const SCHEMA_VERSION: i64 = 4;
+const SCHEMA_VERSION: i64 = 5;
 
 pub fn text(error: impl std::fmt::Display) -> String {
     error.to_string()
@@ -178,6 +178,14 @@ fn upgrade(conn: &mut Connection, version: i64) -> rusqlite::Result<()> {
     if version < 4 {
         // The rows of a sample village, which the first versions showed before an import.
         tx.execute_batch("DROP TABLE IF EXISTS upgrades; DROP TABLE IF EXISTS levels;")?;
+    }
+    if version < 5 {
+        // The boosts of the Gold Pass, which the player sets; see boosts.rs.
+        tx.execute_batch(
+            "ALTER TABLE profiles ADD COLUMN builder_boost INTEGER NOT NULL DEFAULT 0;
+             ALTER TABLE profiles ADD COLUMN research_boost INTEGER NOT NULL DEFAULT 0;
+             ALTER TABLE profiles ADD COLUMN boosts_until_ms INTEGER;",
+        )?;
     }
     tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
     tx.commit()

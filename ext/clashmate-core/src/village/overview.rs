@@ -345,7 +345,7 @@ impl Village {
                     from,
                     to,
                     ends_at: ends_at(t),
-                    seconds: item.and_then(|i| self.levels(i).iter().find(|l| Some(l.level) == to)?.seconds),
+                    seconds: item.and_then(|i| Some(self.whole(t, i, self.levels(i).iter().find(|l| Some(l.level) == to)?.seconds?))),
                     hall_max: item.and_then(|i| self.hall_max(i, self.hall(builder))),
                     imported: t.imported,
                     reminder: t.reminder,

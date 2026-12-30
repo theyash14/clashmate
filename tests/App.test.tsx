@@ -2,6 +2,7 @@
 // so the rows come from the real SQLite database.
 import { beforeEach, expect, open, test } from "nsh/test";
 import { Overview } from "clashmate-core";
+import { moment } from "../src/data";
 import { dir, fresh, now, offline, online, save } from "./testing";
 import catalog from "../ext/clashmate-core/tests/fixtures/catalog.json";
 
@@ -300,4 +301,32 @@ test("what the game data lacks is counted in its own village only", async () => 
   await app.waitFor("Home Village: 1 item isn’t in the game data, so this page leaves it out.");
   await app.press("Builder Base");
   await app.waitFor("Builder Base: 2 items aren’t in the game data, so this page leaves them out.");
+});
+
+test("the Gold Pass lowers what the next upgrades cost, for one player", async () => {
+  const app = await open("../App.tsx", android);
+  await app.press("label:Settings");
+  await app.waitFor("No boosts");
+  await app.press("Gold Pass");
+  await app.press("label:Builder Boost, 20%");
+  await app.back();
+  // The first of the next month, at 8:00 UTC.
+  const season = new Date(Date.now() - 8 * 3_600_000);
+  const end = Date.UTC(season.getUTCFullYear(), season.getUTCMonth() + 1, 1, 8) / 1000;
+  expect(app.shows(`Builders 20%, research 0%, until ${moment(end).day}`)).toBe(true);
+  await app.back();
+  await app.press("label:Upgrades page");
+  await app.waitFor("Builder Boost: next upgrades 20% off");
+  // The Laboratory has a boost of its own.
+  await app.press("Army");
+  expect(app.shows("Builder Boost: next upgrades 20% off")).toBe(false);
+  await app.press("label:More options");
+  await app.press("Gold Pass");
+  await app.press("label:Research Boost, 10%");
+  await app.back();
+  await app.waitFor("Research Boost: next upgrades 10% off");
+  await app.press("Research Boost: next upgrades 10% off");
+  await app.press("label:Research Boost, Off");
+  await app.back();
+  expect(app.shows("Research Boost: next upgrades 10% off")).toBe(false);
 });

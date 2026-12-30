@@ -1,12 +1,13 @@
 import { cleanup, computed, safeArea, Scroll, setColorScheme, signal, Text, View } from "nsh";
 import { Move } from "clashmate-core";
-import { ArchiveRestore, ClipboardList, ClipboardPaste, Database, Info, Save, Trash2 } from "nsh-icon-lucide";
+import { ArchiveRestore, ClipboardList, ClipboardPaste, Database, Info, Save, Ticket, Trash2 } from "nsh-icon-lucide";
 import manifest from "../nsh.json";
 import { backupStep, forgetBackup, lastBackup, saveBackup } from "./backup";
 import { catalogPhase, catalogStatus, syncCatalog } from "./catalog";
 import { Choices, Group, SettingRow } from "./controls";
-import { dataDir, dayTitle, deleteAllProfiles, profiles, setTheme, theme, type Theme } from "./data";
+import { dataDir, dayTitle, deleteAllProfiles, goldPass, moment, profiles, setTheme, theme, village, type Theme } from "./data";
 import { DeleteDialog } from "./DeleteDialog";
+import { GoldPassSheet } from "./GoldPassSheet";
 import { ReminderSettings } from "./ReminderSettings";
 import { SubPage } from "./SubPage";
 import { colors, type } from "./theme";
@@ -27,6 +28,11 @@ const FAN_CONTENT = "ClashMate is unofficial and is not endorsed by Supercell. S
 export function SettingsScreen(props: { onBack: () => void; onImport: () => void; onRestore: () => void; onLicenses: () => void; onDeleted: () => void }) {
   const deleting = signal(false);
   const updating = signal(false);
+  const passing = signal(false);
+  const boosts = computed(() => {
+    const { builder, research, until } = goldPass();
+    return builder || research ? `Builders ${builder}%, research ${research}%, until ${moment(until).day}` : "No boosts";
+  });
   const count = computed(() => profiles().length);
   const retry = computed(() => catalogPhase() === "failed" || !catalogStatus());
   // What the last tap found. It syncs by itself each day too.
@@ -82,6 +88,13 @@ export function SettingsScreen(props: { onBack: () => void; onImport: () => void
           />
         </View>
         <ReminderSettings title="Notifications" />
+        <If when={village()}>
+          {(of) => (
+            <Group title={of().name}>
+              <SettingRow icon={Ticket} title="Gold Pass" detail={boosts()} onPress={() => passing.set(true)} />
+            </Group>
+          )}
+        </If>
         <Group title="Data">
           <SettingRow icon={ClipboardPaste} title="Import player data" onPress={props.onImport} />
           <SettingRow
@@ -117,6 +130,7 @@ export function SettingsScreen(props: { onBack: () => void; onImport: () => void
           <SettingRow icon={ClipboardList} title="Open-source licenses" onPress={props.onLicenses} />
         </Group>
       </Scroll>
+      <GoldPassSheet open={passing()} onClose={() => passing.set(false)} />
       <UpdateSheet open={updating()} onClose={() => updating.set(false)} />
       <DeleteDialog
         open={deleting()}

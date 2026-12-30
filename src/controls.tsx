@@ -314,23 +314,23 @@ export function VillageSwitch(props: { builderBase: boolean; onChange: (builderB
   );
 }
 
-/** One of a few settings, where a tap changes it at once. */
-export function Choices<T extends string>(props: { of: { id: T; title: string }[]; chosen: T; onChange: (id: T) => void }) {
+/** One of a few settings, where a tap changes it at once. With a `name` where a page has more than one. */
+export function Choices<T extends string>(props: { name?: string; of: { id: T; title: string }[]; chosen: T; onChange: (id: T) => void }) {
   return (
     <Segments role="radiogroup" count={props.of.length} at={props.of.findIndex((c) => c.id === props.chosen)}>
       <Each of={props.of}>
-        {(c) => <Segment radio title={c().title} selected={props.chosen === c().id} onPress={() => props.onChange(c().id)} />}
+        {(c) => <Segment radio title={c().title} spoken={props.name && `${props.name}, ${c().title}`} selected={props.chosen === c().id} onPress={() => props.onChange(c().id)} />}
       </Each>
     </Segments>
   );
 }
 
 /** A part of `Segments`. */
-function Segment(props: { icon?: string; title: string; radio?: boolean; selected: boolean; onPress: () => void }) {
+function Segment(props: { icon?: string; title: string; spoken?: string; radio?: boolean; selected: boolean; onPress: () => void }) {
   return (
     <View
       role={props.radio ? "radio" : "tab"}
-      accessibilityLabel={props.title}
+      accessibilityLabel={props.spoken ?? props.title}
       accessibilityState={props.radio ? { checked: props.selected } : { selected: props.selected }}
       onPress={props.onPress}
       android={ripple()}

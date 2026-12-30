@@ -1,14 +1,15 @@
 import { cleanup, computed, effect, List, safeArea, Scroll, signal, Text, View, type ListRef, type Signal } from "nsh";
 import { Input } from "nsh/base";
 import { BackHandler } from "nsh/mobile";
-import { Bell, ClipboardPaste, FlaskConical, Info, PawPrint, Search, SlidersHorizontal, X } from "nsh-icon-lucide";
+import { Bell, ChevronRight, ClipboardPaste, FlaskConical, Info, PawPrint, Search, SlidersHorizontal, Ticket, X } from "nsh-icon-lucide";
 import { arrangement, FilterSheet, untouched, UPGRADE_CHOICES } from "./arrange";
 import { Outdated, plural, QueueStrip } from "./BuilderStrip";
 import { catalogPhase, syncCatalog } from "./catalog";
 import { CollapsingHeader, createCollapse } from "./CollapsingHeader";
 import { Action, Bar, IconButton, MoreMenu, Note, VillageSwitch } from "./controls";
-import { amount, artUrl, listUpgrades, TABS, village, type CostLeft, type Queue, type Section, type Tab, type Upgrade } from "./data";
-import { prefetchArtwork, ResourceIcon } from "./Icon";
+import { amount, artUrl, goldPass, listUpgrades, TABS, village, type CostLeft, type Queue, type Section, type Tab, type Upgrade } from "./data";
+import { GoldPassSheet } from "./GoldPassSheet";
+import { Icon, prefetchArtwork, ResourceIcon } from "./Icon";
 import { createSheet } from "./sheet";
 import { createFade } from "./motion";
 import { colors, radius, ripple, SLIDE, sliding, tabColor, type } from "./theme";
@@ -103,6 +104,13 @@ export function UpgradesScreen(props: {
     };
   });
   const arranging = signal(false);
+  const passing = signal(false);
+  /** The boost of what this tab is mostly about. */
+  const boost = computed(() => {
+    const { builder, research } = goldPass();
+    const [name, percent] = tab() === "army" ? ["Research Boost", research] : ["Builder Boost", builder];
+    return percent ? `${name}: next upgrades ${percent}% off` : null;
+  });
   const collapse = createCollapse();
   const fade = createFade(() => `${builderBase()} ${tab()} ${part()}`);
   /** Where each tab's name stands, for the one line under them. */
@@ -195,6 +203,7 @@ export function UpgradesScreen(props: {
                 items={[
                   { icon: Search, label: "Search upgrades", onSelect: () => searching.set(true) },
                   { icon: ClipboardPaste, label: "Import player data", onSelect: props.onImport },
+                  ...(village() ? [{ icon: Ticket, label: "Gold Pass", onSelect: () => passing.set(true) }] : []),
                   { icon: Bell, label: "Notifications", onSelect: props.onReminders },
                 ]}
               />
@@ -273,6 +282,21 @@ export function UpgradesScreen(props: {
               <Outdated now={now()} />
               <If when={summary()}>
                 {(of) => <Summary percent={of().percent} title={of().title} detail={of().detail || null} costs={of().costs} color={tabColor(tab())} />}
+              </If>
+              <If when={boost()}>
+                {(text) => (
+                  <View
+                    role="button"
+                    accessibilityLabel={`${text()}. Change`}
+                    onPress={() => passing.set(true)}
+                    android={ripple()}
+                    style={{ marginHorizontal: -8, paddingHorizontal: 8, borderRadius: radius.lg, minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12 }}
+                  >
+                    <Icon icon={Ticket} size={20} tone="medium" />
+                    <Text style={[type.bodyMedium, { flex: 1, color: colors().textHigh }]}>{text()}</Text>
+                    <Icon icon={ChevronRight} size={18} tone="low" />
+                  </View>
+                )}
               </If>
               <If when={village()?.catalogReady && unresolved().length}>
                 {(n) => (
@@ -357,6 +381,7 @@ export function UpgradesScreen(props: {
         </List>
       </View>
 
+      <GoldPassSheet open={passing()} onClose={() => passing.set(false)} />
       <sheet.Sheet />
       <FilterSheet
         open={arranging()}

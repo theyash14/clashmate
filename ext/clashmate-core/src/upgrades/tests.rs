@@ -59,6 +59,12 @@ impl Dir {
         serde_json::from_str(&Upgrades::start(self.d(), id.into(), 7200)).unwrap()
     }
 
+    /// Percent off for builders and for research.
+    fn boosts(&self) -> (i64, i64) {
+        let of: Value = serde_json::from_str(&GoldPass::get(self.d())).unwrap();
+        (of["builder"].as_i64().unwrap(), of["research"].as_i64().unwrap())
+    }
+
     fn count(&self, table: &str) -> i64 {
         db::with(&self.d(), |o| o.conn.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))).unwrap()
     }
@@ -138,6 +144,79 @@ fn a_database_of_the_second_version_keeps_its_import_and_timers() {
     // Deleting a profile still takes everything of it along.
     db::with(&dir.d(), |o| o.conn.execute("DELETE FROM profiles", [])).unwrap();
     assert_eq!((dir.count("imported_entities"), dir.count("timers")), (0, 0));
+}
+
+#[test]
+fn a_database_of_the_fourth_version_has_no_boosts_yet() {
+    let dir = filled("migrate-4");
+    db::with(&dir.d(), |o| o.conn.execute("UPDATE profiles SET builder_boost = 0, research_boost = 0, boosts_until_ms = NULL", [])).unwrap();
+    let before = dir.content();
+    let file = dir.0.join("upgrades.sqlite");
+    // Back to how 1.8.0 left it.
+    db::with(&dir.d(), |o| {
+        o.conn.execute_batch(
+            "ALTER TABLE profiles DROP COLUMN builder_boost; ALTER TABLE profiles DROP COLUMN research_boost;
+             ALTER TABLE profiles DROP COLUMN boosts_until_ms; PRAGMA user_version = 4;",
+        )
+    })
+    .unwrap();
+    let old = Dir::new_unlocked("migrate-4-old");
+    std::fs::create_dir_all(&old.0).unwrap();
+    rusqlite::Connection::open(&file).unwrap().execute("VACUUM INTO ?1", [old.0.join("upgrades.sqlite").display().to_string()]).unwrap();
+    assert_eq!(old.content(), before);
+    assert_eq!((old.count("pragma_user_version WHERE user_version = 5"), old.boosts()), (1, (0, 0)));
+}
+
+#[test]
+fn a_boost_lowers_the_next_upgrades_until_the_season_ends() {
+    let dir = Dir::new("boosts");
+    assert!(!GoldPass::set(dir.d(), 20, 0).is_empty() && dir.boosts() == (0, 0));
+    dir.catalog(CATALOG, "e").unwrap();
+    dir.import(&json!({
+        "tag": "#P0Y8", "timestamp": db::now() - 60,
+        "buildings": [{ "data": 1000001, "lvl": 14 }, { "data": 1000007, "lvl": 2 }],
+        "heroes": [{ "data": 28000000, "lvl": 2, "timer": 2000 }, { "data": 28000001, "lvl": 2 }],
+        "units": [{ "data": 4000001, "lvl": 1 }],
+    }));
+    let row = |search: &str| {
+        let rows: Vec<Value> = serde_json::from_str(&Upgrades::choices(dir.d(), false)).unwrap();
+        let row = rows.into_iter().find(|r| r["name"] == search).unwrap_or_else(|| panic!("{search}"));
+        (row["id"].as_str().unwrap().to_owned(), row["cost"].as_i64().unwrap(), row["seconds"].as_i64().unwrap())
+    };
+    let part = |full: i64, off: i64| full * (100 - off) / 100;
+    let timer = |name: &str| {
+        let overview: Value = serde_json::from_str(&Overview::get(dir.d(), false)).unwrap();
+        overview["timers"].as_array().unwrap().iter().find(|t| t["name"] == name).unwrap()["seconds"].as_i64().unwrap()
+    };
+    let (id, cost, seconds) = row("Archer Queen");
+    let archer = row("Archer");
+    let left = |d: &Dir| d.page(false, "army", "", "upgrading", ALL)["costs"].clone();
+    let total = left(&dir);
+    assert_eq!(timer("Barbarian King"), 3600);
+
+    assert_eq!(GoldPass::set(dir.d(), 20, 10), "");
+    assert_eq!(dir.boosts(), (20, 10));
+    assert_eq!((row("Archer Queen").1, row("Archer Queen").2), (part(cost, 20), Boosts { builder: 20, ..Boosts::default() }.seconds(seconds, "hero", false)));
+    assert_eq!(row("Archer").1, part(archer.1, 10));
+    let path: Vec<Value> = serde_json::from_str(&Upgrades::path(dir.d(), id.clone())).unwrap();
+    assert_eq!(path[0]["cost"], part(cost, 20));
+    // What all levels still cost takes longer than a season, so it stays whole.
+    assert_eq!(left(&dir), total);
+    assert!(GoldPass::set(dir.d(), 25, 0).contains("boost") && dir.boosts() == (20, 10));
+
+    // A running one shows how far it is of its boosted time (48 minutes are rounded down to 40), also when the boost is over.
+    let short = row("Archer Queen").2;
+    assert_ne!(Upgrades::start(dir.d(), id, short as u32), "null");
+    assert_eq!((timer("Barbarian King"), timer("Archer Queen")), (2400, short));
+    db::write(&dir.d(), |c| c.execute("UPDATE profiles SET boosts_until_ms = ?1", [db::now_ms() - 1])).unwrap();
+    db::with(&dir.d(), |o| o.change(|_| Ok(()))).unwrap();
+    assert_eq!((dir.boosts(), row("Archer").1), ((0, 0), archer.1));
+    assert_eq!((timer("Barbarian King"), timer("Archer Queen")), (2400, short));
+
+    // Another player has their own.
+    assert_eq!(GoldPass::set(dir.d(), 20, 10), "");
+    dir.import(&json!({ "tag": "#QQQ", "timestamp": db::now() - 60, "heroes": [{ "data": 28000001, "lvl": 2 }] }));
+    assert_eq!(dir.boosts(), (0, 0));
 }
 
 #[test]
@@ -1463,7 +1542,7 @@ impl Dir {
     /// Everything a backup has to bring back, without the IDs.
     fn content(&self) -> Vec<String> {
         let queries = [
-            "SELECT tag || name || created_ms || selected_ms || ifnull(builders, '-') || ifnull(builders_source, '-') FROM profiles",
+            "SELECT tag || name || created_ms || selected_ms || ifnull(builders, '-') || ifnull(builders_source, '-') || builder_boost || research_boost || ifnull(boosts_until_ms, '-') FROM profiles",
             "SELECT tag || payload_ms || imported_ms || raw_json || hash || warnings || ifnull(town_hall, '-') FROM imports",
             "SELECT data_id || type || builder || ifnull(level, '-') || count || source_path FROM imported_entities",
             "SELECT tag || (import_id IS NULL) || data_id || kind || builder || ifnull(from_level, '-') ||
@@ -1491,6 +1570,7 @@ fn filled(name: &str) -> Dir {
     let row = dir.rows(false, "army", "archer").remove(0);
     assert!(!dir.start(row["id"].as_str().unwrap()).is_null());
     assert_eq!(Overview::set_builders(dir.d(), 5), "");
+    assert_eq!(GoldPass::set(dir.d(), 20, 15), "");
     dir.import(&json!({ "tag": "#QQQ", "timestamp": db::now() - 60, "heroes": [{ "data": 28000000, "lvl": 9 }] }));
     assert_eq!(Profiles::select(dir.d(), "#P0Y8".into()), "");
     assert_eq!(Settings::set_theme(dir.d(), "dark".into()), "");
@@ -1529,6 +1609,7 @@ fn a_backup_only_adds_to_what_is_here() {
     let review = phone.restore(&text);
     assert_eq!((review["profiles"][0]["newProfile"].clone(), review["profiles"][0]["imports"].clone()), (json!(false), json!(2)));
     assert_eq!((phone.count("profiles"), phone.count("imports")), (3, 5));
+    assert_eq!(phone.count("profiles WHERE builder_boost = 20 AND research_boost = 15"), 1);
     // The newer export says what runs now: the backup's own timer is left out.
     assert_eq!(phone.count("timers WHERE import_id IS NULL"), 0);
     // The profile shown and the settings stay.
@@ -1545,7 +1626,11 @@ fn a_file_that_is_no_whole_backup_changes_nothing() {
         assert!(why(foreign).contains("isn’t a ClashMate backup"), "{foreign}");
     }
     assert!(why(&text.replacen("\"format\":1", "\"format\":2", 1)).contains("newer version"));
-    for damaged in [&text[..text.len() / 2], &text.replace("#QQQ", "#Q!"), &text.replacen("\"tag\":\"#QQQ\"", "\"tag\":\"#QQL\"", 1)] {
+    // One from before 1.9.0 has no boosts.
+    let mut old: Value = serde_json::from_str(&text).unwrap();
+    old["profiles"].as_array_mut().unwrap().iter_mut().for_each(|p| drop(p.as_object_mut().unwrap().remove("boosts")));
+    assert!(old.to_string() != text && backup::read(&old.to_string(), db::now_ms()).is_ok());
+    for damaged in [&text[..text.len() / 2], &text.replace("#QQQ", "#Q!"), &text.replacen("\"tag\":\"#QQQ\"", "\"tag\":\"#QQL\"", 1), &text.replace("\"builder\":20", "\"builder\":25")] {
         assert!(why(damaged).contains("damaged"));
     }
 }

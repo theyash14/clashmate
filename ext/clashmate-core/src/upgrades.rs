@@ -6,7 +6,9 @@ use rusqlite::params;
 use serde::Serialize;
 
 use crate::{
-    backup, catalog, db, history,
+    backup,
+    boosts::{Boosts, season_end},
+    catalog, db, history,
     import::{self, Fatal},
     legacy::{self, Forget},
     official,
@@ -415,6 +417,35 @@ impl Overview {
     }
 }
 
+/// The boosts of the Gold Pass, of the player shown.
+#[module]
+pub struct GoldPass;
+
+#[module]
+impl GoldPass {
+    /// `{builder, research, until}`: percent, 0 without a boost, and when the season ends, in Unix seconds.
+    pub fn get(dir: String) -> String {
+        let now = db::now_ms();
+        json(db::with(&dir, |o| {
+            let tag: Option<String> = o.village()?.map(|v| v.info.tag.clone());
+            let boosts = tag.map(|tag| Boosts::of(&o.conn, &tag)).transpose()?.flatten().unwrap_or_default().now(now);
+            Ok(serde_json::json!({ "builder": boosts.builder, "research": boosts.research, "until": season_end(now) / 1000 }).to_string())
+        }))
+    }
+
+    /// Sets both until the season ends; "" on success, else the error.
+    pub fn set(dir: String, builder: u32, research: u32) -> String {
+        let boosts = Boosts { builder: builder.into(), research: research.into(), until_ms: season_end(db::now_ms()) };
+        if !boosts.valid() {
+            return "No such boost".into();
+        }
+        one(db::with(&dir, |o| {
+            let Some(tag) = o.village()?.map(|v| v.info.tag.clone()) else { return Ok(0) };
+            o.change(|c| boosts.save(c, &tag))
+        }))
+    }
+}
+
 /// Which timers get a notification.
 #[module]
 pub struct Reminders;
@@ -461,8 +492,8 @@ fn save_timer(o: &mut db::Open, id: &str, left: i64, now: i64) -> rusqlite::Resu
     let Some(timer) = village.start(id, left, now) else { return Ok(None) };
     o.change(|c| {
         c.execute(
-            "INSERT INTO timers (tag, data_id, kind, builder, from_level, target_level, ends_ms)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            "INSERT INTO timers (tag, data_id, kind, builder, from_level, target_level, ends_ms, created_ms)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             params![
                 village.info.tag,
                 timer.data_id,
@@ -470,7 +501,8 @@ fn save_timer(o: &mut db::Open, id: &str, left: i64, now: i64) -> rusqlite::Resu
                 timer.builder,
                 timer.from,
                 timer.target,
-                now + timer.seconds * 1000
+                now + timer.seconds * 1000,
+                now
             ],
         )?;
         Ok(Some(format!("t{}", c.last_insert_rowid())))

@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 
-use crate::reminders::uses_builder;
+use crate::{boosts::Boosts, reminders::uses_builder};
 
 mod overview;
 
@@ -56,6 +56,8 @@ struct Timer {
     target: Option<i64>,
     ends_ms: i64,
     reminder: bool,
+    /// When it was started in the app; the export has the others.
+    created_ms: Option<i64>,
 }
 
 impl Timer {
@@ -101,6 +103,8 @@ pub struct Village {
     timers: Vec<Timer>,
     /// The Town Hall and the Builder Hall of the official data.
     halls: [Option<i64>; 2],
+    /// What the player set, also when the season is over.
+    boosts: Boosts,
     /// The artwork of a resource by its slug.
     resources: HashMap<String, String>,
 }
@@ -673,7 +677,7 @@ impl Village {
         let mut timers: Vec<Timer> = conn
             .prepare(
                 "SELECT id, import_id IS NOT NULL, entity_id, data_id, kind, builder, from_level, target_level, ends_ms,
-                        reminder, label, builder_slot
+                        reminder, label, builder_slot, created_ms
                  FROM timers
                  WHERE ends_ms IS NOT NULL AND (import_id = ?1 OR (import_id IS NULL AND tag = ?2))
                  ORDER BY ends_ms, id",
@@ -692,6 +696,7 @@ impl Village {
                     reminder: r.get(9)?,
                     label: r.get(10)?,
                     slot: r.get(11)?,
+                    created_ms: r.get(12)?,
                 })
             })?
             .collect::<rusqlite::Result<_>>()?;
@@ -710,7 +715,14 @@ impl Village {
             .collect::<rusqlite::Result<_>>()?;
 
         let halls = official.map_or([None; 2], |s| s.halls);
-        Ok(Some(Village { info, items, levels, ores, timers, halls, resources }))
+        let boosts = Boosts::of(conn, &info.tag)?.unwrap_or_default();
+        Ok(Some(Village { info, items, levels, ores, timers, halls, boosts, resources }))
+    }
+
+    /// How long the upgrade of a timer takes in all.
+    fn whole(&self, timer: &Timer, item: &Item, seconds: i64) -> i64 {
+        let since = if timer.imported { self.info.exported_at * 1000 } else { timer.created_ms.unwrap_or(timer.ends_ms) };
+        self.boosts.whole(seconds, &item.kind, item.builder, since, timer.ends_ms)
     }
 
     fn levels(&self, item: &Item) -> &[Level] {
@@ -800,6 +812,7 @@ impl Village {
         let hall = self.hall(builder);
         let running = self.running(now_ms);
         let numbers = self.numbers();
+        let boosts = self.boosts.now(now_ms);
         let busy: HashSet<Queue> =
             self.timers.iter().filter(|t| t.ends_ms > now_ms).filter_map(|t| queue(&t.kind, t.builder)).collect();
         let mut out = Vec::new();
@@ -824,11 +837,11 @@ impl Village {
                     next: target.map(|l| l.level),
                     hall_max,
                     art: item.art.clone(),
-                    cost: target.and_then(|l| l.cost),
+                    cost: target.and_then(|l| l.cost).map(|c| boosts.cost(c, &item.kind, builder)),
                     resource: target.and_then(|l| Some(resource_name(&resource_key(l.resource.as_deref()?, builder)))),
                     resource_art: target.and_then(|l| self.resource_art(l.resource.as_deref()?, builder)),
                     // Equipment is upgraded right away.
-                    seconds: target.and_then(|l| l.seconds).filter(|_| tab != EQUIPMENT),
+                    seconds: target.and_then(|l| l.seconds).filter(|_| tab != EQUIPMENT).map(|s| boosts.seconds(s, &item.kind, builder)),
                     state: State::Available,
                     reason: None,
                     note: None,
@@ -852,14 +865,16 @@ impl Village {
             };
             for (n, timer) in timers.iter().enumerate() {
                 let target = timer.target().unwrap_or(item.level + 1);
+                let level = levels.iter().find(|l| l.level == target);
                 out.push(Row {
+                    seconds: level.and_then(|l| l.seconds).map(|s| self.whole(timer, item, s)),
                     next: Some(target),
                     state: State::Running,
                     ends_at: Some(ends_at(timer)),
                     imported: timer.imported,
                     timer: Some(timer.id),
                     reminder: timer.reminder,
-                    ..row(format!("{}t{}", item.id, timer.id), Some(n as i64), levels.iter().find(|l| l.level == target))
+                    ..row(format!("{}t{}", item.id, timer.id), Some(n as i64), level)
                 });
             }
             let rest = item.count - timers.len() as i64;
@@ -1004,6 +1019,7 @@ impl Village {
         let Some(row) = self.find(id, now_ms) else { return Vec::new() };
         let item = &self.items[row.item];
         let hall = self.hall(item.builder);
+        let boosts = self.boosts.now(now_ms);
         if item.kind == "helper" {
             return Vec::new();
         }
@@ -1013,10 +1029,10 @@ impl Village {
             .take(PATH_LEVELS)
             .map(|l| PathLevel {
                 level: l.level,
-                cost: l.cost,
+                cost: l.cost.map(|c| boosts.cost(c, &item.kind, item.builder)),
                 resource: l.resource.as_deref().map(|r| resource_name(&resource_key(r, item.builder))),
                 resource_art: l.resource.as_deref().and_then(|r| self.resource_art(r, item.builder)),
-                seconds: l.seconds,
+                seconds: l.seconds.map(|s| boosts.seconds(s, &item.kind, item.builder)),
                 lock: self.lock(item, l, hall),
             })
             .collect()
