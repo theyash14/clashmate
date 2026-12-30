@@ -1,7 +1,7 @@
 import { safeArea, Scroll } from "nsh";
 import { ReminderSettings } from "./ReminderSettings";
-import { SubPage } from "./SubPage";
-import { gutter } from "./layout";
+import { gutter } from "./ui/layout";
+import { SubPage } from "./ui/SubPage";
 
 /** What the bell opens. */
 export function ReminderScreen(props: { onBack: () => void }) {

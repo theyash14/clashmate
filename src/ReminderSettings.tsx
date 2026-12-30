@@ -1,6 +1,6 @@
 import { Bell, Clock, Hammer, Timer } from "nsh-icon-lucide";
-import { Group, SettingRow, SwitchRow } from "./controls";
 import { allowed, allowNotifications, exactAllowed, openExactSettings, setSwitch, switches } from "./reminders";
+import { Group, SettingRow, SwitchRow } from "./ui/Settings";
 
 /**
  * What the app notifies about, for all timers: a part of the settings, and what the bell opens. What Android

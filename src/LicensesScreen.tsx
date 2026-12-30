@@ -1,8 +1,8 @@
 import { computed, List, safeArea, Text } from "nsh";
 import { licenseTexts } from "./data";
-import { SubPage } from "./SubPage";
-import { colors, type } from "./theme";
-import { gutter } from "./layout";
+import { gutter } from "./ui/layout";
+import { SubPage } from "./ui/SubPage";
+import { colors, type } from "./ui/theme";
 
 /** The licenses of the open-source work in the app, each once under its name, with what it is for. */
 export function LicensesScreen(props: { onBack: () => void }) {

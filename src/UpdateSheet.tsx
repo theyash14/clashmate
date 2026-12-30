@@ -1,10 +1,10 @@
 import { computed, safeArea, Scroll, Text, View } from "nsh";
 import { Download } from "nsh-icon-lucide";
-import { Action, Bar } from "./controls";
-import { Icon } from "./Icon";
-import { largeText, narrow } from "./layout";
-import { Panel } from "./Panel";
-import { colors, GUTTER, radius, type } from "./theme";
+import { Bar } from "./ui/Bar";
+import { Action, PillButton } from "./ui/Button";
+import { largeText, narrow } from "./ui/layout";
+import { Panel } from "./ui/Panel";
+import { colors, GUTTER, type } from "./ui/theme";
 import { installUpdate, putOff, updateOffered, updateStatus } from "./update";
 
 /**
@@ -16,22 +16,15 @@ export function UpdateButton(props: { onPress: () => void }) {
     const { step, percent } = updateStatus();
     return step === "downloading" ? `${percent}%` : step === "downloaded" ? "Install" : "Update";
   });
-  const small = computed(() => narrow() || largeText());
   return (
     <If when={updateOffered()}>
-      <View
-        role="button"
+      <PillButton
+        icon={Download}
+        label={label()}
         accessibilityLabel={`${label()}, ClashMate ${updateStatus().version}`}
+        compact={narrow() || largeText()}
         onPress={props.onPress}
-        activeStyle={{ opacity: 0.85 }}
-        style={{ minHeight: 48, justifyContent: "center", alignItems: "center", minWidth: 48, paddingHorizontal: 4 }}
-      >
-        <View style={{ minWidth: 32, minHeight: 32, alignItems: "center", justifyContent: "center", paddingHorizontal: small() ? 0 : 12, borderRadius: radius.full, backgroundColor: colors().accent }}>
-          <If when={!small()} else={<Icon icon={Download} size={18} tone="onAccent" />}>
-            <Text style={[type.labelLarge, { color: colors().onAccent, numberOfLines: 1 }]}>{label()}</Text>
-          </If>
-        </View>
-      </View>
+      />
     </If>
   );
 }

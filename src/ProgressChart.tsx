@@ -1,14 +1,15 @@
 import { computed, createAnimatedValue, effect, fontScale, reduceMotion, Text, untracked, View, type AnimatedValue } from "nsh";
 import { Lock } from "nsh-icon-lucide";
 import { plural } from "./BuilderStrip";
-import { Note } from "./controls";
-import { amount, artUrl, duration, spokenDuration, type Overview, type Tab, type Upgrade } from "./data";
+import { amount, artUrl, duration, type Overview, spokenDuration, type Tab, type Upgrade } from "./data";
 import { GlassRing, type Part } from "./GlassRing";
-import { Artwork, ResourceIcon } from "./Icon";
-import { largeText, narrow } from "./layout";
-import { smoothly } from "./motion";
-import { colors, pressRow, radius, ripple, type } from "./theme";
-import { price, StillNeeded, stillNeeded } from "./UpgradeRow";
+import { PressRow } from "./ui/Button";
+import { Artwork, ResourceIcon } from "./ui/Icon";
+import { largeText, narrow } from "./ui/layout";
+import { smoothly } from "./ui/motion";
+import { Note } from "./ui/Note";
+import { colors, radius, type } from "./ui/theme";
+import { price, stillNeeded, StillNeeded } from "./UpgradeRow";
 
 type Category = Overview["categories"][number];
 export type Picked = Category["id"] | null;
@@ -125,7 +126,7 @@ export function ProgressChart(props: { categories: Category[]; percent: number; 
               <Each of={c().next} key={(u) => u.id}>
                 {(u) => <NextRow item={u()} onOpen={() => props.onOpen(u())} />}
               </Each>
-              <Each of={c().locks}>
+              <Each of={c().locks} key={(_, i) => i}>
                 {(lock) => (
                   <View style={{ paddingVertical: 4 }}>
                     <Note icon={Lock} text={lock()} />
@@ -150,15 +151,13 @@ function CategoryRow(props: { category: Category; picked: boolean; onPress: () =
     return `${plural(maximum - current, "level")} left`;
   });
   return (
-    <View
-      role="button"
-      accessibilityLabel={`${about().title} progress, ${props.category.percent}%, ${amount(props.category.current)} of ${amount(props.category.maximum)} levels. ${remain()}`}
-      accessibilityState={{ expanded: props.picked }}
+    <PressRow
+      label={`${about().title} progress, ${props.category.percent}%, ${amount(props.category.current)} of ${amount(props.category.maximum)} levels. ${remain()}`}
+      picked={props.picked}
       onPress={props.onPress}
-      android={ripple()}
-      style={{ minHeight: 52, flexDirection: "row", alignItems: "center", gap: narrow() ? 8 : 10, paddingVertical: 6, paddingHorizontal: narrow() ? 4 : 8, borderRadius: radius.lg, backgroundColor: props.picked ? colors().surface2 : "transparent" }}
+      style={{ marginHorizontal: 0, minHeight: 52, flexDirection: "row", alignItems: "center", gap: narrow() ? 8 : 10, paddingVertical: 6, paddingHorizontal: narrow() ? 4 : 8 }}
     >
-      <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: colors().chart[about().color].base }} />
+      <View style={{ width: 10, height: 10, borderRadius: radius.xs, backgroundColor: colors().chart[about().color].base }} />
       <View style={{ flex: 1 }}>
         <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4 }}>
           <Text style={[type.titleSmall, { flex: 1, color: colors().textHigh }]}>{about().title}</Text>
@@ -166,7 +165,7 @@ function CategoryRow(props: { category: Category; picked: boolean; onPress: () =
         </View>
         <Text style={[type.bodySmall, { color: props.category.running > 0 ? colors().upgrading : colors().textMedium }]}>{remain()}</Text>
       </View>
-    </View>
+    </PressRow>
   );
 }
 
@@ -175,12 +174,10 @@ function NextRow(props: { item: Upgrade; onOpen: () => void }) {
   const name = computed(() => (props.item.copies > 1 ? `${props.item.name} × ${props.item.copies}` : props.item.name));
   const each = computed(() => (props.item.copies > 1 ? " each" : ""));
   return (
-    <View
-      role="button"
-      accessibilityLabel={`${name()}, level ${props.item.level} to ${props.item.next}. ${price(props.item.cost, props.item.resource)}, ${spokenDuration(props.item.seconds ?? 0)}${each()}`}
+    <PressRow
+      label={`${name()}, level ${props.item.level} to ${props.item.next}. ${price(props.item.cost, props.item.resource)}, ${spokenDuration(props.item.seconds ?? 0)}${each()}`}
       onPress={props.onOpen}
-      android={ripple()}
-      style={[pressRow, { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 6 }]}
+      style={{ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 6 }}
     >
       <Artwork url={props.item.art && artUrl(props.item.art)} size={44} corner={radius.md} bare />
       <View style={{ flex: 1, flexDirection: largeText() ? "column" : "row", alignItems: largeText() ? "stretch" : "center", columnGap: 12 }}>
@@ -200,6 +197,6 @@ function NextRow(props: { item: Upgrade; onOpen: () => void }) {
           </If>
         </View>
       </View>
-    </View>
+    </PressRow>
   );
 }

@@ -1,7 +1,7 @@
 import { batch, effect, lifecycle, signal, untracked } from "nsh";
 import { Reminders, Settings } from "clashmate-core";
-import { arrangement, timerArrangement, TIMER_CHOICES, UPGRADE_CHOICES } from "./arrange";
-import { dataDir, parse, selectProfile, village, type Tab } from "./data";
+import { arrangement, TIMER_CHOICES, timerArrangement, UPGRADE_CHOICES } from "./arrange";
+import { dataDir, parse, selectProfile, type Tab, village } from "./data";
 
 /** How long the app opens where it was left; Android, too, starts an app anew after about half an hour. */
 const KEPT = 30 * 60 * 1000;

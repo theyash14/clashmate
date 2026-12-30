@@ -1,7 +1,7 @@
 import { cleanup, computed, signal } from "nsh";
 import { boostsEnded, changed, overview, type Upgrade } from "./data";
-import { smoothly } from "./motion";
-import { removed, started } from "./Snackbar";
+import { removed, started } from "./timers";
+import { smoothly } from "./ui/motion";
 import { UpgradeSheet } from "./UpgradeSheet";
 
 const seconds = () => Math.floor(Date.now() / 1000);

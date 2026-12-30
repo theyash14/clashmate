@@ -1,6 +1,7 @@
 import { Text, View } from "nsh";
 import { Figure } from "./SheetHead";
-import { colors, finishing, CARD_PRESSED, pressing, radius, ripple, type } from "./theme";
+import { PressCard } from "./ui/Button";
+import { colors, finishing, type } from "./ui/theme";
 import { Progress } from "./UpgradeRow";
 
 /** The one thing that stands out on a page: an upgrade with its time, large. */
@@ -18,18 +19,10 @@ export function FocusCard(props: {
   seconds: number | null;
   now: number;
   accessibilityLabel: string;
-  onPress?: () => void;
+  onPress: () => void;
 }) {
   return (
-    <View
-      accessible
-      role={props.onPress ? "button" : undefined}
-      accessibilityLabel={props.accessibilityLabel}
-      onPress={() => props.onPress?.()}
-      android={ripple(props.onPress !== undefined)}
-      activeStyle={props.onPress ? CARD_PRESSED : undefined}
-      style={{ ...pressing(), gap: 16, padding: 20, borderRadius: radius.xl, backgroundColor: colors().surface1 }}
-    >
+    <PressCard label={props.accessibilityLabel} onPress={props.onPress}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={[type.labelMedium, { color: colors().textMedium }]}>{props.label}</Text>
@@ -44,6 +37,6 @@ export function FocusCard(props: {
       <If when={!props.ready && props.seconds}>
         <Progress item={{ endsAt: props.endsAt, seconds: props.seconds }} now={props.now} height={6} />
       </If>
-    </View>
+    </PressCard>
   );
 }

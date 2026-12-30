@@ -1,15 +1,18 @@
 import { computed, effect, signal, Image, List, safeArea, Text, View, type ListRef, type Signal } from "nsh";
 import { Bell, ChevronRight, ClipboardPaste, Crown, Info, SlidersHorizontal } from "nsh-icon-lucide";
-import { plural } from "./BuilderStrip";
 import { arrangement, FilterSheet, untouched, UPGRADE_CHOICES } from "./arrange";
+import { plural } from "./BuilderStrip";
 import { catalogPhase, syncCatalog } from "./catalog";
-import { Action, Bar, IconButton, MoreMenu, VillageSwitch } from "./controls";
-import { amount, artUrl, duration, figureUrl, listHeroes, spokenDuration, village, type Upgrade } from "./data";
-import { Artwork, createArtwork, Icon, imageOff } from "./Icon";
+import { amount, artUrl, duration, figureUrl, listHeroes, spokenDuration, type Upgrade, village } from "./data";
 import { createSheet } from "./sheet";
-import { createFade } from "./motion";
-import { CARD_PRESSED, colors, divider, pressing, pressRow, radius, ripple, type } from "./theme";
-import { heroColumns, largeText, pageBottom, pageGutter } from "./layout";
+import { Bar } from "./ui/Bar";
+import { Action, IconButton, PressRow } from "./ui/Button";
+import { Artwork, createArtwork, Icon, imageOff } from "./ui/Icon";
+import { heroColumns, largeText, pageBottom, pageGutter } from "./ui/layout";
+import { MoreMenu } from "./ui/Menu";
+import { createFade } from "./ui/motion";
+import { VillageSwitch } from "./ui/Segments";
+import { colors, divider, radius, type } from "./ui/theme";
 import { Levels, Ores, Pair, Progress } from "./UpgradeRow";
 
 /** The heroes of one village as cards, two to four in a row, then the Home Village's equipment. */
@@ -180,13 +183,11 @@ function HeroCard(props: { item: Upgrade; now: number; onOpen: () => void }) {
   const art = computed(() => figure.url() ?? icon.url());
   return (
     <View style={{ flex: 1 }}>
-      <View
-        role="button"
-        accessibilityLabel={`${props.item.name}, level ${props.item.level}. ${spoken()}`}
+      <PressRow
+        card
+        label={`${props.item.name}, level ${props.item.level}. ${spoken()}`}
         onPress={props.onOpen}
-        android={ripple()}
-        activeStyle={CARD_PRESSED}
-        style={[pressRow, pressing(), { gap: 8, paddingVertical: 12 }]}
+        style={{ gap: 8, paddingVertical: 12 }}
       >
         <View style={{ height: 172 }}>
           <Image
@@ -221,7 +222,7 @@ function HeroCard(props: { item: Upgrade; now: number; onOpen: () => void }) {
         <Text style={[timed() ? type.numeralSmall : type.labelMedium, { color: timed() ? (over() ? colors().ready : colors().upgrading) : colors().textMedium }]}>
           {timed() ? (over() ? "Ready" : duration((props.item.endsAt ?? 0) - props.now)) : status()}
         </Text>
-      </View>
+      </PressRow>
     </View>
   );
 }
@@ -232,12 +233,10 @@ function EquipmentRow(props: { item: Upgrade; first: boolean; onOpen: () => void
   const costs = computed(() => (props.item.equipment?.costs ?? []).map((c) => `${amount(c.amount)} ${c.name}`).join(", "));
   return (
     <View style={divider(!props.first)}>
-      <View
-        role="button"
-        accessibilityLabel={`${props.item.name}, level ${props.item.level}${hero() ? `, ${hero()}` : ""}. ${props.item.reason ?? costs()}`}
+      <PressRow
+        label={`${props.item.name}, level ${props.item.level}${hero() ? `, ${hero()}` : ""}. ${props.item.reason ?? costs()}`}
         onPress={props.onOpen}
-        android={ripple()}
-        style={[pressRow, { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 80, paddingVertical: 12 }]}
+        style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 80, paddingVertical: 12 }}
       >
         <Artwork url={props.item.art && artUrl(props.item.art)} size={56} corner={radius.lg} bare />
         <View style={{ flex: 1, gap: 2 }}>
@@ -252,7 +251,7 @@ function EquipmentRow(props: { item: Upgrade; first: boolean; onOpen: () => void
           <Ores item={props.item} />
         </View>
         <Icon icon={ChevronRight} size={20} tone="low" />
-      </View>
+      </PressRow>
     </View>
   );
 }

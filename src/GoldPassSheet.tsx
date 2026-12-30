@@ -1,9 +1,10 @@
 import { Text, View } from "nsh";
 import { Info } from "nsh-icon-lucide";
-import { Choices, Note } from "./controls";
 import { goldPass, moment, setGoldPass, village } from "./data";
-import { Panel, PanelContent } from "./Panel";
-import { colors, type } from "./theme";
+import { Note } from "./ui/Note";
+import { Panel, PanelContent } from "./ui/Panel";
+import { Choices } from "./ui/Segments";
+import { colors, type } from "./ui/theme";
 
 const STEPS = [0, 10, 15, 20].map((n) => ({ id: String(n), title: n ? `${n}%` : "Off" }));
 

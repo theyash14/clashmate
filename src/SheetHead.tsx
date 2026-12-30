@@ -1,8 +1,8 @@
 import { computed, Image, Text, View, type JSX } from "nsh";
 import { artUrl, figureUrl } from "./data";
-import { artworkLoaded, createArtwork, Icon, imageOff, ResourceIcon, sharpSize } from "./Icon";
-import { narrow } from "./layout";
-import { colors, radius, type } from "./theme";
+import { artworkLoaded, createArtwork, Icon, imageOff, ResourceIcon, sharpSize } from "./ui/Icon";
+import { narrow } from "./ui/layout";
+import { colors, radius, type } from "./ui/theme";
 
 /** From this text size on, the level and the facts grow no more: they are large already, and "85 → 86" stays on one line. */
 const LARGEST = 1.15;

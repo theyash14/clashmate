@@ -1,20 +1,22 @@
 import { batch, cleanup, computed, createAnimatedValue, effect, Image, reduceMotion, safeArea, Scroll, signal, Text, View, type ScrollRef, type Signal, type ViewRef } from "nsh";
 import { ChevronDown, ClipboardPaste, History, Info, Settings as SettingsIcon } from "nsh-icon-lucide";
-import { catalogPhase, syncCatalog } from "./catalog";
 import { BuilderStrip, Outdated } from "./BuilderStrip";
+import { catalogPhase, syncCatalog } from "./catalog";
+import { amount, artUrl, boostsEnded, changed, dayTitle, duration, moment, type Overview, overview, type Profile, spokenDuration, type Tab, updated, village } from "./data";
 import { FocusCard } from "./FocusCard";
-import { Action, IconButton, Note, VillageSwitch } from "./controls";
-import { amount, artUrl, boostsEnded, changed, dayTitle, duration, moment, overview, spokenDuration, updated, village, type Overview, type Profile, type Tab } from "./data";
-import { Artwork, artworkLoaded, createArtwork, Icon, ResourceIcon, sharpSize } from "./Icon";
 import { failureText, officialState, refreshOfficial } from "./player";
 import { DeleteProfileDialog, ProfilesSheet } from "./ProfileSheets";
-import { CATEGORIES, ProgressChart, type Picked } from "./ProgressChart";
-import { PULL, RefreshIndicator } from "./RefreshIndicator";
-import { createFade } from "./motion";
+import { CATEGORIES, type Picked, ProgressChart } from "./ProgressChart";
 import { createSheet } from "./sheet";
-import { colors, radius, ripple, type } from "./theme";
-import { largeText, pageBottom, pageGutter, twoColumns } from "./layout";
 import { TimerRow } from "./TimerRow";
+import { Action, IconButton, PressRow, TextAction } from "./ui/Button";
+import { Artwork, artworkLoaded, createArtwork, Icon, ResourceIcon, sharpSize } from "./ui/Icon";
+import { largeText, pageBottom, pageGutter, twoColumns } from "./ui/layout";
+import { createFade } from "./ui/motion";
+import { Note } from "./ui/Note";
+import { PULL, RefreshIndicator } from "./ui/RefreshIndicator";
+import { VillageSwitch } from "./ui/Segments";
+import { colors, radius, type } from "./ui/theme";
 import { UpdateButton, UpdateSheet } from "./UpdateSheet";
 
 /** The timers that show before "View all". */
@@ -126,12 +128,10 @@ export function OverviewScreen(props: {
   return (
     <View onTouchStartCapture={() => closing || stop()} style={{ flex: 1, paddingTop: safeArea().top }}>
       <View style={{ minHeight: 64, flexDirection: "row", alignItems: "center", paddingHorizontal: pageGutter(1040) - 12 }}>
-        <View
-          role="button"
-          accessibilityLabel={`Profiles, ${village()?.name ?? "none yet"}`}
+        <PressRow
+          label={`Profiles, ${village()?.name ?? "none yet"}`}
           onPress={() => switching.set(true)}
-          android={ripple()}
-          style={{ flexShrink: 1, minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12, borderRadius: radius.lg }}
+          style={{ flexShrink: 1, marginHorizontal: 0, minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12 }}
         >
           <If when={village()}>
             <Artwork url={avatar()} size={40} corner={radius.md} bare />
@@ -143,7 +143,7 @@ export function OverviewScreen(props: {
             </If>
           </View>
           <Icon icon={ChevronDown} tone="medium" size={20} />
-        </View>
+        </PressRow>
         <View style={{ flex: 1 }} />
         <UpdateButton onPress={() => updating.set(true)} />
         <IconButton icon={History} label="History" onPress={props.onHistory} />
@@ -290,11 +290,7 @@ function SectionHeader(props: { title: string; detail: string; action?: string |
       <Text role="header" accessibilityLabel={[props.title, props.detail].filter(Boolean).join(", ")} style={[type.titleMedium, { flexShrink: 1, color: colors().textHigh }]}>{props.title}</Text>
       <Text importantForAccessibility="no" style={[type.numeralSmall, { flexGrow: 1, flexShrink: 1, color: colors().textLow }]}>{props.detail}</Text>
       <If when={props.action}>
-        {(action) => (
-          <View role="button" accessibilityLabel={`${action()}, ${props.of ?? props.title}`} onPress={props.onAction} activeStyle={{ opacity: 0.6 }} style={{ minHeight: 48, paddingLeft: 12, justifyContent: "center" }}>
-            <Text style={[type.labelLarge, { color: colors().accent }]}>{action()}</Text>
-          </View>
-        )}
+        {(action) => <TextAction end label={action()} accessibilityLabel={`${action()}, ${props.of ?? props.title}`} onPress={() => props.onAction?.()} />}
       </If>
     </View>
   );

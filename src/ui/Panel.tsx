@@ -1,9 +1,10 @@
 import { safeArea, Scroll, Text, View, type JSX } from "nsh";
 import { Sheet } from "nsh/base";
+import { PressRow } from "./Button";
 import { Icon } from "./Icon";
-import { colors, divider, GUTTER, pressRow, radius, ripple, type } from "./theme";
 import { sheetMargin } from "./layout";
 import { createFade } from "./motion";
+import { colors, divider, GUTTER, radius, type } from "./theme";
 
 /** A bottom sheet with a grabber, closed by a swipe, back or a press beside it. */
 export function Panel(props: { open: boolean; label: string; onClose: () => void; children?: JSX.Element }) {
@@ -52,16 +53,14 @@ export function PanelContent(props: { of?: unknown; children?: JSX.Element }) {
 export function PanelOption(props: { icon: string; title: string; danger?: boolean; line?: boolean; onPress: () => void }) {
   return (
     <View style={divider(props.line ?? false)}>
-      <View
-        role="button"
-        accessibilityLabel={props.title}
+      <PressRow
+        label={props.title}
         onPress={props.onPress}
-        android={ripple()}
-        style={[pressRow, { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 16, paddingVertical: 8 }]}
+        style={{ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 16, paddingVertical: 8 }}
       >
         <Icon icon={props.icon} tone={props.danger ? "error" : "medium"} />
         <Text style={[type.bodyLarge, { flex: 1, color: props.danger ? colors().error : colors().textHigh }]}>{props.title}</Text>
-      </View>
+      </PressRow>
     </View>
   );
 }

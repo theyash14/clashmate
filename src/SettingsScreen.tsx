@@ -4,16 +4,17 @@ import { ArchiveRestore, ClipboardList, ClipboardPaste, Database, Info, Save, Ti
 import manifest from "../nsh.json";
 import { backupStep, forgetBackup, lastBackup, saveBackup } from "./backup";
 import { catalogPhase, catalogStatus, syncCatalog } from "./catalog";
-import { Choices, Group, SettingRow } from "./controls";
-import { dataDir, dayTitle, deleteAllProfiles, goldPass, moment, profiles, setTheme, theme, village, type Theme } from "./data";
-import { DeleteDialog } from "./DeleteDialog";
+import { dataDir, dayTitle, deleteAllProfiles, goldPass, moment, profiles, setTheme, type Theme, theme, village } from "./data";
 import { GoldPassSheet } from "./GoldPassSheet";
 import { ReminderSettings } from "./ReminderSettings";
-import { SubPage } from "./SubPage";
-import { colors, type } from "./theme";
-import { checkUpdate, updateStatus, updates } from "./update";
+import { DeleteDialog } from "./ui/DeleteDialog";
+import { gutter } from "./ui/layout";
+import { Choices } from "./ui/Segments";
+import { Group, SettingRow } from "./ui/Settings";
+import { SubPage } from "./ui/SubPage";
+import { colors, type } from "./ui/theme";
+import { checkUpdate, updates, updateStatus } from "./update";
 import { UpdateSheet } from "./UpdateSheet";
-import { gutter } from "./layout";
 
 const THEMES: { id: Theme; title: string }[] = [
   { id: "system", title: "System" },

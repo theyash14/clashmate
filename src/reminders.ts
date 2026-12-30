@@ -3,7 +3,7 @@ import { AppSettings } from "nsh/mobile";
 import { Reminders } from "clashmate-core";
 import { Alarms } from "nsh-alarms";
 import { changed, dataDir, parse, revision } from "./data";
-import { attempt } from "./Snackbar";
+import { attempt } from "./ui/Snackbar";
 
 export type SwitchKey = "timer_finished" | "builder_free";
 

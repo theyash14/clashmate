@@ -1,10 +1,12 @@
 import { computed, signal, Text, View } from "nsh";
 import { Hammer, Info } from "nsh-icon-lucide";
-import { Note } from "./controls";
-import { age, duration, setBuilders, village, type Overview, type Queue } from "./data";
-import { Icon } from "./Icon";
-import { Panel, PanelContent } from "./Panel";
-import { colors, pressRow, radius, ripple, type } from "./theme";
+import { age, duration, type Overview, type Queue, setBuilders, village } from "./data";
+import { ListRow } from "./ui/Button";
+import { NumberTile } from "./ui/Choice";
+import { Icon } from "./ui/Icon";
+import { Note } from "./ui/Note";
+import { Panel, PanelContent } from "./ui/Panel";
+import { colors, radius, type } from "./ui/theme";
 
 const WEEK = 7 * 24 * 60 * 60;
 
@@ -94,38 +96,11 @@ type Workers = {
   ask?: { hint: string; onPress: () => void };
 };
 
-const strip = { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8 } as const;
-
 /** Workers with a mark for each, busy ones first. */
 function WorkerStrip(props: Workers) {
   const label = computed(() => [props.title, props.detail, props.ask?.hint].filter(Boolean).join(". "));
-  // Android calls a view with onPress pressable whatever the press does, so the line that asks nothing has none.
   return (
-    <If
-      when={props.ask !== undefined}
-      else={
-        <View accessible accessibilityLabel={label()} style={strip}>
-          <WorkerRow {...props} />
-        </View>
-      }
-    >
-      <View
-        accessible
-        role="button"
-        accessibilityLabel={label()}
-        onPress={() => props.ask?.onPress()}
-        android={ripple()}
-        style={[pressRow, strip]}
-      >
-        <WorkerRow {...props} />
-      </View>
-    </If>
-  );
-}
-
-function WorkerRow(props: Workers) {
-  return (
-    <>
+    <ListRow label={label()} onPress={props.ask?.onPress} style={{ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8 }}>
       <Icon icon={props.icon} tone={props.busy === 0 ? "ready" : "medium"} />
       <View style={{ flex: 1 }}>
         <Text style={[type.titleSmall, { color: colors().textHigh }]}>{props.title}</Text>
@@ -143,7 +118,7 @@ function WorkerRow(props: Workers) {
       >
         {(total) => (
           <View style={{ flexDirection: "row", gap: 4 }}>
-            <Each of={Array.from({ length: total() }, (_, i) => i)}>
+            <Each of={Array.from({ length: total() }, (_, i) => i)} key={(i) => i}>
               {(i) => (
                 <View
                   style={{
@@ -158,7 +133,7 @@ function WorkerRow(props: Workers) {
           </View>
         )}
       </If>
-    </>
+    </ListRow>
   );
 }
 
@@ -171,26 +146,8 @@ function BuilderSheet(props: { open: boolean; total: number | null; onClose: () 
           Your import doesn’t list them. The 6th is B.O.B, whom you unlock in the Builder Base.
         </Text>
         <View role="radiogroup" style={{ flexDirection: "row", gap: 8 }}>
-          <Each of={[1, 2, 3, 4, 5, 6]}>
-            {(n) => (
-              <View
-                role="radio"
-                accessibilityLabel={plural(n(), "builder")}
-                accessibilityState={{ checked: props.total === n() }}
-                onPress={() => props.onPick(n())}
-                android={ripple()}
-                style={{
-                  flex: 1,
-                  minHeight: 56,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  borderRadius: radius.lg,
-                  backgroundColor: props.total === n() ? colors().accent : colors().surface2,
-                }}
-              >
-                <Text style={[type.titleMedium, { color: props.total === n() ? colors().onAccent : colors().textHigh }]}>{`${n()}`}</Text>
-              </View>
-            )}
+          <Each of={[1, 2, 3, 4, 5, 6]} key={(n) => n}>
+            {(n) => <NumberTile value={n()} label={plural(n(), "builder")} checked={props.total === n()} onPress={() => props.onPick(n())} />}
           </Each>
         </View>
       </PanelContent>

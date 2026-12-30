@@ -1,8 +1,8 @@
 import { cleanup, computed, effect, untracked } from "nsh";
 import { arrangement } from "./arrange";
 import { artUrl, figureUrl, listHeroes, listUpgrades, overview, village } from "./data";
-import { prefetchArtwork } from "./Icon";
 import { tab } from "./place";
+import { prefetchArtwork } from "./ui/Icon";
 
 /** The page the app opened on comes first. */
 const WAIT = 1200;

@@ -1,7 +1,7 @@
 import { computed, reduceMotion, token } from "nsh";
-import Geist from "../assets/fonts/Geist-Regular.ttf";
-import "../assets/fonts/Geist-SemiBold.ttf";
-import "../assets/fonts/Geist-Bold.ttf";
+import Geist from "../../assets/fonts/Geist-Regular.ttf";
+import "../../assets/fonts/Geist-SemiBold.ttf";
+import "../../assets/fonts/Geist-Bold.ttf";
 
 // The type and shapes of ClashMate's Elyx design; its colours are in theme.json, light and dark.
 
@@ -83,7 +83,7 @@ export const type = {
 };
 
 /** Pills (`full`) are for buttons, chips and round marks only. What lies in a rounded box takes the next smaller one. */
-export const radius = { sm: 8, md: 10, lg: 12, xl: 20, full: 999 };
+export const radius = { xs: 3, sm: 8, md: 10, lg: 12, xl: 20, full: 999 };
 /** A row inside a card or sheet that can be pressed: its ripple is rounded and reaches a little past the content. */
 export const pressRow = { marginHorizontal: -8, paddingHorizontal: 8, borderRadius: radius.lg };
 /** The line above a row, for all rows but the first. */

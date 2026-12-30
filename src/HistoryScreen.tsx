@@ -1,18 +1,17 @@
 import { computed, effect, fontScale, List, safeArea, Scroll, signal, Text, untracked, View, type JSX } from "nsh";
-import { ArrowLeftRight, Check, ChevronRight, ClipboardPaste, Download, History, Info, Trash2 } from "nsh-icon-lucide";
-import { Action, Note } from "./controls";
-import {
-  artUrl, compareImport, date, dayTitle, deleteImport, history, levelHistory, moment, revision, village, type Comparison, type Copies,
-  type HistoryEntry, type LevelHistory,
-} from "./data";
-import { DeleteDialog } from "./DeleteDialog";
-import { Artwork, Icon } from "./Icon";
+import { ArrowLeftRight, ChevronRight, ClipboardPaste, Download, History, Info, Trash2 } from "nsh-icon-lucide";
+import { artUrl, compareImport, type Comparison, type Copies, date, dayTitle, deleteImport, history, type HistoryEntry, type LevelHistory, levelHistory, moment, revision, village } from "./data";
 import { LevelsLine } from "./LevelsLine";
-import { Panel, PanelContent, PanelOption } from "./Panel";
 import { builderBase } from "./place";
-import { SubPage } from "./SubPage";
-import { colors, pressRow, radius, ripple, type } from "./theme";
-import { gutter } from "./layout";
+import { Action, PressRow } from "./ui/Button";
+import { FilterChip } from "./ui/Choice";
+import { DeleteDialog } from "./ui/DeleteDialog";
+import { Artwork, Icon } from "./ui/Icon";
+import { gutter } from "./ui/layout";
+import { Note } from "./ui/Note";
+import { Panel, PanelContent, PanelOption } from "./ui/Panel";
+import { SubPage } from "./ui/SubPage";
+import { colors, radius, type } from "./ui/theme";
 
 /** Pets and other items show under All only. */
 const FILTERS = [
@@ -79,8 +78,8 @@ export function HistoryScreen(props: { onBack: () => void; onImport: () => void 
             <View>
               <If when={levels()}>{(l) => <LevelsLine history={l()} builderBase={inBuilderBase()} most={640} />}</If>
               <Scroll horizontal scrollbar={false} style={{ flexGrow: 0, minHeight: 56 }} contentStyle={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <Each of={FILTERS}>
-                  {(f) => <Chip title={f().title} selected={filter() === f()} onPress={() => filter.set(f())} />}
+                <Each of={FILTERS} key={(f) => f.title}>
+                  {(f) => <FilterChip title={f().title} selected={filter() === f()} onPress={() => filter.set(f())} />}
                 </Each>
               </Scroll>
             </View>
@@ -139,36 +138,6 @@ function group(entries: HistoryEntry[]): Row[] {
     { key: `day-${day}`, day, count: entries.length, first: i === 0 },
     ...entries.map((entry) => ({ key: entry.key, entry })),
   ]);
-}
-
-function Chip(props: { title: string; selected: boolean; onPress: () => void }) {
-  return (
-    <View
-      role="button"
-      accessibilityState={{ selected: props.selected }}
-      onPress={props.onPress}
-      activeStyle={{ opacity: 0.6 }}
-      style={{ minHeight: 48, justifyContent: "center" }}
-    >
-      <View
-        style={{
-          minHeight: 32,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 4,
-          paddingLeft: props.selected ? 12 : 16,
-          paddingRight: 16,
-          borderRadius: radius.full,
-          backgroundColor: props.selected ? colors().accentContainer : colors().surface1,
-        }}
-      >
-        <If when={props.selected}>
-          <Icon icon={Check} size={18} tone="onAccentContainer" />
-        </If>
-        <Text style={[type.labelLarge, { color: props.selected ? colors().onAccentContainer : colors().textMedium }]}>{props.title}</Text>
-      </View>
-    </View>
-  );
 }
 
 /** The width of a day's mark. */
@@ -239,20 +208,17 @@ function Imported(props: { entry: HistoryEntry; name: string; onOpen: () => void
   const time = computed(() => moment(props.entry.at).time);
   const hall = computed(() => (props.entry.townHall === null ? props.name : `${props.name} · TH${props.entry.townHall}`));
   return (
-    <View
-      role="button"
-      accessible
-      accessibilityLabel={`Imported at ${time()}, ${hall()}`}
+    <PressRow
+      label={`Imported at ${time()}, ${hall()}`}
       onPress={props.onOpen}
-      android={ripple()}
-      style={[pressRow, { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 4 }]}
+      style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 4 }}
     >
       <View style={{ width: PICTURE, alignItems: "center" }}>
         <Icon icon={Download} size={20} tone="medium" />
       </View>
       <Text style={[type.bodyMedium, { flex: 1, color: colors().textMedium }]}>{`Imported at ${time()}`}</Text>
       <Icon icon={ChevronRight} size={16} tone="low" />
-    </View>
+    </PressRow>
   );
 }
 
@@ -391,7 +357,7 @@ function ComparisonPanel(props: { comparison: Comparison | null; onClose: () => 
         <If when={shown()?.changes.length === 0}>
           <Text style={[type.bodyMedium, { color: colors().textLow }]}>No changes.</Text>
         </If>
-        <Each of={shown()?.changes ?? []}>
+        <Each of={shown()?.changes ?? []} key={(_, i) => i}>
           {(c) => (
             <View>
               <Text style={[type.titleSmall, { color: colors().textHigh }]}>{c().name}</Text>

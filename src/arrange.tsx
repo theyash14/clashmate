@@ -1,14 +1,13 @@
 import { signal, Text, View } from "nsh";
-import { Check } from "nsh-icon-lucide";
-import { Action, RadioMark, TextAction } from "./controls";
 import type { Arrangement, Show, Sort, Timer } from "./data";
-import { Icon } from "./Icon";
-import { Panel, PanelContent } from "./Panel";
-import { colors, divider, pressRow, radius, ripple, type } from "./theme";
+import { Action, TextAction } from "./ui/Button";
+import { CheckChip, RadioGroup, RadioRow } from "./ui/Choice";
+import { Panel, PanelContent } from "./ui/Panel";
+import { colors, divider, type } from "./ui/theme";
 
 interface Choices<S extends string, F extends string> {
   /** The first one is where a list starts. */
-  sort: { id: S; title: string; detail?: string }[];
+  sort: { id: S; title: string }[];
   /** A list starts with all of them. */
   show: { id: F; title: string }[];
 }
@@ -93,36 +92,21 @@ function Fields<S extends string, F extends string>(props: {
   return (
     <PanelContent>
       <Text role="header" style={[type.headlineSmall, { color: colors().textHigh }]}>Sort and filter</Text>
-      <View role="radiogroup">
+      <RadioGroup>
         <Text role="header" style={[type.labelMedium, { color: colors().textMedium }]}>Sort by</Text>
-        <Each of={props.choices.sort}>
+        <Each of={props.choices.sort} key={(s) => s.id}>
           {(s, i) => (
             <View style={divider(i() > 0)}>
-              <View
-                role="radio"
-                accessibilityLabel={s().title}
-                accessibilityState={{ checked: draft().sort === s().id }}
-                onPress={() => draft.update(({ show }) => ({ sort: s().id, show }))}
-                android={ripple()}
-                style={[pressRow, { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 16 }]}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={[type.bodyLarge, { color: colors().textHigh }]}>{s().title}</Text>
-                  <If when={s().detail}>
-                    {(detail) => <Text style={[type.bodySmall, { color: colors().textMedium }]}>{detail()}</Text>}
-                  </If>
-                </View>
-                <RadioMark checked={draft().sort === s().id} />
-              </View>
+              <RadioRow title={s().title} checked={draft().sort === s().id} onChoose={() => draft.update(({ show }) => ({ sort: s().id, show }))} />
             </View>
           )}
         </Each>
-      </View>
+      </RadioGroup>
       <View style={{ gap: 4 }}>
         <Text role="header" style={[type.labelMedium, { color: colors().textMedium }]}>Show</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 8 }}>
-          <Each of={props.choices.show}>
-            {(s) => <Chip title={s().title} checked={draft().show.includes(s().id)} onPress={() => toggle(s().id)} />}
+          <Each of={props.choices.show} key={(s) => s.id}>
+            {(s) => <CheckChip title={s().title} checked={draft().show.includes(s().id)} onChange={() => toggle(s().id)} />}
           </Each>
         </View>
       </View>
@@ -131,35 +115,5 @@ function Fields<S extends string, F extends string>(props: {
         <Action label="Apply" primary onPress={() => props.onApply(draft())} />
       </View>
     </PanelContent>
-  );
-}
-
-function Chip(props: { title: string; checked: boolean; onPress: () => void }) {
-  return (
-    <View
-      role="checkbox"
-      accessibilityLabel={props.title}
-      accessibilityState={{ checked: props.checked }}
-      onPress={props.onPress}
-      activeStyle={{ opacity: 0.6 }}
-      style={{ minHeight: 48, justifyContent: "center" }}
-    >
-      <View
-        style={{
-          minHeight: 32,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 6,
-          paddingHorizontal: 12,
-          borderRadius: radius.full,
-          backgroundColor: props.checked ? colors().accentContainer : colors().surface2,
-        }}
-      >
-        <If when={props.checked}>
-          <Icon icon={Check} size={16} tone="onAccentContainer" />
-        </If>
-        <Text style={[type.labelMedium, { color: props.checked ? colors().onAccentContainer : colors().textMedium }]}>{props.title}</Text>
-      </View>
-    </View>
   );
 }

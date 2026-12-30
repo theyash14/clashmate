@@ -1,18 +1,17 @@
-import { computed, createAnimatedValue, effect, platform, reduceMotion, safeArea, Scroll, Text, untracked, View, type JSX } from "nsh";
+import { computed, createAnimatedValue, effect, reduceMotion, untracked, View, type JSX } from "nsh";
 import { BackHandler } from "nsh/mobile";
 import { Crown, Hammer, House, Timer } from "nsh-icon-lucide";
 import { loadArtworkAhead } from "./ahead";
 import { village } from "./data";
 import { HeroesScreen } from "./HeroesScreen";
-import { Icon } from "./Icon";
 import { OverviewScreen } from "./OverviewScreen";
-import { builderBase, page, tab, type Page } from "./place";
-import { officialState, refreshOfficial, type Failure } from "./player";
-import { refreshFailed, Snackbar } from "./Snackbar";
-import { settled } from "./controls";
-import { colors, radius, sliding, type } from "./theme";
-import { BAR, barBottom, barSide, RAIL, railed } from "./layout";
+import { builderBase, page, type Page, tab } from "./place";
+import { type Failure, officialState, refreshOfficial } from "./player";
 import { TimersScreen } from "./TimersScreen";
+import { railed } from "./ui/layout";
+import { Navigation } from "./ui/Navigation";
+import { say, Snackbar } from "./ui/Snackbar";
+import { colors } from "./ui/theme";
 import { UpgradesScreen } from "./UpgradesScreen";
 
 /** The top-level pages with their navigation bar. */
@@ -38,7 +37,7 @@ export function HomeScreen(props: {
     if (!failure || failure === said || !props.top || page() !== "overview") return;
     said = failure;
     const tag = untracked(village)?.tag;
-    if (tag) queueMicrotask(() => refreshFailed(() => void refreshOfficial(tag)));
+    if (tag) queueMicrotask(() => say({ text: "Couldn’t refresh official stats", action: { label: "Retry", run: () => void refreshOfficial(tag) } }, true));
   });
   BackHandler.on("press", () => {
     if (!props.top || page() === "overview") return false;
@@ -85,9 +84,7 @@ export function HomeScreen(props: {
         </If>
         <Snackbar />
       </View>
-      <If when={railed()} else={<Bar />}>
-        <Rail />
-      </If>
+      <Navigation of={PAGES} chosen={page()} onChoose={(id) => page.set(id)} />
     </View>
   );
 }
@@ -107,126 +104,9 @@ function PageView(props: { id: Page; still: boolean; children: JSX.Element }) {
   return <View style={{ flex: 1, display: shown() ? "flex" : "none", opacity }}>{props.children}</View>;
 }
 
-/** The labels fit side by side up to this text size, as in Android's own bars; a screen reader has them in full. */
-const BAR_TEXT = 1.3;
-
-const DESTINATIONS: { id: Page; icon: string; title: string }[] = [
+const PAGES: { id: Page; icon: string; title: string }[] = [
   { id: "overview", icon: House, title: "Overview" },
   { id: "upgrades", icon: Hammer, title: "Upgrades" },
   { id: "heroes", icon: Crown, title: "Heroes" },
   { id: "timers", icon: Timer, title: "Timers" },
 ];
-
-/** The mark of the chosen page: one for all of them, which slides from the last to the next. */
-function Mark() {
-  const at = computed(() => DESTINATIONS.findIndex((d) => d.id === page()));
-  const ready = settled();
-  return (
-    <View
-      style={[
-        railed()
-          ? { position: "absolute", left: 0, right: 0, top: 0, translate: [0, at() * 68] }
-          : { position: "absolute", left: 0, top: 0, width: "25%", translate: `${at() * 100}% 0` },
-        { height: 32, alignItems: "center" },
-        ready() ? sliding() : undefined,
-      ]}
-    >
-      <View style={{ width: 56, height: 32, borderRadius: radius.full, backgroundColor: railed() ? colors().accentContainer : colors().glassSelected }} />
-    </View>
-  );
-}
-
-function Destinations() {
-  return (
-    <>
-      <Mark />
-      <Each of={DESTINATIONS}>
-        {(d) => <Destination icon={d().icon} title={d().title} selected={page() === d().id} onPress={() => page.set(d().id)} />}
-      </Each>
-    </>
-  );
-}
-
-/** Android blurs what is behind a view from version 12 (API 31); before that the bar is solid. */
-const BLURS = platform.os !== "android" || Number(platform.version) >= 31;
-
-/** Clear glass over the page, which scrolls under it. Android 12 has no glass and shows the same colour over a blur. */
-function Bar() {
-  return (
-    <View
-      role="tablist"
-      style={{
-        position: "absolute",
-        left: barSide(),
-        right: barSide(),
-        bottom: barBottom(),
-        minHeight: BAR,
-        flexDirection: "row",
-        paddingHorizontal: 8,
-        paddingVertical: 9,
-        borderRadius: BAR / 2,
-        backgroundColor: BLURS ? colors().glass : colors().surface1,
-        backdropFilter: BLURS ? "blur(16px)" : undefined,
-        glassEffect: BLURS ? "clear" : "none",
-        outlineWidth: 1,
-        outlineColor: colors().glassEdge,
-        boxShadow: `0 6px 20px ${colors().glassShadow}`,
-      }}
-    >
-      <View style={{ flex: 1, flexDirection: "row" }}>
-        <Destinations />
-      </View>
-    </View>
-  );
-}
-
-/** The destinations; it scrolls where the screen is low, as on a phone on its side. */
-function Rail() {
-  return (
-    <View style={{ width: RAIL, backgroundColor: colors().surface1 }}>
-      <Scroll
-        scrollbar={false}
-        style={{ flex: 1 }}
-        contentStyle={{ paddingTop: 8 + safeArea().top, paddingBottom: 12 + safeArea().bottom }}
-      >
-        <View role="tablist" style={{ gap: 12 }}>
-          <Destinations />
-        </View>
-      </Scroll>
-    </View>
-  );
-}
-
-function Destination(props: { icon: string; title: string; selected: boolean; onPress: () => void }) {
-  return (
-    <View
-      role="tab"
-      accessibilityLabel={`${props.title} page`}
-      accessibilityState={{ selected: props.selected }}
-      onPress={props.onPress}
-      android={{ ripple: { color: railed() ? colors().surface3 : colors().glassSelected, borderless: true, radius: 36 } }}
-      style={{ flex: railed() ? undefined : 1, minHeight: 56, alignItems: "center", gap: 4 }}
-    >
-      <View
-        style={{
-          width: 56,
-          height: 32,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <Icon icon={props.icon} tone={props.selected ? "onAccentContainer" : railed() ? "low" : "glass"} />
-      </View>
-      <Text
-        maxFontSizeMultiplier={BAR_TEXT}
-        style={[
-          type.labelMedium,
-          { color: props.selected ? colors().textHigh : railed() ? colors().textLow : colors().glassText },
-          !railed() && { textShadow: `0 0 4px ${colors().glassHalo}` },
-        ]}
-      >
-        {props.title}
-      </Text>
-    </View>
-  );
-}
