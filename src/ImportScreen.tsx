@@ -1,3 +1,6 @@
+import { cleanup, Clipboard, computed, createAnimatedValue, effect, lifecycle, reduceMotion, safeArea, Scroll, signal, Text, untracked, View } from "nsh";
+import type { JSX } from "nsh/types";
+import { ArrowLeft, ClipboardList, ClipboardPaste, Info, ShieldCheck, TriangleAlert } from "nsh-icon-lucide";
 import { BuilderStrip, plural } from "./BuilderStrip";
 import { catalogPhase, catalogStatus, syncCatalog } from "./catalog";
 import { createClock } from "./clock";
@@ -12,9 +15,6 @@ import { SETTLE } from "./ui/motion";
 import { Note } from "./ui/Note";
 import { colors, radius, type } from "./ui/theme";
 import { askPaste, pasteAsked } from "./widget";
-import { cleanup, Clipboard, computed, createAnimatedValue, effect, lifecycle, reduceMotion, safeArea, Scroll, signal, Text, untracked, View } from "nsh";
-import type { JSX } from "nsh/types";
-import { ArrowLeft, ClipboardList, ClipboardPaste, Info, ShieldCheck, TriangleAlert } from "nsh-icon-lucide";
 
 const saved = signal(false);
 /** The import page shows a saved import: nothing on it is lost when a link leads away. */
