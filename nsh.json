@@ -1,8 +1,8 @@
 {
   "name": "ClashMate Dev",
   "id": "com.theyash.clashmate.dev",
-  "version": "1.8.0",
-  "build": 110,
+  "version": "1.9.0",
+  "build": 111,
   "icon": {
     "android": {
       "foreground": "assets/app-icon/foreground.png",
