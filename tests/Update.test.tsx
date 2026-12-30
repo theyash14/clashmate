@@ -7,15 +7,16 @@ import { dir, fresh, online, save } from "./testing";
 const NOTES = "One sentence.\n\n**New**\n- A `first` thing\n- A **second** thing\n";
 const OFFER = "label:Update, ClashMate 9.0.0";
 
-type Fakes = { check?: () => unknown; download?: () => unknown; install?: () => unknown; id?: string; width?: number };
+type Fakes = { check?: () => unknown; download?: () => unknown; install?: () => unknown; id?: string; width?: number; clock?: { time: number } };
 
 /** The Overview of the real app; `asked` has the calls of the updater. */
-async function start({ check = () => ({ version: "9.0.0", notes: NOTES, url: "https://example.com", canInstall: true, shell: false }), download, install, id, width = 412 }: Fakes = {}) {
+async function start({ check = () => ({ version: "9.0.0", notes: NOTES, url: "https://example.com", canInstall: true, shell: false }), download, install, id, width = 412, clock }: Fakes = {}) {
   const asked: string[] = [];
   const app = await open("../App.tsx", {
     platform: "android",
     colorScheme: "dark",
     width,
+    ...(clock && { clock }),
     network: online,
     modules: {
       nsh: { appInfo: { id: id ?? "com.theyash.clashmate", name: "ClashMate", version: manifest.version, build: manifest.build, development: false } },
@@ -77,6 +78,32 @@ test("an update put off stays away after a restart, but not in the settings", as
   // Without notes the sheet still installs it.
   await next.app.press("label:Update, ClashMate 9.1.0");
   await next.app.waitFor("ClashMate 9.1.0");
+});
+
+test("an app that stays open hears of the version after the one it offers", async () => {
+  let version = "9.0.0";
+  let up = true;
+  const { app, asked } = await start({ check: () => (up ? { version, url: "https://example.com", canInstall: true, shell: false } : failing("offline")()), clock: { time: Date.now() } });
+  await app.waitFor(OFFER);
+  await app.press(OFFER);
+  await app.press("Later");
+  await app.waitUntil(() => !app.shows(OFFER));
+  const comeBack = async (hours: number) => {
+    await app.setLifecycle("background");
+    await app.clock!.fastForward(hours * 3_600_000);
+    await app.setLifecycle("active");
+  };
+  version = "9.1.0";
+  // Not twice a day.
+  await comeBack(2);
+  expect(asked).toEqual(["check"]);
+  // A check that fails takes nothing away and is made again.
+  up = false;
+  await comeBack(25);
+  await app.waitUntil(() => asked.length === 2);
+  up = true;
+  await comeBack(0);
+  await app.waitFor("label:Update, ClashMate 9.1.0");
 });
 
 test("a check in the settings says that the app is up to date, or that it failed", async () => {
