@@ -626,6 +626,8 @@ test("Delete all data asks first, leaves the settings and starts over", async ()
   // The first run is only for a phone without profiles.
   expect(app.shows("Get started")).toBe(false);
   await app.press("label:Settings");
+  // With more than one profile the boosts say whose they are.
+  await app.waitUntil(() => app.texts().some((t) => /^\S.* · No boosts$/.test(t)));
   await app.press("Delete all data");
   await app.waitUntil(() => app.texts().some((t) => /^This removes all \d profiles, every saved timer and your full history from this device\. It can’t be undone\.$/.test(t)));
   await app.press("Cancel");

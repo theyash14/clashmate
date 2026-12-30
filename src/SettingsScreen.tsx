@@ -32,7 +32,9 @@ export function SettingsScreen(props: { onBack: () => void; onImport: () => void
   const passing = signal(false);
   const boosts = computed(() => {
     const { builder, research, until } = goldPass();
-    return builder || research ? `Builders ${builder}%, research ${research}%, until ${moment(until).day}` : "No boosts";
+    const set = builder || research ? `Builders ${builder}%, research ${research}%, until ${moment(until).day}` : "No boosts";
+    // They belong to the profile that is shown, which goes without saying for the only one.
+    return profiles().length > 1 ? `${village()?.name} · ${set}` : set;
   });
   const count = computed(() => profiles().length);
   const retry = computed(() => catalogPhase() === "failed" || !catalogStatus());
@@ -89,15 +91,11 @@ export function SettingsScreen(props: { onBack: () => void; onImport: () => void
           />
         </View>
         <ReminderSettings title="Notifications" />
-        <If when={village()}>
-          {(of) => (
-            <Group title={of().name}>
-              <SettingRow icon={Ticket} title="Gold Pass" detail={boosts()} onPress={() => passing.set(true)} />
-            </Group>
-          )}
-        </If>
         <Group title="Data">
           <SettingRow icon={ClipboardPaste} title="Import player data" onPress={props.onImport} />
+          <If when={village()}>
+            <SettingRow icon={Ticket} title="Gold Pass" detail={boosts()} onPress={() => passing.set(true)} />
+          </If>
           <SettingRow
             icon={Save}
             title="Save backup"
