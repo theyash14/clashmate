@@ -49,6 +49,8 @@ in the background, push notifications, a planner, a paid version, iOS.
   export and is not lower. Both are kept, and the detail sheet names the export's when it differs.
 - **Game data** gives names, costs, times, limits and pictures. Items it lacks are kept and counted, never dropped silently;
   their numbers mean nothing to a player and are not shown.
+- **Gold Pass** boosts are set by the player for each profile and end with the season. They lower the cost and time of the
+  next upgrades; what all levels still cost stays at the full price. The rules are in [docs/data.md](docs/data.md).
 - **Timers** end at the export's time plus their seconds. Only the end is stored, in UTC.
 - **Reminders** are opt-in, and there is at most one for each deadline. Permission is asked when a reminder is turned on.
   They come at the exact time; there is no setting for that.
@@ -81,8 +83,10 @@ TSX screens (src/)  ->  exported Rust functions (upgrades.rs)  ->  rules and SQL
 - The network is only in `src/catalog.ts`, `src/player.ts`, `src/widget.ts` (pictures for the widget, which itself never goes online) and,
   through NSH's updater, `src/update.ts`. Rust checks a whole answer before it saves any of it.
 - After a change, `changed()` in `src/data.ts` makes the screens read again. There is no second store.
-- Colours come from `theme.json` through `src/theme.ts`; screens never name a colour themselves. Shared controls are in
-  `src/controls.tsx`. Icons are Lucide, from `nsh-icon-lucide`.
+- Colours come from `theme.json` through `src/ui/theme.ts`; screens never name a colour, text size or corner themselves. Shared
+  controls are in `src/ui/`, each on its counterpart in `nsh/base`, which screens never import. Icons are Lucide, from
+  `nsh-icon-lucide`. The rules, the controls and all motion are in [DESIGN.md](DESIGN.md); keep it up to date.
+- A signal that more than one file needs stays private in its file, with functions to read and set it. `<Each>` always has a `key`.
 - A text says only what the screen doesn't show already, in plain words: no slogans, no all-caps labels, and one word for
   one thing ("import").
 - Touch targets are at least 48dp, text contrast at least 4.5:1, and every control has a name for screen readers.

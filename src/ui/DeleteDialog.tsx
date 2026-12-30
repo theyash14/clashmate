@@ -1,6 +1,7 @@
 import { Scroll, signal, Text, View } from "nsh";
 import { Dialog } from "nsh/base";
 import { Trash2 } from "nsh-icon-lucide";
+import { Action, TextAction } from "./Button";
 import { Icon } from "./Icon";
 import { colors, radius, type } from "./theme";
 
@@ -53,9 +54,10 @@ export function DeleteDialog(props: {
           </If>
         </Scroll>
         <View style={{ alignSelf: "stretch", flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 8 }}>
-          <DialogButton label="Cancel" onPress={close} />
-          <DialogButton
+          <TextAction label="Cancel" onPress={close} />
+          <Action
             label={props.action}
+            testID="confirm-delete"
             danger
             onPress={() => {
               try {
@@ -69,25 +71,5 @@ export function DeleteDialog(props: {
         </View>
       </View>
     </Dialog>
-  );
-}
-
-function DialogButton(props: { label: string; danger?: boolean; onPress: () => void }) {
-  return (
-    <View
-      role="button"
-      testID={props.danger ? "confirm-delete" : undefined}
-      onPress={props.onPress}
-      activeStyle={{ opacity: 0.85 }}
-      style={{
-        minHeight: 48,
-        justifyContent: "center",
-        paddingHorizontal: props.danger ? 24 : 12,
-        borderRadius: radius.full,
-        backgroundColor: props.danger ? colors().error : "transparent",
-      }}
-    >
-      <Text style={[type.labelLarge, { color: props.danger ? colors().onError : colors().accent }]}>{props.label}</Text>
-    </View>
   );
 }

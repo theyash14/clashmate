@@ -1,51 +1,48 @@
-import { cleanup, computed, effect, safeArea, Scroll, signal, Text, View, type ScrollRef, type Signal } from "nsh";
+import { cleanup, computed, effect, safeArea, Scroll, signal, Text, View, type ScrollRef } from "nsh";
 import { Bell, ClipboardPaste, Plus, SlidersHorizontal, TimerOff } from "nsh-icon-lucide";
+import { arrangeTimers, FilterSheet, setTimerArrangement, TIMER_CHOICES, timerArrangement, untouched } from "./arrange";
 import { BuilderStrip, Outdated } from "./BuilderStrip";
-import { arrangeTimers, FilterSheet, timerArrangement, TIMER_CHOICES, untouched } from "./arrange";
-import { Action, IconButton, MoreMenu, TextAction, VillageSwitch } from "./controls";
-import { artUrl, changed, comingDay, duration, moment, overview, village, type Timer } from "./data";
-import { Artwork, Icon } from "./Icon";
+import { createClock, ended } from "./clock";
+import { artUrl, changed, comingDay, duration, moment, overview, type Timer, village } from "./data";
+import { hasBuilderBase, inBuilderBase, page, showBuilderBase } from "./place";
 import { Figure } from "./SheetHead";
-import { removed, started } from "./Snackbar";
-import { createFade, smoothly } from "./motion";
-import { page } from "./place";
-import { colors, divider, finishing, pressRow, radius, ripple, type } from "./theme";
-import { largeText, low, pageBottom, pageGutter } from "./layout";
 import { spokenTimer, TimerRow } from "./TimerRow";
+import { removed, started } from "./timers";
 import { StartTimerSheet, TimerSheet } from "./TimerSheets";
+import { Action, IconButton, ListRow, PressRow, TextAction } from "./ui/Button";
+import { Artwork, Icon } from "./ui/Icon";
+import { largeText, low, pageBottom, pageGutter } from "./ui/layout";
+import { MoreMenu } from "./ui/Menu";
+import { createFade, smoothly } from "./ui/motion";
+import { VillageSwitch } from "./ui/Segments";
+import { colors, divider, finishing, radius, type } from "./ui/theme";
 import { Progress, TimeText } from "./UpgradeRow";
 
-const seconds = () => Math.floor(Date.now() / 1000);
 
 /** How long a finished timer stays in its place: it turns green, and then it can be read. */
 const HOLD = 1500;
 
 /** The timers of one village: what is ready, then the next to finish, large, and the rest by the day they end. */
-export function TimersScreen(props: { builderBase: Signal<boolean>; onImport: () => void; onReminders: () => void }) {
-  const hasBuilderBase = computed(() => (village()?.builderHall ?? null) !== null);
-  const builderBase = computed(() => props.builderBase() && hasBuilderBase());
-  const data = computed(() => overview(builderBase()));
+export function TimersScreen(props: { onImport: () => void; onReminders: () => void }) {
+  const data = computed(() => overview(inBuilderBase()));
   const timers = computed(() => data()?.timers ?? []);
   const starting = signal(false);
-  const fade = createFade(() => builderBase());
+  const fade = createFade(() => inBuilderBase());
   let scroll: ScrollRef | undefined;
   // The other village starts at its top.
   effect(() => {
-    builderBase();
+    inBuilderBase();
     scroll?.scrollTo({ y: 0, animated: false });
   });
 
-  const now = signal(seconds());
-  const clock = setInterval(() => {
-    const before = now();
-    now.set(seconds());
-    const over = timers().filter((t) => t.endsAt > before && t.endsAt <= now());
+  const { now, refresh } = createClock((before, at) => {
+    const over = ended(timers(), before, at);
     if (!over.length) return;
     // One that ended while the app was away is ready at once.
-    if (page() === "timers" && now() - before <= 2) hold(over.map((t) => t.id));
+    if (page() === "timers" && at - before <= 2) hold(over.map((t) => t.id));
     // A finished timer frees its builder.
     changed();
-  }, 1000);
+  });
   /** Those that finished before the player's eyes: they turn green in their place, then move to the ready ones. */
   const held = signal<ReadonlySet<number>>(new Set());
   let moving: ReturnType<typeof setTimeout> | undefined;
@@ -58,7 +55,6 @@ export function TimersScreen(props: { builderBase: Signal<boolean>; onImport: ()
     }, HOLD);
   };
   cleanup(() => {
-    clearInterval(clock);
     clearTimeout(moving);
   });
 
@@ -98,7 +94,7 @@ export function TimersScreen(props: { builderBase: Signal<boolean>; onImport: ()
           {(d) => (
             <View style={{ gap: 12 }}>
               <If when={hasBuilderBase()}>
-                <VillageSwitch builderBase={builderBase()} onChange={(on) => props.builderBase.set(on)} />
+                <VillageSwitch builderBase={inBuilderBase()} onChange={(on) => showBuilderBase(on)} />
               </If>
               <View style={{ opacity: fade }}>
                 <BuilderStrip builders={d().builders} now={now()} />
@@ -142,12 +138,12 @@ export function TimersScreen(props: { builderBase: Signal<boolean>; onImport: ()
       />
       <StartTimerSheet
         open={starting()}
-        builderBase={builderBase()}
+        builderBase={inBuilderBase()}
         builders={data()?.builders ?? null}
         now={now()}
         onClose={() => {
           starting.set(false);
-          now.set(seconds());
+          refresh();
         }}
         onStart={started}
         onImport={() => {
@@ -160,7 +156,7 @@ export function TimersScreen(props: { builderBase: Signal<boolean>; onImport: ()
         value={timerArrangement()}
         choices={TIMER_CHOICES}
         onClose={() => arranging.set(false)}
-        onApply={(to) => timerArrangement.set(to)}
+        onApply={(to) => setTimerArrangement(to)}
       />
     </View>
   );
@@ -177,18 +173,15 @@ export function Next(props: { timer: Timer; now: number; onOpen?: () => void }) 
     return `Done ${/^To/.test(day) ? day.toLowerCase() : day} at ${moment(props.timer.endsAt).time}`;
   });
   return (
-    <View
-      accessible
-      role={props.onOpen ? "button" : undefined}
-      accessibilityLabel={`${label()}: ${spokenTimer(props.timer, props.now)}. ${done()}`}
-      onPress={() => props.onOpen?.()}
-      android={ripple(props.onOpen !== undefined)}
-      style={[pressRow, { gap: 12, paddingVertical: 8 }]}
+    <ListRow
+      label={`${label()}: ${spokenTimer(props.timer, props.now)}. ${done()}`}
+      onPress={props.onOpen}
+      style={{ gap: 12, paddingVertical: 8 }}
     >
       <View style={{ flexDirection: largeText() ? "column-reverse" : "row", alignItems: largeText() ? "stretch" : "center" }}>
         <View style={{ flex: largeText() ? undefined : 1, gap: 4 }}>
           <Text style={[type.labelMedium, { color: colors().textMedium }]}>{label()}</Text>
-          <Text maxFontSizeMultiplier={1.4} style={[type.displaySmall, { fontWeight: 400, color: over() ? colors().ready : colors().textHigh }, over() ? finishing() : undefined]}>
+          <Text maxFontSizeMultiplier={1.4} style={[type.displaySmallLight, { color: over() ? colors().ready : colors().textHigh }, over() ? finishing() : undefined]}>
             {over() ? "Ready" : duration(props.timer.endsAt - props.now)}
           </Text>
           <Text style={[type.titleMedium, { color: colors().textHigh }]}>{props.timer.title}</Text>
@@ -204,7 +197,7 @@ export function Next(props: { timer: Timer; now: number; onOpen?: () => void }) 
         <Progress item={props.timer} now={props.now} height={6} />
       </If>
       <Text style={[type.bodySmall, { color: colors().textMedium }]}>{done()}</Text>
-    </View>
+    </ListRow>
   );
 }
 
@@ -261,12 +254,10 @@ function Later(props: { timers: Timer[]; now: number; onOpen: (timer: Timer) => 
               <If when={row().day}>
                 {(day) => <Text style={[type.labelMedium, { color: colors().textMedium }]}>{day()}</Text>}
               </If>
-              <View
-                role="button"
-                accessibilityLabel={`${spokenTimer(row().timer, props.now)}, ${comingDay(row().timer.endsAt, props.now)} at ${moment(row().timer.endsAt).time}`}
+              <PressRow
+                label={`${spokenTimer(row().timer, props.now)}, ${comingDay(row().timer.endsAt, props.now)} at ${moment(row().timer.endsAt).time}`}
                 onPress={() => props.onOpen(row().timer)}
-                android={ripple()}
-                style={[pressRow, { minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8 }]}
+                style={{ minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8 }}
               >
                 <Artwork url={row().timer.art && artUrl(row().timer.art!)} size={44} corner={radius.md} bare />
                 <View style={{ flex: 1 }}>
@@ -279,7 +270,7 @@ function Later(props: { timers: Timer[]; now: number; onOpen: (timer: Timer) => 
                   <TimeText endsAt={row().timer.endsAt} now={props.now} />
                   <Text style={[type.numeralSmall, { color: colors().textMedium }]}>{moment(row().timer.endsAt).time}</Text>
                 </View>
-              </View>
+              </PressRow>
             </View>
           </View>
         )}

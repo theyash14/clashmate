@@ -1,5 +1,5 @@
 import { computed, signal } from "nsh";
-import { History, Licenses, Overview as Overviews, PlayerData, Profiles, Reminders, Settings, Upgrades } from "clashmate-core";
+import { GoldPass, History, Licenses, Overview as Overviews, PlayerData, Profiles, Reminders, Settings, Upgrades } from "clashmate-core";
 import process from "process";
 import blacksmith11 from "../assets/art/blacksmith_11.webp";
 import blizzardAxe from "../assets/art/blizzard_axe.webp";
@@ -255,6 +255,8 @@ export interface Overview {
     costs: CostLeft[];
     /** The up to three upgrades that take the shortest, each item once. */
     next: Upgrade[];
+    /** Without any, what the others need first: "Needs Laboratory level 13". */
+    locks: string[];
   }[];
   /** `null` without a snapshot of the official data. */
   stats: {
@@ -291,6 +293,18 @@ export const village = computed(() => {
   version();
   return parse<Village | null>(PlayerData.village(dataDir));
 });
+
+/** The boosts of the Gold Pass of the player shown: percent off, 0 without one, and when the season ends. */
+export const goldPass = computed(() => {
+  version();
+  return parse<{ builder: number; research: number; until: number }>(GoldPass.get(dataDir));
+});
+export const setGoldPass = (builder: number, research: number) => check(GoldPass.set(dataDir, builder, research));
+/** Whether boosts ended between two moments, so that the costs have to be read again. */
+export function boostsEnded(before: number, now: number): boolean {
+  const { builder, research, until } = goldPass();
+  return builder + research > 0 && until > before && until <= now;
+}
 
 /** The first added on top. */
 export const profiles = computed(() => {

@@ -1,13 +1,14 @@
 import { cleanup, computed, safeArea, Scroll, signal, Text, View } from "nsh";
 import { FolderOpen, Info, TriangleAlert } from "nsh-icon-lucide";
-import { discardBackup, pickBackup, restoreBackup, type BackupReview } from "./backup";
-import { Action, Note } from "./controls";
+import { type BackupReview, discardBackup, pickBackup, restoreBackup } from "./backup";
 import { artUrl, date } from "./data";
 import { RemindersStep } from "./FirstRunScreen";
-import { Artwork } from "./Icon";
-import { gutter } from "./layout";
-import { SubPage } from "./SubPage";
-import { colors, divider, radius, type } from "./theme";
+import { Action } from "./ui/Button";
+import { Artwork } from "./ui/Icon";
+import { gutter } from "./ui/layout";
+import { Note } from "./ui/Note";
+import { SubPage } from "./ui/SubPage";
+import { colors, divider, radius, type } from "./ui/theme";
 
 /**
  * Opens the phone's file picker at once, shows what is in the chosen backup and restores it once the player agrees.

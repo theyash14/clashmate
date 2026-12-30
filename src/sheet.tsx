@@ -1,10 +1,9 @@
-import { cleanup, computed, signal } from "nsh";
-import { changed, overview, type Upgrade } from "./data";
-import { smoothly } from "./motion";
-import { removed, started } from "./Snackbar";
+import { computed, signal } from "nsh";
+import { createTimerClock } from "./clock";
+import { overview, type Upgrade } from "./data";
+import { removed, started } from "./timers";
+import { smoothly } from "./ui/motion";
 import { UpgradeSheet } from "./UpgradeSheet";
-
-const seconds = () => Math.floor(Date.now() / 1000);
 
 /** The clock of a page of upgrades and the sheet that opens from its rows. */
 export function createSheet(rows: () => Upgrade[], page: { builderBase: () => boolean; onImport: () => void }) {
@@ -16,14 +15,7 @@ export function createSheet(rows: () => Upgrade[], page: { builderBase: () => bo
   const starting = signal(false);
   const builders = computed(() => (starting() ? (overview(page.builderBase())?.builders ?? null) : null));
 
-  const now = signal(seconds());
-  const clock = setInterval(() => {
-    const before = now();
-    now.set(seconds());
-    // A finished timer frees its queue, so the other rows change too.
-    if (rows().some((u) => u.endsAt !== null && u.endsAt > before && u.endsAt <= now())) changed();
-  }, 1000);
-  cleanup(() => clearInterval(clock));
+  const { now, refresh } = createTimerClock(rows);
 
   const open = (item: Upgrade, start: boolean) => {
     selectedId.set(item.id);
@@ -31,7 +23,7 @@ export function createSheet(rows: () => Upgrade[], page: { builderBase: () => bo
     shown.set(true);
   };
   return {
-    now: () => now(),
+    now,
     /** The item's details. */
     open: (item: Upgrade) => open(item, false),
     /** The time left of its timer. */
@@ -48,7 +40,7 @@ export function createSheet(rows: () => Upgrade[], page: { builderBase: () => bo
         onStart={(u, left, remind) => {
           shown.set(false);
           started(u, left, remind);
-          now.set(seconds());
+          refresh();
         }}
         onImport={() => {
           shown.set(false);

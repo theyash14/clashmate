@@ -28,6 +28,20 @@ Blizzard Axe, so the app brings both (`assets/art`, `OWN_ART` in `src/data.ts`, 
 from the game's files of version 19.32.20 with the extractor that ClashKing's own pictures come from. The app also brings
 ClashKing's Electro Titan without its smoke, which is a grey box on a light page.
 
+## Gold Pass
+
+Neither the export nor the official data says which boosts a player has, so the player sets them (`GoldPassSheet.tsx`), for
+each profile: 0, 10, 15 or 20 % for builders and for research. They count until the season ends, on the first of the next
+month at 8:00 UTC. `boosts.rs` has the rules:
+
+- Builder Boost lowers what buildings, traps, walls, guardians and heroes cost and take, Research Boost the laboratories and
+  the Pet House, in both villages. Equipment and helpers have no boost.
+- A cost is rounded up. A time of half an hour or more is rounded down to ten minutes, one of a day or more to the hour.
+  This is from the Clash of Clans Wiki, not from Supercell. The wiki doesn't mention traps, guardians or the Star Laboratory.
+- An upgrade that begins with a boost keeps its time after the season. A running one counts as boosted when it can have
+  begun before the end of the season with no more than its boosted time.
+- What all levels of a tab or a part of the ring still cost stays at the full price, as that takes longer than a season.
+
 ## Official data
 
 `src/player.ts` asks for `/v1/players/{tag}` at the start, for another profile or import, and on a return after five
@@ -66,7 +80,7 @@ Deleting a profile deletes everything of it in one transaction. The newest impor
 
 ## Backup
 
-Settings › Save backup writes one JSON file with what cannot be had again otherwise: each profile with its name, builders and
+Settings › Save backup writes one JSON file with what cannot be had again otherwise: each profile with its name, builders, boosts and
 exports as the game made them, the timers started in the app, the reminders, and the settings for appearance and
 notifications. What the exports say is worked out again from their text; the game data and the official data are
 downloaded. `backup.rs` makes the text and reads it back before it is saved, and `nsh-save` lets Android ask where it goes.

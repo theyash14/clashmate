@@ -6,7 +6,7 @@ use std::collections::{BTreeSet, HashSet};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 
-use super::{CostLeft, Progress, Queue, Row, Timer, Village, ends_at, queue, resource_key, resource_name, seconds, tab, worker};
+use super::{CostLeft, Progress, Queue, Row, State, Timer, Village, ends_at, queue, resource_key, resource_name, seconds, tab, worker};
 use crate::reminders::uses_builder;
 
 const DAY: i64 = 86_400;
@@ -125,6 +125,8 @@ struct Category {
     costs: Vec<CostLeft>,
     /// The upgrades that take the shortest, each item once.
     next: Vec<Row>,
+    /// Without any of them, what the others need first: "Needs Laboratory level 13".
+    locks: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -233,6 +235,20 @@ impl Village {
         upgrades.filter(move |r| named.insert(self.items[r.item].data_id)).take(NEXT)
     }
 
+    /// What keeps these items from their next level, what holds up the most first.
+    fn locks(&self, items: &HashSet<usize>, builder: bool, now_ms: i64) -> Vec<String> {
+        let mut found: Vec<(String, usize)> = Vec::new();
+        for row in self.rows(builder, now_ms).into_iter().filter(|r| r.state == State::Locked && items.contains(&r.item)) {
+            let Some(reason) = row.reason else { continue };
+            match found.iter_mut().find(|(known, _)| *known == reason) {
+                Some((_, count)) => *count += 1,
+                None => found.push((reason, 1)),
+            }
+        }
+        found.sort_by_key(|(_, count)| std::cmp::Reverse(*count));
+        found.into_iter().map(|(reason, _)| reason).take(NEXT).collect()
+    }
+
     /// The upgrades a village's builders are at.
     fn building(&self, builder: bool, now_ms: i64) -> impl Iterator<Item = &Timer> {
         self.timers.iter().filter(move |t| t.builder == builder && t.ends_ms > now_ms && uses_builder(&t.kind))
@@ -329,7 +345,7 @@ impl Village {
                     from,
                     to,
                     ends_at: ends_at(t),
-                    seconds: item.and_then(|i| self.levels(i).iter().find(|l| Some(l.level) == to)?.seconds),
+                    seconds: item.and_then(|i| Some(self.whole(t, i, self.levels(i).iter().find(|l| Some(l.level) == to)?.seconds?))),
                     hall_max: item.and_then(|i| self.hall_max(i, self.hall(builder))),
                     imported: t.imported,
                     reminder: t.reminder,
@@ -341,6 +357,8 @@ impl Village {
 
     fn category(&self, id: &'static str, builder: bool, hall: Option<i64>, upgrades: &[Row], now_ms: i64) -> Option<Category> {
         let of = self.total(id, builder, hall)?;
+        let next: Vec<Row> = self.shortest(upgrades.iter().filter(|r| of.items.contains(&r.item))).cloned().collect();
+        let locks = if next.is_empty() { self.locks(&of.items, builder, now_ms) } else { Vec::new() };
         Some(Category {
             id,
             current: of.current,
@@ -348,7 +366,8 @@ impl Village {
             percent: of.current * 100 / of.maximum,
             running: self.running(now_ms).iter().filter(|(at, _)| of.items.contains(at)).map(|(_, timers)| timers.len()).sum(),
             days_left: (id == "defenses").then(|| days(of.seconds)).flatten(),
-            next: self.shortest(upgrades.iter().filter(|r| of.items.contains(&r.item))).cloned().collect(),
+            next,
+            locks,
             costs: self.costs_left(of.items.into_iter().collect(), builder, now_ms),
         })
     }

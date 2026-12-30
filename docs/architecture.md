@@ -14,15 +14,17 @@ src/                         the screens, their rows and sheets, and access to d
   widget.ts                  gives the home screen widget its plan and pictures; its paste link
   place.ts                   the page and filters shown, to reopen them after Android closed the app
   arrange.tsx                sorting and filtering
-  controls.tsx, sheet.tsx    shared controls
+  sheet.tsx, timers.ts       the sheet of an upgrade; starting and removing timers, with the message that takes it back
+  clock.ts                   the time each second, and reading again when a timer or boost ends
   FirstRunScreen.tsx         the first start: the welcome, how to copy the export, and the reminders after the first import
   FocusCard.tsx              the one large card of a page
   SheetHead.tsx              the top of an upgrade's or timer's sheet and of an import: name, level, picture and facts
   ProgressChart.tsx          the progress of the Overview: its ring, the rows that name the parts, and what a picked part still needs
   LevelsLine.tsx             the line of History: the levels gained since the first import, and what a finger on it reads
   GlassRing.tsx              draws that ring on a canvas, as parts of lit and dim glass
-  CollapsingHeader.tsx, RefreshIndicator.tsx  a header that folds away; pull to refresh (both after shadcn-nsh, MIT)
-  theme.ts, layout.ts        colours, and widths for larger screens
+  ui/                        the shared controls, on those of nsh/base (DESIGN.md); screens take them only from here
+    theme.ts, layout.ts, motion.ts  colours, text styles and corners; widths for larger screens; fades and slides
+    CollapsingHeader.tsx, RefreshIndicator.tsx  a header that folds away; pull to refresh (both after shadcn-nsh, MIT)
 theme.json                   the design's colours, light and dark
 assets/                      the Geist fonts, the launcher icon, and in art/ the pictures of the game that ClashKing's server lacks, or that need another cut
 ext/clashmate-core/          Rust: data and rules
@@ -55,18 +57,18 @@ not come back; the text of an import is private and is not kept for that.
 ## Design
 
 The design is the Elyx project `../clashmate-design`; read it with the `elyx` CLI. It has phone screens only. From 600dp
-the navigation is a rail, pages keep a largest width, which is one for all until there is room for two columns (`src/layout.ts`). Sheets are at most
+the navigation is a rail, pages keep a largest width, which is one for all until there is room for two columns (`src/ui/layout.ts`). Sheets are at most
 640dp wide.
 
 Text follows Android's size up to 200%. Only the labels of the navigation bar and the numbers in the rings stop at 130%
 and 120%, as they have no room; a screen reader has both in full. With animations off in Android, the switches stop
 moving; NSH's own sheets, dialogs and messages were not checked for that.
 
-The navigation bar is glass and floats over the pages, which scroll under it (`Bar` in `HomeScreen.tsx`). It is NSH's own clear
+The navigation bar is glass and floats over the pages, which scroll under it (`Glass` in `src/ui/Navigation.tsx`). It is NSH's own clear
 glass from Android 13, a blur on Android 12 and solid before that. The colour laid over the glass is thin, so that the page shows
 through; the names have a soft edge around them so that they can be read over anything, and a test keeps it so. What ends a page, or floats there, stays `pageBottom()` above the edge.
 
-Motion is short and says something, mostly in 150 to 250 ms (`motion.ts`, and the times in `theme.ts`):
+Motion is short and says something, mostly in 150 to 250 ms (`src/ui/motion.ts`, and the times in `src/ui/theme.ts`). [DESIGN.md](../DESIGN.md#motion) lists all of it; in short:
 
 - One mark slides between the pages of the bar, the villages and the tabs of Upgrades. What depends on it fades in.
 - Buttons and cards give way under the finger. Rows of a list have only Android's ripple.

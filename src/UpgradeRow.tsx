@@ -1,10 +1,11 @@
 import { computed, Image, Text, View, type JSX } from "nsh";
 import { ChevronRight, FlaskConical, Hammer, Lock, Sparkles, Timer } from "nsh-icon-lucide";
-import { amount, artUrl, duration, spokenDuration, type CostLeft, type Upgrade } from "./data";
-import { Artwork, createArtwork, iconImage, ResourceIcon } from "./Icon";
-import { Bar } from "./controls";
-import { colors, finishing, pressRow, radius, ripple, type } from "./theme";
-import { largeText } from "./layout";
+import { amount, artUrl, type CostLeft, duration, spokenDuration, type Upgrade } from "./data";
+import { Bar } from "./ui/Bar";
+import { PressRow } from "./ui/Button";
+import { Artwork, createArtwork, iconImage, ResourceIcon } from "./ui/Icon";
+import { largeText } from "./ui/layout";
+import { colors, finishing, radius, type } from "./ui/theme";
 
 /** The width and height of the button at the end of a row. */
 const TARGET = 48;
@@ -59,12 +60,10 @@ export function UpgradeRow(props: { item: Upgrade; now: number; onOpen: () => vo
     return `${price(cost, resource)}${seconds ? `, ${spokenDuration(seconds)}` : ""}${copies > 1 ? " each" : ""}`;
   });
   return (
-    <View
-      role="button"
-      accessibilityLabel={`${props.item.name}${props.item.copies > 1 ? `, ${props.item.copies} copies` : ""}, level ${props.item.level}. ${spoken()}`}
+    <PressRow
+      label={`${props.item.name}${props.item.copies > 1 ? `, ${props.item.copies} copies` : ""}, level ${props.item.level}. ${spoken()}`}
       onPress={props.onOpen}
-      android={ripple()}
-      style={[pressRow, { flexDirection: "row", alignItems: "center", gap: 16, minHeight: 80, paddingVertical: 10 }]}
+      style={{ flexDirection: "row", alignItems: "center", gap: 16, minHeight: 80, paddingVertical: 10 }}
     >
       <Artwork url={props.item.art && artUrl(props.item.art)} placeholder={itemIcon(props.item)} size={64} corner={radius.lg} bare />
       <View style={{ flex: 1, gap: 2 }}>
@@ -88,7 +87,7 @@ export function UpgradeRow(props: { item: Upgrade; now: number; onOpen: () => vo
       </View>
       {/*
         The same lane on every row, so that times and costs stand in one line. The target reaches over the gap before it,
-        not past the row's end: Android cuts it off there.
+        not past the row's end: Android cuts it off there. It is an image and no `Button`, so that a row has no view more.
       */}
       <Image
         role={props.item.canStart ? "button" : undefined}
@@ -106,7 +105,7 @@ export function UpgradeRow(props: { item: Upgrade; now: number; onOpen: () => vo
           tintColor: props.item.canStart ? colors().textHigh : colors().textLow,
         }}
       />
-    </View>
+    </PressRow>
   );
 }
 
@@ -131,7 +130,7 @@ export function Pair(props: { left: JSX.Element; right: JSX.Element }) {
 export function Levels(props: { item: Upgrade }) {
   const parts = computed(() => levels(props.item));
   return (
-    <Text style={[type.bodyMedium, { flexShrink: 1, fontVariant: ["tabular-nums"], color: colors().textMedium }]}>
+    <Text style={[type.numeralText, { flexShrink: 1, color: colors().textMedium }]}>
       {parts()[0]}
       <Text style={{ color: colors().textLow }}>{parts()[1] && ` ${parts()[1]}`}</Text>
     </Text>

@@ -1,6 +1,6 @@
 import { safeArea, Text, View, type JSX } from "nsh";
 import { ArrowLeft } from "nsh-icon-lucide";
-import { IconButton } from "./controls";
+import { IconButton } from "./Button";
 import { gutter } from "./layout";
 import { colors, type } from "./theme";
 

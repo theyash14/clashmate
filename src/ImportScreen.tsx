@@ -1,19 +1,21 @@
 import { cleanup, Clipboard, computed, createAnimatedValue, effect, lifecycle, reduceMotion, safeArea, Scroll, signal, Text, untracked, View } from "nsh";
 import type { JSX } from "nsh/types";
 import { ArrowLeft, ClipboardList, ClipboardPaste, Info, ShieldCheck, TriangleAlert } from "nsh-icon-lucide";
-import { catalogPhase, catalogStatus, syncCatalog } from "./catalog";
 import { BuilderStrip, plural } from "./BuilderStrip";
-import { Action, Bar, IconButton, Note, TextAction } from "./controls";
-import { age, artUrl, discardImport, overview, reviewImport, saveImport, village, type Gain, type Review } from "./data";
+import { catalogPhase, catalogStatus, syncCatalog } from "./catalog";
+import { createClock } from "./clock";
+import { age, artUrl, discardImport, type Gain, overview, type Review, reviewImport, saveImport, village } from "./data";
 import { RemindersStep } from "./FirstRunScreen";
-import { Artwork, Icon } from "./Icon";
 import { Fact, Facts, Figure, SheetHead } from "./SheetHead";
-import { SETTLE } from "./motion";
-import { colors, radius, type } from "./theme";
-import { gutter } from "./layout";
+import { Bar } from "./ui/Bar";
+import { Action, IconButton, TextAction } from "./ui/Button";
+import { Artwork, Icon } from "./ui/Icon";
+import { gutter } from "./ui/layout";
+import { SETTLE } from "./ui/motion";
+import { Note } from "./ui/Note";
+import { colors, radius, type } from "./ui/theme";
 import { askPaste, pasteAsked } from "./widget";
 
-const seconds = () => Math.floor(Date.now() / 1000);
 const saved = signal(false);
 /** The import page shows a saved import: nothing on it is lost when a link leads away. */
 export const importSaved = () => saved();
@@ -41,13 +43,11 @@ export function ImportScreen(props: { first?: boolean; onBack: () => void; onDon
   const error = signal<string | null>(null);
   /** Those before the import was saved, of the same profile. */
   const before = signal<Before | null>(null);
-  const now = signal(seconds());
-  const clock = setInterval(() => now.set(seconds()), 1000);
+  const { now } = createClock();
   let left = false;
   cleanup(() => {
     left = true;
     saved.set(false);
-    clearInterval(clock);
     askPaste(false);
     discardImport();
   });
@@ -249,6 +249,7 @@ function Problem(props: { text: string; help: boolean }) {
             "2. Paste all of it here: it starts with { and ends with }.",
             "3. Don’t edit it in another app first.",
           ]}
+          key={(step) => step}
         >
           {(step) => <Text style={[type.bodySmall, { color: colors().textHigh }]}>{step()}</Text>}
         </Each>
@@ -303,7 +304,7 @@ function ReviewCard(props: { review: Review; now: number }) {
       <If when={props.review.catalogReady && props.review.unknown.length > 0}>
         <Note icon={Info} text={unknown()} />
       </If>
-      <Each of={props.review.warnings}>{(warning) => <Note icon={TriangleAlert} text={`${warning()}.`} />}</Each>
+      <Each of={props.review.warnings} key={(_, i) => i}>{(warning) => <Note icon={TriangleAlert} text={`${warning()}.`} />}</Each>
     </View>
   );
 }
@@ -316,7 +317,7 @@ function Gains(props: { title: string; of: Gain[]; most: number }) {
   return (
     <View>
       <Text role="header" style={[type.titleMedium, { paddingBottom: 4, color: colors().textHigh }]}>{props.title}</Text>
-      <Each of={props.of.slice(0, props.most)}>
+      <Each of={props.of.slice(0, props.most)} key={(_, i) => i}>
         {(gain) => {
           const name = computed(() => (gain().copies > 1 ? `${gain().name} × ${gain().copies}` : gain().name));
           return (
@@ -342,9 +343,9 @@ function Gains(props: { title: string; of: Gain[]; most: number }) {
 /** "84 → 85", the new one stronger; without `from` it alone. */
 function Step(props: { from: string | null; to: string }) {
   return (
-    <Text style={[type.numeralMedium, { fontWeight: 400, color: colors().textMedium }]}>
+    <Text style={[type.numeralLarge, { color: colors().textMedium }]}>
       {props.from === null ? "" : `${props.from} → `}
-      <Text style={{ fontWeight: 600, color: colors().textHigh }}>{props.to}</Text>
+      <Text style={[type.titleMedium, { color: colors().textHigh }]}>{props.to}</Text>
     </Text>
   );
 }
@@ -413,7 +414,7 @@ function Rolling(props: { from: number; to: number; at: Progress01 }) {
   })();
   return (
     <View style={{ flexDirection: "row" }}>
-      <Each of={places}>
+      <Each of={places} key={(_, i) => i}>
         {(p) => (
           <View style={{ height: LINE, overflow: "hidden" }}>
             <View style={{ transform: [{ translateY: p().from === p().to ? 0 : props.at.interpolate({ inputRange: [0, 1], outputRange: [0, -LINE] }) }] }}>
@@ -434,7 +435,7 @@ function Rolling(props: { from: number; to: number; at: Progress01 }) {
 }
 function Digit(props: { text: string }) {
   return (
-    <Text allowFontScaling={false} style={[type.displaySmall, { fontSize: 60, lineHeight: LINE, height: LINE, fontWeight: 400, color: colors().textHigh }]}>
+    <Text allowFontScaling={false} style={[type.result, { height: LINE, color: colors().textHigh }]}>
       {props.text}
     </Text>
   );

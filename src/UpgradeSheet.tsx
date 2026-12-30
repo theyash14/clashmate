@@ -1,12 +1,13 @@
 import { computed, signal, Text, View } from "nsh";
 import { Info, Lock, Timer } from "nsh-icon-lucide";
-import { Action, Note } from "./controls";
-import { amount, duration, spokenDuration, levelsAfter, type Level, type Overview, type Timer as RunningTimer, type Upgrade } from "./data";
-import { Icon } from "./Icon";
-import { Panel, PanelContent } from "./Panel";
+import { amount, duration, type Level, levelsAfter, type Overview, spokenDuration, type Timer as RunningTimer, type Upgrade } from "./data";
 import { Fact, Facts, levelsLeft, SheetHead } from "./SheetHead";
-import { colors, radius, tabColor, type } from "./theme";
 import { StartTime, TimerDetails } from "./TimerSheets";
+import { Action } from "./ui/Button";
+import { Icon } from "./ui/Icon";
+import { Note } from "./ui/Note";
+import { Panel, PanelContent } from "./ui/Panel";
+import { colors, radius, tabColor, type } from "./ui/theme";
 import { Cost, itemIcon, price } from "./UpgradeRow";
 
 export function UpgradeSheet(props: {

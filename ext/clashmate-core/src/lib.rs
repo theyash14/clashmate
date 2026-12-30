@@ -3,6 +3,7 @@
 //! generated from these types into `.nsh/types/clashmate-core.d.ts`.
 
 mod backup;
+mod boosts;
 mod catalog;
 mod db;
 mod history;
@@ -15,7 +16,7 @@ mod upgrades;
 mod village;
 
 use nsh_core::prelude::*;
-use upgrades::{Backup, Catalog, History, Licenses, Move, Official, Overview, PlayerData, Profiles, Reminders, Settings, Upgrades};
+use upgrades::{Backup, Catalog, GoldPass, History, Licenses, Move, Official, Overview, PlayerData, Profiles, Reminders, Settings, Upgrades};
 
 /// What the nshm exports to TSX, imported from `clashmate-core`.
 #[native_module("clashmate-core")]
@@ -24,6 +25,7 @@ fn native(registry: &mut Registry) {
         .module::<Backup>()
         .module::<Catalog>()
         .module::<PlayerData>()
+        .module::<GoldPass>()
         .module::<History>()
         .module::<Licenses>()
         .module::<Move>()

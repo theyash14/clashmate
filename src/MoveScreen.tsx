@@ -1,10 +1,11 @@
 import { safeArea, signal, Text, View } from "nsh";
 import { ShieldCheck } from "nsh-icon-lucide";
 import { Move } from "clashmate-core";
-import { Action, Note } from "./controls";
 import { changed, dataDir } from "./data";
-import { colors, type } from "./theme";
-import { gutter } from "./layout";
+import { Action } from "./ui/Button";
+import { gutter } from "./ui/layout";
+import { Note } from "./ui/Note";
+import { colors, type } from "./ui/theme";
 
 /**
  * Shown once, at the first start after updating from the Kotlin app, while its data is moved. When

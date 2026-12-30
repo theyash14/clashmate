@@ -1,20 +1,24 @@
-import { batch, cleanup, computed, createAnimatedValue, effect, Image, reduceMotion, safeArea, Scroll, signal, Text, View, type ScrollRef, type Signal, type ViewRef } from "nsh";
+import { batch, cleanup, computed, createAnimatedValue, effect, Image, reduceMotion, safeArea, Scroll, signal, Text, View, type ScrollRef, type ViewRef } from "nsh";
 import { ChevronDown, ClipboardPaste, History, Info, Settings as SettingsIcon } from "nsh-icon-lucide";
-import { catalogPhase, syncCatalog } from "./catalog";
 import { BuilderStrip, Outdated } from "./BuilderStrip";
+import { catalogPhase, syncCatalog } from "./catalog";
+import { createTimerClock } from "./clock";
+import { amount, artUrl, dayTitle, duration, moment, overview, type Overview, type Profile, spokenDuration, type Tab, updated, village } from "./data";
 import { FocusCard } from "./FocusCard";
-import { Action, IconButton, Note, VillageSwitch } from "./controls";
-import { amount, artUrl, changed, dayTitle, duration, moment, overview, spokenDuration, updated, village, type Overview, type Profile, type Tab } from "./data";
-import { Artwork, artworkLoaded, createArtwork, Icon, ResourceIcon, sharpSize } from "./Icon";
+import { hasBuilderBase, inBuilderBase, showBuilderBase } from "./place";
 import { failureText, officialState, refreshOfficial } from "./player";
 import { DeleteProfileDialog, ProfilesSheet } from "./ProfileSheets";
-import { CATEGORIES, ProgressChart, type Picked } from "./ProgressChart";
-import { PULL, RefreshIndicator } from "./RefreshIndicator";
-import { createFade } from "./motion";
+import { CATEGORIES, type Picked, ProgressChart } from "./ProgressChart";
 import { createSheet } from "./sheet";
-import { colors, radius, ripple, type } from "./theme";
-import { largeText, pageBottom, pageGutter, twoColumns } from "./layout";
 import { TimerRow } from "./TimerRow";
+import { Action, IconButton, PressRow, TextAction } from "./ui/Button";
+import { Artwork, artworkLoaded, createArtwork, Icon, ResourceIcon, sharpSize } from "./ui/Icon";
+import { largeText, pageBottom, pageGutter, twoColumns } from "./ui/layout";
+import { createFade } from "./ui/motion";
+import { Note } from "./ui/Note";
+import { PULL, RefreshIndicator } from "./ui/RefreshIndicator";
+import { VillageSwitch } from "./ui/Segments";
+import { colors, radius, type } from "./ui/theme";
 import { UpdateButton, UpdateSheet } from "./UpdateSheet";
 
 /** The timers that show before "View all". */
@@ -23,27 +27,23 @@ const FIRST_TIMERS = 4;
 const ROOM = 2000;
 /** How long the page glides to what opened, or to its new end, in milliseconds. */
 const GLIDE = 240;
-const seconds = () => Math.floor(Date.now() / 1000);
 
 /** Builders, timers, progress and official stats of one village. */
 export function OverviewScreen(props: {
-  builderBase: Signal<boolean>;
   onImport: () => void;
   onSettings: () => void;
   onHistory: () => void;
   onDetails: (page: Tab | "heroes") => void;
   onTimers: () => void;
 }) {
-  const hasBuilderBase = computed(() => (village()?.builderHall ?? null) !== null);
-  const builderBase = computed(() => props.builderBase() && hasBuilderBase());
-  const data = computed(() => overview(builderBase()));
+  const data = computed(() => overview(inBuilderBase()));
   const switching = signal(false);
   const deleting = signal<Profile | null>(null);
   const updating = signal(false);
-  const fade = createFade(() => builderBase());
+  const fade = createFade(() => inBuilderBase());
   /** The part of the progress that shows more; another village starts with none. */
   const picking = signal<{ of: string; id: Picked }>({ of: "", id: null });
-  const shownVillage = computed(() => `${village()?.tag} ${builderBase()}`);
+  const shownVillage = computed(() => `${village()?.tag} ${inBuilderBase()}`);
   const picked = computed(() => (picking().of === shownVillage() ? picking().id : null));
   const room = signal(0);
   let top: ViewRef | undefined;
@@ -82,7 +82,7 @@ export function OverviewScreen(props: {
     };
     step();
   };
-  const sheet = createSheet(() => (data()?.categories ?? []).flatMap((c) => c.next), { builderBase, onImport: () => props.onImport() });
+  const sheet = createSheet(() => (data()?.categories ?? []).flatMap((c) => c.next), { builderBase: inBuilderBase, onImport: () => props.onImport() });
   let scroll: ScrollRef | undefined;
   /** The frame that moves the page on. A finger stops it, unless the page is getting shorter: it would jump then. */
   let gliding = 0;
@@ -90,7 +90,7 @@ export function OverviewScreen(props: {
   const stop = () => cancelAnimationFrame(gliding);
   // The other village starts at its top.
   effect(() => {
-    builderBase();
+    inBuilderBase();
     stop();
     scroll?.scrollTo({ y: 0, animated: false });
   });
@@ -112,26 +112,17 @@ export function OverviewScreen(props: {
     void refreshOfficial(tag).then(() => pulled.set(false));
   };
 
-  const now = signal(seconds());
-  const clock = setInterval(() => {
-    const before = now();
-    now.set(seconds());
-    // A finished timer frees its builder.
-    if (data()?.timers.some((t) => t.endsAt > before && t.endsAt <= now())) changed();
-  }, 1000);
-  cleanup(() => clearInterval(clock));
+  const { now } = createTimerClock(() => data()?.timers ?? []);
 
-  const hallName = computed(() => (data()?.hall ? `${builderBase() ? "Builder" : "Town"} Hall ${data()?.hall}` : ""));
+  const hallName = computed(() => (data()?.hall ? `${inBuilderBase() ? "Builder" : "Town"} Hall ${data()?.hall}` : ""));
 
   return (
     <View onTouchStartCapture={() => closing || stop()} style={{ flex: 1, paddingTop: safeArea().top }}>
       <View style={{ minHeight: 64, flexDirection: "row", alignItems: "center", paddingHorizontal: pageGutter(1040) - 12 }}>
-        <View
-          role="button"
-          accessibilityLabel={`Profiles, ${village()?.name ?? "none yet"}`}
+        <PressRow
+          label={`Profiles, ${village()?.name ?? "none yet"}`}
           onPress={() => switching.set(true)}
-          android={ripple()}
-          style={{ flexShrink: 1, minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12, borderRadius: radius.lg }}
+          style={{ flexShrink: 1, marginHorizontal: 0, minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12 }}
         >
           <If when={village()}>
             <Artwork url={avatar()} size={40} corner={radius.md} bare />
@@ -143,7 +134,7 @@ export function OverviewScreen(props: {
             </If>
           </View>
           <Icon icon={ChevronDown} tone="medium" size={20} />
-        </View>
+        </PressRow>
         <View style={{ flex: 1 }} />
         <UpdateButton onPress={() => updating.set(true)} />
         <IconButton icon={History} label="History" onPress={props.onHistory} />
@@ -164,7 +155,7 @@ export function OverviewScreen(props: {
           <If when={village()} else={<Welcome onImport={props.onImport} />}>
             <Outdated now={now()} />
             <If when={hasBuilderBase()}>
-              <VillageSwitch builderBase={builderBase()} onChange={(on) => props.builderBase.set(on)} />
+              <VillageSwitch builderBase={inBuilderBase()} onChange={(on) => showBuilderBase(on)} />
             </If>
             {/* The stats stand under the timers when there are two columns, else after the progress. */}
             <View style={{ flexDirection: twoColumns() ? "row" : "column", gap: 24, opacity: fade }}>
@@ -290,11 +281,7 @@ function SectionHeader(props: { title: string; detail: string; action?: string |
       <Text role="header" accessibilityLabel={[props.title, props.detail].filter(Boolean).join(", ")} style={[type.titleMedium, { flexShrink: 1, color: colors().textHigh }]}>{props.title}</Text>
       <Text importantForAccessibility="no" style={[type.numeralSmall, { flexGrow: 1, flexShrink: 1, color: colors().textLow }]}>{props.detail}</Text>
       <If when={props.action}>
-        {(action) => (
-          <View role="button" accessibilityLabel={`${action()}, ${props.of ?? props.title}`} onPress={props.onAction} activeStyle={{ opacity: 0.6 }} style={{ minHeight: 48, paddingLeft: 12, justifyContent: "center" }}>
-            <Text style={[type.labelLarge, { color: colors().accent }]}>{action()}</Text>
-          </View>
-        )}
+        {(action) => <TextAction end label={action()} accessibilityLabel={`${action()}, ${props.of ?? props.title}`} onPress={() => props.onAction?.()} />}
       </If>
     </View>
   );
@@ -454,7 +441,7 @@ function Poster(props: { stats: NonNullable<Overview["stats"]> }) {
             <View accessible accessibilityLabel={`${r().label}, ${r().value}`} style={{ gap: 2 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                 <ResourceIcon url={r().art} size={22} />
-                <Text style={[type.headlineSmall, { fontWeight: 400, color: colors().textHigh }]}>{r().value}</Text>
+                <Text style={[type.headlineSmallLight, { color: colors().textHigh }]}>{r().value}</Text>
               </View>
               <Text style={[type.bodySmall, { color: colors().textMedium }]}>{r().label}</Text>
             </View>

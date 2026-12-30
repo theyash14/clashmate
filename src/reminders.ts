@@ -3,7 +3,7 @@ import { AppSettings } from "nsh/mobile";
 import { Reminders } from "clashmate-core";
 import { Alarms } from "nsh-alarms";
 import { changed, dataDir, parse, revision } from "./data";
-import { attempt } from "./Snackbar";
+import { attempt } from "./ui/Snackbar";
 
 export type SwitchKey = "timer_finished" | "builder_free";
 
@@ -13,18 +13,20 @@ export const switches = () => {
   return parse<{ timerFinished: boolean; builderFree: boolean }>(Reminders.switches(dataDir));
 };
 
+const android = { allowed: signal(Alarms.notificationsEnabled()), exact: signal(Alarms.canScheduleExact()) };
+
 /** Whether Android shows the app's notifications; read again on each return to the app. */
-export const allowed = signal(Alarms.notificationsEnabled());
+export const allowed = () => android.allowed();
 
 /** Whether Android lets the app keep to the exact time, as it does unless the player took that back on Android 12. */
-export const exactAllowed = signal(Alarms.canScheduleExact());
+export const exactAllowed = () => android.exact();
 
 /**
  * Asks for the permission if a reminder is being turned on. Android shows its prompt only the
  * first times; after that only its settings can allow notifications.
  */
 export async function permitted(on: boolean): Promise<boolean> {
-  if (on) allowed.set((await Notifications.requestPermission()) === "granted");
+  if (on) android.allowed.set((await Notifications.requestPermission()) === "granted");
   return !on || allowed();
 }
 
@@ -60,8 +62,8 @@ export function keepReminders() {
     revision();
     lifecycle();
     untracked(() => {
-      allowed.set(Alarms.notificationsEnabled());
-      exactAllowed.set(Alarms.canScheduleExact());
+      android.allowed.set(Alarms.notificationsEnabled());
+      android.exact.set(Alarms.canScheduleExact());
       Alarms.sync(Reminders.plan(dataDir), true);
     });
   });

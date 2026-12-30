@@ -1,18 +1,20 @@
 import { cleanup, computed, safeArea, Scroll, setColorScheme, signal, Text, View } from "nsh";
 import { Move } from "clashmate-core";
-import { ArchiveRestore, ClipboardList, ClipboardPaste, Database, Info, Save, Trash2 } from "nsh-icon-lucide";
+import { ArchiveRestore, ClipboardList, ClipboardPaste, Database, Info, Save, Ticket, Trash2 } from "nsh-icon-lucide";
 import manifest from "../nsh.json";
 import { backupStep, forgetBackup, lastBackup, saveBackup } from "./backup";
 import { catalogPhase, catalogStatus, syncCatalog } from "./catalog";
-import { Choices, Group, SettingRow } from "./controls";
-import { dataDir, dayTitle, deleteAllProfiles, profiles, setTheme, theme, type Theme } from "./data";
-import { DeleteDialog } from "./DeleteDialog";
+import { dataDir, dayTitle, deleteAllProfiles, goldPass, moment, profiles, setTheme, theme, type Theme, village } from "./data";
+import { GoldPassSheet } from "./GoldPassSheet";
 import { ReminderSettings } from "./ReminderSettings";
-import { SubPage } from "./SubPage";
-import { colors, type } from "./theme";
-import { checkUpdate, updateStatus, updates } from "./update";
+import { DeleteDialog } from "./ui/DeleteDialog";
+import { gutter } from "./ui/layout";
+import { Choices } from "./ui/Segments";
+import { Group, SettingRow } from "./ui/Settings";
+import { SubPage } from "./ui/SubPage";
+import { colors, type } from "./ui/theme";
+import { checkUpdate, updates, updateStatus } from "./update";
 import { UpdateSheet } from "./UpdateSheet";
-import { gutter } from "./layout";
 
 const THEMES: { id: Theme; title: string }[] = [
   { id: "system", title: "System" },
@@ -27,6 +29,13 @@ const FAN_CONTENT = "ClashMate is unofficial and is not endorsed by Supercell. S
 export function SettingsScreen(props: { onBack: () => void; onImport: () => void; onRestore: () => void; onLicenses: () => void; onDeleted: () => void }) {
   const deleting = signal(false);
   const updating = signal(false);
+  const passing = signal(false);
+  const boosts = computed(() => {
+    const { builder, research, until } = goldPass();
+    const set = builder || research ? `Builders ${builder}%, research ${research}%, until ${moment(until).day}` : "No boosts";
+    // They belong to the profile that is shown, which goes without saying for the only one.
+    return profiles().length > 1 ? `${village()?.name} · ${set}` : set;
+  });
   const count = computed(() => profiles().length);
   const retry = computed(() => catalogPhase() === "failed" || !catalogStatus());
   // What the last tap found. It syncs by itself each day too.
@@ -84,6 +93,9 @@ export function SettingsScreen(props: { onBack: () => void; onImport: () => void
         <ReminderSettings title="Notifications" />
         <Group title="Data">
           <SettingRow icon={ClipboardPaste} title="Import player data" onPress={props.onImport} />
+          <If when={village()}>
+            <SettingRow icon={Ticket} title="Gold Pass" detail={boosts()} onPress={() => passing.set(true)} />
+          </If>
           <SettingRow
             icon={Save}
             title="Save backup"
@@ -117,6 +129,7 @@ export function SettingsScreen(props: { onBack: () => void; onImport: () => void
           <SettingRow icon={ClipboardList} title="Open-source licenses" onPress={props.onLicenses} />
         </Group>
       </Scroll>
+      <GoldPassSheet open={passing()} onClose={() => passing.set(false)} />
       <UpdateSheet open={updating()} onClose={() => updating.set(false)} />
       <DeleteDialog
         open={deleting()}

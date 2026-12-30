@@ -27,6 +27,8 @@ const NOTHING: UpdateStatus = { step: "idle", version: null, notes: null, percen
 const status = signal<UpdateStatus>(NOTHING);
 const later = signal(updates ? Settings.later(dataDir) : "");
 let checkedAt = 0;
+/** The check by itself, while it runs: NSH's updater does one thing at a time. */
+let looking: Promise<unknown> | null = null;
 
 export const updateStatus = () => status();
 /** The Overview shows this update: it was not put off. */
@@ -38,6 +40,7 @@ const busy = () => ["checking", "downloading"].includes(status().step);
 export async function checkUpdate() {
   if (!updates || busy()) return;
   status.set({ ...NOTHING, step: "checking" });
+  await looking;
   try {
     const found = await checkForUpdate();
     checkedAt = Date.now();
@@ -48,15 +51,26 @@ export async function checkUpdate() {
   }
 }
 
-/** The same by itself, at most once a day while the app is open. A failure is not worth a word then. */
+/**
+ * The same by itself, at most once a day while the app is open. It goes on after a version was found, so that an app that
+ * Android never closes hears of the next one too. A failure is not worth a word then, and what is offered stays.
+ */
 export async function syncUpdate() {
-  if (status().version || Math.abs(Date.now() - checkedAt) < DAY) return;
-  await checkUpdate();
-  if (!status().version && !busy()) status.set(NOTHING);
+  if (!updates || busy() || status().step === "downloaded" || Math.abs(Date.now() - checkedAt) < DAY) return;
+  if (looking) return;
+  looking = checkForUpdate()
+    .then((found) => {
+      checkedAt = Date.now();
+      if (found && found.version !== status().version) status.set({ ...NOTHING, version: found.version, notes: found.notes ?? null });
+    })
+    .catch((error) => console.warn("The check for a new version failed:", String(error)))
+    .finally(() => (looking = null));
+  await looking;
 }
 
 /** Downloads the update, then opens Android's installer. After that, or a "no" there, only the installer opens again. */
 export async function installUpdate() {
+  if (looking) await looking;
   const { version, notes, step } = status();
   if (!version || busy()) return;
   const offer = { ...NOTHING, version, notes };

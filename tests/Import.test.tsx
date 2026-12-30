@@ -537,6 +537,13 @@ test("troops are the army's part of the progress, with the levels that are left"
   await app.waitFor("Barbarian");
 });
 
+test("a part of the progress with only locked upgrades says what they need", async () => {
+  await save({ buildings: [{ data: 1000001, lvl: 14 }, { data: 1000007, lvl: 1 }], units: [{ data: 4000000, lvl: 1 }] });
+  const app = await open("../App.tsx", { ...android, network: offline });
+  await app.press("label:Army progress, 33%, 1 of 3 levels. 2 levels left");
+  await app.waitFor("Needs Laboratory level 2");
+});
+
 test("a part of the progress shows what it still needs and its shortest upgrades", async () => {
   await save({
     buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3 }, { data: 1000008, lvl: 2 }],
@@ -619,6 +626,8 @@ test("Delete all data asks first, leaves the settings and starts over", async ()
   // The first run is only for a phone without profiles.
   expect(app.shows("Get started")).toBe(false);
   await app.press("label:Settings");
+  // With more than one profile the boosts say whose they are.
+  await app.waitUntil(() => app.texts().some((t) => /^\S.* · No boosts$/.test(t)));
   await app.press("Delete all data");
   await app.waitUntil(() => app.texts().some((t) => /^This removes all \d profiles, every saved timer and your full history from this device\. It can’t be undone\.$/.test(t)));
   await app.press("Cancel");

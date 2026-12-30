@@ -1,17 +1,18 @@
-import { computed, signal, Text, View, type JSX } from "nsh";
-import { Input } from "nsh/base";
-import { Haptics } from "nsh/mobile";
-import { Bell, Info, Timer as TimerIcon } from "nsh-icon-lucide";
-import { Action, Blocked, Note, SwitchRow, TextAction } from "./controls";
-import { artUrl, duration, moment, spokenDuration, timerChoices, type Overview, type Timer, type Upgrade } from "./data";
-import { Artwork } from "./Icon";
-import { smoothly } from "./motion";
-import { Panel, PanelContent } from "./Panel";
-import { Fact, Facts, levelsLeft, SheetHead } from "./SheetHead";
-import { colors, divider, pressRow, radius, ripple, type } from "./theme";
-import { largeText } from "./layout";
+import { computed, signal, Text, View } from "nsh";
+import { AppSettings, Haptics } from "nsh/mobile";
+import { Bell, BellOff, Info, Timer as TimerIcon } from "nsh-icon-lucide";
+import { artUrl, duration, moment, type Overview, spokenDuration, type Timer, timerChoices, type Upgrade } from "./data";
 import { allowed, permitted, setReminder, switches } from "./reminders";
-import { Progress, progress } from "./UpgradeRow";
+import { Fact, Facts, levelsLeft, SheetHead } from "./SheetHead";
+import { Action, PressRow, TextAction } from "./ui/Button";
+import { Artwork } from "./ui/Icon";
+import { NumberField } from "./ui/Input";
+import { smoothly } from "./ui/motion";
+import { Note } from "./ui/Note";
+import { Panel, PanelContent } from "./ui/Panel";
+import { SwitchRow } from "./ui/Settings";
+import { colors, divider, radius, type } from "./ui/theme";
+import { progress, Progress } from "./UpgradeRow";
 
 /** What a press on a timer opens: time left, progress, its reminder, and removal of one started here. */
 export function TimerSheet(props: { open: boolean; timer: Timer | null; now: number; onClose: () => void; onRemove: () => void }) {
@@ -107,6 +108,16 @@ function Reminder(props: { on: boolean; detail?: string; onChange: (on: boolean)
   );
 }
 
+/** Notifications are off for the app: only Android's settings turn them on. */
+function Blocked() {
+  return (
+    <View style={{ gap: 12 }}>
+      <Note icon={BellOff} text="Notifications are off. Allow them in Android settings to get reminders." />
+      <Action label="Open Android settings" onPress={() => AppSettings.open()} />
+    </View>
+  );
+}
+
 const DAY = 86_400;
 
 /** Starts a timer for an upgrade that already runs in the game: first which one, then the time left. */
@@ -182,17 +193,15 @@ const named = (u: Upgrade) => (u.copies > 1 ? `${u.name} × ${u.copies}` : u.nam
 
 function Choice(props: { item: Upgrade; onPick: () => void }) {
   return (
-    <View
-      role="button"
-      accessibilityLabel={`${named(props.item)}, level ${props.item.level}`}
+    <PressRow
+      label={`${named(props.item)}, level ${props.item.level}`}
       onPress={props.onPick}
-      android={ripple()}
-      style={[pressRow, { minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8 }]}
+      style={{ minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8 }}
     >
       <Artwork url={props.item.art && artUrl(props.item.art)} size={44} corner={radius.md} bare />
       <Text style={[type.titleSmall, { flex: 1, color: colors().textHigh }]}>{named(props.item)}</Text>
       <Text style={[type.numeralSmall, { color: colors().textMedium }]}>{`${props.item.level} → ${props.item.next}`}</Text>
-    </View>
+    </PressRow>
   );
 }
 
@@ -227,9 +236,9 @@ export function StartTime(props: {
       <View style={{ gap: 8 }}>
         <Text style={[type.labelMedium, { color: colors().textMedium }]}>Time left</Text>
         <View style={{ flexDirection: "row", gap: 8 }}>
-          <Field unit="days" value={days()} max={99} onChange={(n) => days.set(n)} />
-          <Field unit="hours" value={hours()} max={23} onChange={(n) => hours.set(n)} />
-          <Field unit="minutes" value={minutes()} max={59} onChange={(n) => minutes.set(n)} />
+          <NumberField label="Time left, days" unit="days" value={days()} max={99} onChange={(n) => days.set(n)} />
+          <NumberField label="Time left, hours" unit="hours" value={hours()} max={23} onChange={(n) => hours.set(n)} />
+          <NumberField label="Time left, minutes" unit="minutes" value={minutes()} max={59} onChange={(n) => minutes.set(n)} />
         </View>
       </View>
       <View
@@ -272,48 +281,5 @@ export function StartTime(props: {
         <TextAction label="Import player data" onPress={props.onImport} />
       </If>
     </>
-  );
-}
-
-/** A number of up to two digits, kept within its unit. */
-function Field(props: { unit: string; value: number; max: number; onChange: (value: number) => void }) {
-  const focused = signal(false);
-  const text = signal(String(props.value));
-  return (
-    <View style={{ flex: 1, gap: 4, alignItems: "center" }}>
-      <Input
-        accessibilityLabel={`Time left, ${props.unit}`}
-        value={text()}
-        keyboardType="number-pad"
-        maxLength={2}
-        selectTextOnFocus
-        onFocus={() => focused.set(true)}
-        onBlur={() => {
-          focused.set(false);
-          text.set(String(props.value));
-        }}
-        onChange={(e) => {
-          const digits = e.value.replace(/\D/g, "");
-          const n = Math.min(props.max, Number(digits));
-          text.set(digits && String(n));
-          props.onChange(n);
-        }}
-        style={[
-          type.headlineMedium,
-          {
-            alignSelf: "stretch",
-            minHeight: 56,
-            textAlign: "center",
-            borderRadius: radius.lg,
-            borderWidth: 2,
-            borderColor: focused() ? colors().accent : colors().surface2,
-            backgroundColor: colors().surface2,
-            color: colors().textHigh,
-            caretColor: colors().accent,
-          },
-        ]}
-      />
-      <Text style={[type.labelMedium, { color: focused() ? colors().accent : colors().textMedium }]}>{props.unit}</Text>
-    </View>
   );
 }

@@ -1,10 +1,10 @@
 import { Canvas, computed, fontScale, Image, signal, Text, View } from "nsh";
 import { plural } from "./BuilderStrip";
-import { amount, artUrl, dayTitle, moment, updated, type LevelHistory } from "./data";
+import { amount, artUrl, dayTitle, type LevelHistory, moment, updated } from "./data";
 import { createDrawIn } from "./GlassRing";
-import { createArtwork, imageOff } from "./Icon";
-import { contentWidth, largeText } from "./layout";
-import { colors, type } from "./theme";
+import { createArtwork, imageOff } from "./ui/Icon";
+import { contentWidth, largeText } from "./ui/layout";
+import { colors, type } from "./ui/theme";
 
 type Point = LevelHistory["points"][number];
 
@@ -57,7 +57,7 @@ export function LevelsLine(props: { history: LevelHistory; builderBase: boolean;
 
 function Large(props: { text: string }) {
   return (
-    <Text maxFontSizeMultiplier={LARGEST} style={[type.displaySmall, { fontSize: 44, lineHeight: 54, fontWeight: 400, color: colors().textHigh }]}>
+    <Text maxFontSizeMultiplier={LARGEST} style={[type.levels, { color: colors().textHigh }]}>
       {props.text}
     </Text>
   );

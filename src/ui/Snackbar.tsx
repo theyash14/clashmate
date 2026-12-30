@@ -1,7 +1,6 @@
 import { effect, reduceMotion, signal, Text, untracked, View } from "nsh";
 import { Toast } from "nsh/base";
-import { Alarms } from "nsh-alarms";
-import { removeTimer, startTimer, type Upgrade } from "./data";
+import { TextAction } from "./Button";
 import { pageBottom } from "./layout";
 import { colors, radius, type } from "./theme";
 
@@ -11,27 +10,19 @@ const LEAVES = 200;
 
 interface Message {
   text: string;
-  action: string | null;
-  run: () => void;
+  /** What can be done about it. An Undo stays: a message that `yields` does not take its place. */
+  action?: { label: "Undo" | "Retry"; run: () => void };
 }
 
 const message = signal<Message | null>(null);
 /** The message leaves the screen and can no longer be pressed. */
 const leaving = signal(false);
 
-function show(next: Message) {
+/** Shows a message in place of the last one. */
+export function say(next: Message, yields = false) {
+  if (yields && !untracked(leaving) && untracked(message)?.action?.label === "Undo") return;
   leaving.set(false);
   message.set(next);
-}
-
-/** Says that a timer started, and takes it back on request. */
-function timerStarted(item: Upgrade, undo: string | null) {
-  if (undo !== null) show({ text: `Timer started for ${item.name}`, action: "Undo", run: () => removed(undo) });
-}
-
-/** Says that the saved stats stay, and offers another try. It never takes the place of an Undo. */
-export function refreshFailed(retry: () => void) {
-  if (untracked(leaving) || untracked(message)?.action !== "Undo") show({ text: "Couldn’t refresh official stats", action: "Retry", run: retry });
 }
 
 /** Runs `change`; when it could not be saved nothing changed, and this says so. */
@@ -39,19 +30,10 @@ export function attempt<T>(failure: string, change: () => T): T | null {
   try {
     return change();
   } catch {
-    show({ text: failure, action: null, run: () => {} });
+    say({ text: failure });
     return null;
   }
 }
-/** Removes a timer, and its notification if that still shows. */
-export const removed = (id: string) =>
-  attempt("The timer could not be removed.", () => {
-    removeTimer(id);
-    Alarms.dismiss(Number(id.split("t")[1]));
-  });
-/** Starts a timer with the seconds that are left, and offers Undo. */
-export const started = (item: Upgrade, left: number, remind: boolean) =>
-  timerStarted(item, attempt("The timer could not be saved.", () => startTimer(item.id, left, remind)));
 
 /** The last message for a few seconds, at the bottom of the view around it. */
 export function Snackbar() {
@@ -68,7 +50,7 @@ export function Snackbar() {
         <View style={{ position: "absolute", left: 16, right: 16, bottom: 12 + pageBottom(), alignItems: "center" }}>
           <Toast
             role="status"
-            accessibilityLabel={[m().text, m().action].filter(Boolean).join(" ")}
+            accessibilityLabel={[m().text, m().action?.label].filter(Boolean).join(" ")}
             // "starting" is only its first frame, which its way in begins from.
             transitionStatus={leaving() ? "ending" : "starting"}
             class={reduceMotion() ? "" : "transition duration-200 ease-out"}
@@ -90,19 +72,16 @@ export function Snackbar() {
             <Text style={[type.bodyMedium, { flex: 1, color: colors().inverseText }]}>{m().text}</Text>
             <If when={m().action}>
               {(action) => (
-                <View
-                  role="button"
+                <TextAction
+                  inverse
+                  label={action().label}
                   onPress={() => {
                     if (leaving()) return;
-                    const { run } = m();
+                    const { run } = action();
                     leaving.set(true);
                     run();
                   }}
-                  activeStyle={{ opacity: 0.6 }}
-                  style={{ minHeight: 48, justifyContent: "center", paddingHorizontal: 12 }}
-                >
-                  <Text style={[type.labelLarge, { color: colors().inverseAccent }]}>{action()}</Text>
-                </View>
+                />
               )}
             </If>
           </Toast>

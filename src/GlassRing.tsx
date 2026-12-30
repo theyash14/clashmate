@@ -1,4 +1,5 @@
 import { Canvas, computed, createAnimatedValue, effect, reduceMotion, untracked, View, type AnimatedValue, type JSX } from "nsh";
+import { colors } from "./ui/theme";
 
 /** A part of the ring: its angles in radians from the start of the ring, and its colour, dim for what is left; `shows` is how much of it can be seen, from 0 to 1. */
 export type Part = { from: number; to: number; color: { base: string; light: string }; left: boolean; shows?: AnimatedValue };
@@ -85,7 +86,7 @@ export function GlassRing(props: { parts: Part[]; of: string; size: number; thic
             // The fine line, where there is room for it.
             if ((to - from) * inner > 4 * INSET) {
               shape(INSET + LINE / 2);
-              cx.strokeStyle = left ? faint(light, 22) : faint("#FFFFFF", 65);
+              cx.strokeStyle = left ? faint(light, 22) : faint(colors().shine, 65);
               cx.stroke();
             }
           };

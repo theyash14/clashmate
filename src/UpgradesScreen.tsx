@@ -1,19 +1,27 @@
-import { cleanup, computed, effect, List, safeArea, Scroll, signal, Text, View, type ListRef, type Signal } from "nsh";
-import { Input } from "nsh/base";
+import { computed, effect, List, safeArea, Scroll, signal, Text, View, type ListRef } from "nsh";
 import { BackHandler } from "nsh/mobile";
-import { Bell, ClipboardPaste, FlaskConical, Info, PawPrint, Search, SlidersHorizontal, X } from "nsh-icon-lucide";
-import { arrangement, FilterSheet, untouched, UPGRADE_CHOICES } from "./arrange";
+import { Bell, ChevronRight, ClipboardPaste, FlaskConical, Info, PawPrint, Search, SlidersHorizontal, Ticket, X } from "nsh-icon-lucide";
+import { arrangement, FilterSheet, setArrangement, untouched, UPGRADE_CHOICES } from "./arrange";
 import { Outdated, plural, QueueStrip } from "./BuilderStrip";
 import { catalogPhase, syncCatalog } from "./catalog";
-import { CollapsingHeader, createCollapse } from "./CollapsingHeader";
-import { Action, Bar, IconButton, MoreMenu, Note, VillageSwitch } from "./controls";
-import { amount, artUrl, listUpgrades, TABS, village, type CostLeft, type Queue, type Section, type Tab, type Upgrade } from "./data";
-import { prefetchArtwork, ResourceIcon } from "./Icon";
+import { artUrl, type CostLeft, goldPass, listUpgrades, type Queue, type Section, TABS, type Upgrade, village } from "./data";
+import { GoldPassSheet } from "./GoldPassSheet";
+import { hasBuilderBase, inBuilderBase, showBuilderBase, showTab, tab } from "./place";
 import { createSheet } from "./sheet";
-import { createFade } from "./motion";
-import { colors, radius, ripple, SLIDE, sliding, tabColor, type } from "./theme";
-import { largeText, pageBottom, pageGutter } from "./layout";
-import { StillNeeded, stillNeeded, UpgradeRow } from "./UpgradeRow";
+import { Bar } from "./ui/Bar";
+import { Action, IconButton, PressRow } from "./ui/Button";
+import { PartChip } from "./ui/Choice";
+import { CollapsingHeader, createCollapse } from "./ui/CollapsingHeader";
+import { Icon, prefetchArtwork } from "./ui/Icon";
+import { SearchInput } from "./ui/Input";
+import { largeText, pageBottom, pageGutter } from "./ui/layout";
+import { MoreMenu } from "./ui/Menu";
+import { createFade } from "./ui/motion";
+import { Note } from "./ui/Note";
+import { ScrollTabs } from "./ui/ScrollTabs";
+import { VillageSwitch } from "./ui/Segments";
+import { colors, tabColor, type } from "./ui/theme";
+import { stillNeeded, StillNeeded, UpgradeRow } from "./UpgradeRow";
 
 const TITLES: Partial<Record<Section, string>> = {
   defenses: "Defenses",
@@ -43,19 +51,14 @@ interface Item {
 
 /** The Upgrades screen, read from SQLite again on each change. */
 export function UpgradesScreen(props: {
-  tab: Signal<Tab>;
-  builderBase: Signal<boolean>;
   /** `false` while another page shows in its place. */
   shown: boolean;
   onImport: () => void;
   onReminders: () => void;
 }) {
-  const tab = props.tab;
   const searching = signal(false);
   const query = signal("");
-  const hasBuilderBase = computed(() => (village()?.builderHall ?? null) !== null);
-  const builderBase = computed(() => props.builderBase() && hasBuilderBase());
-  const page = computed(() => listUpgrades(builderBase(), tab(), query(), arrangement()));
+  const page = computed(() => listUpgrades(inBuilderBase(), tab(), query(), arrangement()));
   /** The parts of the Army tab, which is long, and the one picked from them; the others hide. */
   const parts = computed(() => {
     const all = tab() === "army" && !query().trim() ? [...new Set(page().rows.map((u) => u.section))] : [];
@@ -103,28 +106,23 @@ export function UpgradesScreen(props: {
     };
   });
   const arranging = signal(false);
+  const passing = signal(false);
+  /** The boost of what this tab is mostly about. */
+  const boost = computed(() => {
+    const { builder, research } = goldPass();
+    const [name, percent] = tab() === "army" ? ["Research Boost", research] : ["Builder Boost", builder];
+    return percent ? `${name}: next upgrades ${percent}% off` : null;
+  });
   const collapse = createCollapse();
-  const fade = createFade(() => `${builderBase()} ${tab()} ${part()}`);
-  /** Where each tab's name stands, for the one line under them. */
-  const places = signal<Record<string, { x: number; width: number }>>({});
-  const place = computed(() => places()[tab()]);
-  /** The line slides only after a tap: it takes its place at once when the page opens or comes back. */
-  const slides = signal(false);
-  let ending: ReturnType<typeof setTimeout> | undefined;
-  const slide = () => {
-    slides.set(true);
-    clearTimeout(ending);
-    ending = setTimeout(() => slides.set(false), SLIDE + 100);
-  };
-  cleanup(() => clearTimeout(ending));
-  const sheet = createSheet(rows, { builderBase, onImport: () => props.onImport() });
+  const fade = createFade(() => `${inBuilderBase()} ${tab()} ${part()}`);
+  const sheet = createSheet(rows, { builderBase: inBuilderBase, onImport: () => props.onImport() });
   const now = sheet.now;
 
   let list: ListRef | undefined;
   const toTop = () => list?.scrollToOffset({ offset: 0, animated: false });
   // The other village starts at its top.
   effect(() => {
-    builderBase();
+    inBuilderBase();
     toTop();
   });
   const stopSearching = () => {
@@ -138,7 +136,7 @@ export function UpgradesScreen(props: {
     return true;
   });
 
-  const unresolved = computed(() => village()?.unresolved.filter((u) => u.builder === builderBase()) ?? []);
+  const unresolved = computed(() => village()?.unresolved.filter((u) => u.builder === inBuilderBase()) ?? []);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors().background, paddingTop: safeArea().top }}>
@@ -151,32 +149,13 @@ export function UpgradesScreen(props: {
             </Text>
           }
         >
-          <Input
-            testID="search"
-            autoFocus
-            autoCapitalize="none"
-            autoCorrect={false}
-            returnKeyType="search"
-            placeholder="Search upgrades"
-            accessibilityLabel="Search upgrades"
+          <SearchInput
+            label="Search upgrades"
             value={query()}
-            onChange={(e) => {
-              query.set(e.value);
+            onChange={(text) => {
+              query.set(text);
               toTop();
             }}
-            style={[
-              type.bodyMedium,
-              {
-                flex: 1,
-                minHeight: 48,
-                paddingHorizontal: 16,
-                borderRadius: radius.full,
-                backgroundColor: colors().surface1,
-                color: colors().textHigh,
-                placeholderColor: colors().textLow,
-                caretColor: colors().accent,
-              },
-            ]}
           />
         </If>
         <If
@@ -195,6 +174,7 @@ export function UpgradesScreen(props: {
                 items={[
                   { icon: Search, label: "Search upgrades", onSelect: () => searching.set(true) },
                   { icon: ClipboardPaste, label: "Import player data", onSelect: props.onImport },
+                  ...(village() ? [{ icon: Ticket, label: "Gold Pass", onSelect: () => passing.set(true) }] : []),
                   { icon: Bell, label: "Notifications", onSelect: props.onReminders },
                 ]}
               />
@@ -211,49 +191,20 @@ export function UpgradesScreen(props: {
           folding={
             <If when={hasBuilderBase()}>
               <View style={{ marginHorizontal: pageGutter(720), marginBottom: 4 }}>
-                <VillageSwitch builderBase={builderBase()} onChange={(on) => props.builderBase.set(on)} />
+                <VillageSwitch builderBase={inBuilderBase()} onChange={(on) => showBuilderBase(on)} />
               </View>
             </If>
           }
         >
-          <Scroll
-            horizontal
-            scrollbar={false}
-            role="tablist"
-            style={{ flexGrow: 0, minHeight: 48 }}
-            contentStyle={{ flexDirection: "row", paddingHorizontal: pageGutter(720) - 12 }}
-          >
-            <Each of={TABS}>
-              {(t) => (
-                <TabButton
-                  onPlace={(at) => at.width > 0 && places.update((old) => ({ ...old, [t().id]: at }))}
-                  title={t().title}
-                  selected={!query().trim() && tab() === t().id}
-                  onPress={() => {
-                    stopSearching();
-                    slide();
-                    tab.set(t().id);
-                  }}
-                />
-              )}
-            </Each>
-            <View
-              style={[
-                {
-                  position: "absolute",
-                  left: 0,
-                  bottom: 4,
-                  width: 24,
-                  height: 3,
-                  borderRadius: radius.full,
-                  backgroundColor: colors().accent,
-                  opacity: place() && !query().trim() ? 1 : 0,
-                  translate: [place() ? place()!.x + (place()!.width - 24) / 2 : 0, 0],
-                },
-                slides() ? sliding() : undefined,
-              ]}
-            />
-          </Scroll>
+          <ScrollTabs
+            of={TABS}
+            chosen={query().trim() ? null : tab()}
+            side={pageGutter(720)}
+            onChoose={(id) => {
+              stopSearching();
+              showTab(id);
+            }}
+          />
         </CollapsingHeader>
         <List
           ref={(node) => (list = node)}
@@ -274,11 +225,24 @@ export function UpgradesScreen(props: {
               <If when={summary()}>
                 {(of) => <Summary percent={of().percent} title={of().title} detail={of().detail || null} costs={of().costs} color={tabColor(tab())} />}
               </If>
+              <If when={boost()}>
+                {(text) => (
+                  <PressRow
+                    label={`${text()}. Change`}
+                    onPress={() => passing.set(true)}
+                    style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12 }}
+                  >
+                    <Icon icon={Ticket} size={20} tone="medium" />
+                    <Text style={[type.bodyMedium, { flex: 1, color: colors().textHigh }]}>{text()}</Text>
+                    <Icon icon={ChevronRight} size={18} tone="low" />
+                  </PressRow>
+                )}
+              </If>
               <If when={village()?.catalogReady && unresolved().length}>
                 {(n) => (
                   <Note
                     icon={Info}
-                    text={`${builderBase() ? "Builder Base" : "Home Village"}: ${n() === 1 ? "1 item isn’t" : `${n()} items aren’t`} in the game data, so this page leaves ${n() === 1 ? "it" : "them"} out.`}
+                    text={`${inBuilderBase() ? "Builder Base" : "Home Village"}: ${n() === 1 ? "1 item isn’t" : `${n()} items aren’t`} in the game data, so this page leaves ${n() === 1 ? "it" : "them"} out.`}
                   />
                 )}
               </If>
@@ -296,8 +260,8 @@ export function UpgradesScreen(props: {
                 {(lab) => (
                   <QueueStrip
                     icon={FlaskConical}
-                    name={builderBase() ? "Star Laboratory" : "Laboratory"}
-                    short={builderBase() ? "Star Lab" : "Lab"}
+                    name={inBuilderBase() ? "Star Laboratory" : "Laboratory"}
+                    short={inBuilderBase() ? "Star Lab" : "Lab"}
                     queue={lab()}
                     now={now()}
                   />
@@ -357,6 +321,7 @@ export function UpgradesScreen(props: {
         </List>
       </View>
 
+      <GoldPassSheet open={passing()} onClose={() => passing.set(false)} />
       <sheet.Sheet />
       <FilterSheet
         open={arranging()}
@@ -364,7 +329,7 @@ export function UpgradesScreen(props: {
         choices={UPGRADE_CHOICES}
         onClose={() => arranging.set(false)}
         onApply={(to) => {
-          arrangement.set(to);
+          setArrangement(to);
           toTop();
         }}
       />
@@ -383,32 +348,14 @@ function Parts(props: { of: Section[]; picked: Section | null; onPick: (part: Se
       style={{ flexGrow: 0, marginHorizontal: -pageGutter(720) }}
       contentStyle={{ flexDirection: "row", gap: 8, paddingHorizontal: pageGutter(720) }}
     >
-      <Each of={[null, ...props.of]}>
-        {(part) => {
-          const selected = computed(() => props.picked === part());
-          return (
-            <View
-              role="radio"
-              accessibilityState={{ checked: selected() }}
-              onPress={() => props.onPick(part())}
-              style={{ minHeight: 48, justifyContent: "center" }}
-            >
-              <View
-                style={{
-                  minHeight: 36,
-                  justifyContent: "center",
-                  paddingHorizontal: 14,
-                  borderRadius: radius.full,
-                  backgroundColor: selected() ? colors().accentContainer : colors().surface1,
-                }}
-              >
-                <Text style={[type.labelLarge, { color: selected() ? colors().onAccentContainer : colors().textMedium }]}>
-                  {CHIPS[part() ?? "results"] ?? TITLES[part() ?? "results"]}
-                </Text>
-              </View>
-            </View>
-          );
-        }}
+      <Each of={[null, ...props.of]} key={(part) => part ?? "all"}>
+        {(part) => (
+          <PartChip
+            title={CHIPS[part() ?? "results"] ?? TITLES[part() ?? "results"] ?? ""}
+            checked={props.picked === part()}
+            onPress={() => props.onPick(part())}
+          />
+        )}
       </Each>
     </Scroll>
   );
@@ -423,7 +370,7 @@ function Summary(props: { percent: number; title: string; detail: string | null;
       style={{ gap: 12, paddingVertical: 8 }}
     >
       <View style={{ flexDirection: "row", flexWrap: largeText() ? "wrap" : "nowrap", alignItems: "center", columnGap: 16 }}>
-        <Text maxFontSizeMultiplier={1.3} style={[type.displaySmall, { fontSize: 48, lineHeight: 52, fontWeight: 400, color: colors().textHigh }]}>
+        <Text maxFontSizeMultiplier={1.3} style={[type.summary, { color: colors().textHigh }]}>
           {`${props.percent}%`}
         </Text>
         <View style={{ flexShrink: 1 }}>
@@ -437,21 +384,6 @@ function Summary(props: { percent: number; title: string; detail: string | null;
       <If when={props.costs.length}>
         <StillNeeded costs={props.costs} />
       </If>
-    </View>
-  );
-}
-
-function TabButton(props: { onPlace: (at: { x: number; width: number }) => void; title: string; selected: boolean; onPress: () => void }) {
-  return (
-    <View
-      role="tab"
-      accessibilityState={{ selected: props.selected }}
-      onPress={props.onPress}
-      onLayout={(e) => props.onPlace({ x: e.bounds.origin.x, width: e.bounds.size.width })}
-      android={ripple()}
-      style={{ minHeight: 48, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", borderRadius: radius.lg }}
-    >
-      <Text style={[type.titleSmall, { color: props.selected ? colors().textHigh : colors().textLow }]}>{props.title}</Text>
     </View>
   );
 }

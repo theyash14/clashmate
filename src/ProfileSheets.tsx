@@ -1,11 +1,13 @@
 import { computed, Text, View } from "nsh";
 import { ClipboardPaste, Trash2, UserPlus } from "nsh-icon-lucide";
-import { Action, MoreMenu, RadioMark } from "./controls";
-import { age, artUrl, deleteProfile, profiles, selectProfile, type Profile } from "./data";
-import { DeleteDialog } from "./DeleteDialog";
-import { Artwork } from "./Icon";
-import { Panel, PanelContent } from "./Panel";
-import { colors, divider, pressRow, radius, ripple, type } from "./theme";
+import { age, artUrl, deleteProfile, type Profile, profiles, selectProfile } from "./data";
+import { Action, PressRow } from "./ui/Button";
+import { RadioMark } from "./ui/Choice";
+import { DeleteDialog } from "./ui/DeleteDialog";
+import { Artwork } from "./ui/Icon";
+import { MoreMenu } from "./ui/Menu";
+import { Panel, PanelContent } from "./ui/Panel";
+import { colors, divider, radius, type } from "./ui/theme";
 
 /** Every profile on the device, the one that is shown selected; opened from the Overview. */
 export function ProfilesSheet(props: { open: boolean; now: number; onClose: () => void; onImport: () => void; onDelete: (profile: Profile) => void }) {
@@ -49,13 +51,11 @@ function Row(props: { profile: Profile; now: number; onPress: () => void }) {
     return at === null ? "" : `Updated ${age(at, Math.max(props.now, at))}`;
   });
   return (
-    <View
-      role="radio"
-      accessibilityLabel={[`${props.profile.name}, ${props.profile.tag}`, updated()].filter(Boolean).join(". ")}
-      accessibilityState={{ checked: props.profile.active }}
+    <PressRow
+      label={[`${props.profile.name}, ${props.profile.tag}`, updated()].filter(Boolean).join(". ")}
+      checked={props.profile.active}
       onPress={props.onPress}
-      android={ripple()}
-      style={[pressRow, { flex: 1, marginRight: 0, minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12 }]}
+      style={{ flex: 1, marginRight: 0, minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12 }}
     >
       <Artwork url={props.profile.hallArt && artUrl(props.profile.hallArt)} size={56} corner={radius.lg} bare />
       <View style={{ flex: 1, gap: 2 }}>
@@ -66,7 +66,7 @@ function Row(props: { profile: Profile; now: number; onPress: () => void }) {
         <If when={updated()}>{(text) => <Text style={[type.bodySmall, { color: colors().textLow }]}>{text()}</Text>}</If>
       </View>
       <RadioMark checked={props.profile.active} />
-    </View>
+    </PressRow>
   );
 }
 

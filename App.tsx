@@ -7,16 +7,16 @@ import { dataDir, profiles, theme } from "./src/data";
 import { FirstRunScreen } from "./src/FirstRunScreen";
 import { HistoryScreen } from "./src/HistoryScreen";
 import { HomeScreen } from "./src/HomeScreen";
-import { ImportScreen, importSaved } from "./src/ImportScreen";
+import { importSaved, ImportScreen } from "./src/ImportScreen";
 import { LicensesScreen } from "./src/LicensesScreen";
 import { MoveScreen } from "./src/MoveScreen";
-import { follow, keepPlace, page, reopen } from "./src/place";
+import { follow, keepPlace, reopen, showPage } from "./src/place";
 import { keepOfficial } from "./src/player";
-import { ReminderScreen } from "./src/ReminderScreen";
 import { keepReminders } from "./src/reminders";
+import { ReminderScreen } from "./src/ReminderScreen";
 import { RestoreScreen } from "./src/RestoreScreen";
 import { SettingsScreen } from "./src/SettingsScreen";
-import { colors } from "./src/theme";
+import { colors } from "./src/ui/theme";
 import { syncUpdate } from "./src/update";
 import { askPaste, keepWidget, pasteLink } from "./src/widget";
 
@@ -67,7 +67,7 @@ function Main() {
   });
   /** Back to the Overview, or to the first run when no profile is left. */
   const restart = () => {
-    page.set("overview");
+    showPage("overview");
     stack.popToRoot();
   };
   // At the start and on each return to the app; both ask at most once a day.

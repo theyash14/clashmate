@@ -2,13 +2,14 @@ import { computed, Image, safeArea, Scroll, signal, Text, View, windowSize, type
 import { BackHandler } from "nsh/mobile";
 import { ArrowLeft, Bell, ClipboardPaste, CloudOff, Download, Hammer, ShieldCheck, Timer } from "nsh-icon-lucide";
 import { catalogPhase, catalogStatus, syncCatalog } from "./catalog";
-import { Action, IconButton, Note, TextAction } from "./controls";
 import { figureUrl, overview } from "./data";
-import { createArtwork, Icon } from "./Icon";
 import { setSwitch } from "./reminders";
 import { Next } from "./TimersScreen";
-import { colors, divider, type } from "./theme";
-import { gutter, low } from "./layout";
+import { Action, IconButton, TextAction } from "./ui/Button";
+import { createArtwork, Icon } from "./ui/Icon";
+import { gutter, low } from "./ui/layout";
+import { Note } from "./ui/Note";
+import { colors, divider, type } from "./ui/theme";
 
 /** Shows while there is no profile: the welcome, then how to copy the export. The reminders follow the first import. */
 export function FirstRunScreen(props: { top: boolean; onPaste: () => void; onRestore: () => void }) {
@@ -56,7 +57,7 @@ function Welcome(props: { onStart: () => void; onRestore: () => void }) {
           </View>
         </If>
         <View style={{ gap: 12 }}>
-          <Text role="header" style={[type.headlineLarge, { fontSize: 40, lineHeight: 48, color: colors().textHigh }]}>ClashMate</Text>
+          <Text role="header" style={[type.welcome, { color: colors().textHigh }]}>ClashMate</Text>
           <Text style={[type.bodyLarge, { color: colors().textMedium }]}>
             Track upgrades, heroes and timers for all your Clash of Clans accounts.
           </Text>
@@ -147,10 +148,10 @@ function Step(props: { title: string; onBack?: () => void; actions: JSX.Element;
 function Steps(props: { of: [title: string, detail: string][] }) {
   return (
     <View style={{ gap: 28 }}>
-      <Each of={props.of}>
+      <Each of={props.of} key={(step) => step[0]}>
         {(step, i) => (
           <View accessible accessibilityLabel={`${i() + 1}. ${step()[0]}. ${step()[1]}`} style={{ flexDirection: "row", gap: 16 }}>
-            <Text maxFontSizeMultiplier={1.4} style={[type.displaySmall, { width: 36, fontWeight: 400, color: colors().textHigh }]}>{`${i() + 1}`}</Text>
+            <Text maxFontSizeMultiplier={1.4} style={[type.displaySmallLight, { width: 36, color: colors().textHigh }]}>{`${i() + 1}`}</Text>
             <View style={{ flex: 1, gap: 2, paddingTop: 6 }}>
               <Text style={[type.titleMedium, { color: colors().textHigh }]}>{step()[0]}</Text>
               <Text style={[type.bodyMedium, { color: colors().textMedium }]}>{step()[1]}</Text>

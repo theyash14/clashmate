@@ -8,6 +8,7 @@ use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    boosts::Boosts,
     import,
     player::{self, Pending},
     upgrades::set,
@@ -49,6 +50,9 @@ struct Profile {
     selected_ms: i64,
     builders: Option<u8>,
     builders_source: Option<String>,
+    /// Since 1.9.0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    boosts: Option<Boosts>,
     imports: Vec<Export>,
     /// Those started in the app; the others come with their export.
     timers: Vec<Timer>,
@@ -123,6 +127,7 @@ fn profiles(conn: &Connection) -> rusqlite::Result<Vec<Profile>> {
                 selected_ms: r.get(3)?,
                 builders: r.get(4)?,
                 builders_source: r.get(5)?,
+                boosts: None,
                 imports: Vec::new(),
                 timers: Vec::new(),
                 reminders: Vec::new(),
@@ -141,6 +146,7 @@ fn profiles(conn: &Connection) -> rusqlite::Result<Vec<Profile>> {
             (SELECT id FROM imports WHERE tag = ?1 ORDER BY payload_ms DESC, id DESC LIMIT 1) ORDER BY id",
     )?;
     for p in &mut profiles {
+        p.boosts = Boosts::of(conn, &p.tag)?;
         p.imports = imports
             .query_map([&p.tag], |r| Ok(Export { imported_ms: r.get(0)?, text: r.get(1)? }))?
             .collect::<rusqlite::Result<_>>()?;
@@ -200,6 +206,7 @@ pub fn read(text: &str, now_ms: i64) -> Result<Backup, String> {
     let good = file.profiles.iter().all(|p| {
         import::normalize_tag(&p.tag).as_ref() == Some(&p.tag)
             && tags.insert(&p.tag)
+            && p.boosts.is_none_or(|b| b.valid())
             && p.imports.iter().all(|i| import::parse(&i.text, &HashSet::new(), now_ms).is_ok_and(|read| read.tag == p.tag))
     });
     if !good {
@@ -273,6 +280,9 @@ fn add_profile(tx: &Connection, p: &Profile, known: &HashSet<i64>, empty: bool, 
         "UPDATE profiles SET builders = ?2, builders_source = ?3 WHERE tag = ?1 AND builders IS NULL",
         params![p.tag, p.builders, p.builders_source],
     )?;
+    if let (Some(boosts), None) = (p.boosts, Boosts::of(tx, &p.tag)?) {
+        boosts.save(tx, &p.tag)?;
+    }
     let mut imports = 0;
     for export in &p.imports {
         // `read` checked it.

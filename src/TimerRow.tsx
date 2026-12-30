@@ -1,8 +1,9 @@
 import { computed, Text, View } from "nsh";
 import { artUrl, spokenDuration, type Timer } from "./data";
-import { Artwork } from "./Icon";
-import { colors, pressRow, radius, ripple, type } from "./theme";
-import { largeText } from "./layout";
+import { ListRow } from "./ui/Button";
+import { Artwork } from "./ui/Icon";
+import { largeText } from "./ui/layout";
+import { colors, radius, type } from "./ui/theme";
 import { Progress, TimeText } from "./UpgradeRow";
 
 /** What a screen reader says for a timer. */
@@ -15,16 +16,10 @@ export function spokenTimer({ title, from, to, endsAt }: Timer, now: number): st
 export function TimerRow(props: { timer: Timer; now: number; onOpen?: () => void }) {
   const running = computed(() => props.timer.endsAt > props.now);
   return (
-    <View
-      accessible
-      role={props.onOpen ? "button" : undefined}
-      accessibilityLabel={spokenTimer(props.timer, props.now)}
-      onPress={() => props.onOpen?.()}
-      android={ripple(props.onOpen !== undefined)}
-      style={[
-        pressRow,
-        { minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8 },
-      ]}
+    <ListRow
+      label={spokenTimer(props.timer, props.now)}
+      onPress={props.onOpen}
+      style={{ minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8 }}
     >
       <Artwork url={props.timer.art && artUrl(props.timer.art)} size={44} corner={radius.md} bare />
       {/* The bar goes below the time too, so that the bars of all rows have one length and can be compared. */}
@@ -44,6 +39,6 @@ export function TimerRow(props: { timer: Timer; now: number; onOpen?: () => void
           </View>
         </If>
       </View>
-    </View>
+    </ListRow>
   );
 }
