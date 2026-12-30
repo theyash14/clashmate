@@ -5,6 +5,8 @@ import android.appwidget.AppWidgetManager;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.Paint;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -86,7 +88,7 @@ final class Draw {
         if (width < WIDE) return narrow(width);
         float room = height - HEADER - BOTTOM;
         // The picture or the text, whichever is higher; the list is one button, so together never less than a finger needs.
-        float row = Math.max(42, 14 + 20 * text);
+        float row = Math.max(37, 14 + 20 * text);
         if (room < Math.max(48, row)) return plan.timers.length == 0 ? builders(R.layout.widget_line, width) : line(width, height);
         RemoteViews views = builders(R.layout.widget_wide, width);
         views.removeAllViews(R.id.rows);
@@ -99,15 +101,22 @@ final class Draw {
             views.addView(R.id.rows, none);
             return views;
         }
-        // Closer together only when that shows more; otherwise a little higher, with what is left over below.
-        int rows = Math.min((int) (room / row), Math.max(plan.timers.length > 0 ? plan.timers.length : count, (int) (room / (row + 8))));
+        // Close together only when that shows more; few rows get at most about 60dp each, with what is left over below.
+        int rows = Math.min((int) (room / row), Math.max(count, (int) Math.ceil(room / 62)));
         for (int i = 0; i < rows; i++) {
             RemoteViews line = new RemoteViews(ctx.getPackageName(), i < count ? R.layout.widget_row : R.layout.widget_space);
             if (i < count) {
                 if (i < plan.timers.length) timer(line, plan.timers[i]);
                 else upgrade(line, plan.next[i - plan.timers.length]);
                 // At most a third of the row, so that the name has room.
-                size(line, Math.min(16 * text, (width - 36) / 3 / TIME));
+                float size = Math.min(16 * text, (width - 36) / 3 / TIME);
+                size(line, size);
+                // Two of a kind differ in the end of their names, so the levels go before a name is cut.
+                boolean timer = i < plan.timers.length;
+                String title = timer ? plan.timers[i].title : plan.next[i - plan.timers.length].title;
+                String levels = timer ? plan.timers[i].levels : plan.next[i - plan.timers.length].levels;
+                boolean fits = wide(title, 14) + 8 + wide(levels, 12) <= width - 36 - 28 - 24 - size * TIME;
+                line.setViewVisibility(R.id.levels, fits ? View.VISIBLE : View.GONE);
             }
             views.addView(R.id.rows, line);
         }
@@ -183,6 +192,14 @@ final class Draw {
         // "10:39:12" has to fit beside the paste button, whatever the text size.
         size(views, Math.min(16 * text, (width - 71) / TIME));
         return views;
+    }
+
+    /** How wide a text of this size is, in dp. */
+    private float wide(String of, float size) {
+        Paint paint = new Paint();
+        paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        paint.setTextSize(size * text);
+        return paint.measureText(of);
     }
 
     /** The size of the time, in dp. */

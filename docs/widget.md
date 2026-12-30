@@ -30,7 +30,8 @@ The module is an Android library (`java/out/nsh-widget.aar`) with its layouts, c
 
 ## Look
 
-The layout follows from the width and height, and from Android's text size: larger text means fewer rows. The rows are lower than the
+The layout follows from the width and height, and from Android's text size: larger text means fewer rows. Where a name would be cut,
+its levels are left out. The rows are lower than the
 48dp a finger needs, so the list is one button. After
 a change of the text size the old layout stays until the next drawing, as Android doesn't tell a widget. The colours are
 those of `theme.json`, written down again as Android resources because the home screen draws the widget; a Rust test
