@@ -762,12 +762,12 @@ fn the_overview_counts_builders_timers_and_the_levels_of_this_hall() {
     // The shortest upgrades that aren't running, each item once; the running ones are paid.
     assert_eq!(
         category(0),
-        json!({ "id": "defenses", "current": 8, "maximum": 12, "percent": 66, "running": 1, "daysLeft": 1, "costs": [cost("Gold", "gold", 700)], "next": ["Cannon #3 1>2"] })
+        json!({ "id": "defenses", "current": 8, "maximum": 12, "percent": 66, "running": 1, "daysLeft": 1, "costs": [cost("Gold", "gold", 700)], "next": ["Cannon #3 1>2"], "locks": [] })
     );
     // They wait for the Laboratory, which the Barbarian keeps busy.
     assert_eq!(
         category(1),
-        json!({ "id": "army", "current": 4, "maximum": 8, "percent": 50, "running": 1, "daysLeft": null, "costs": [cost("Elixir", "elixir", 70)], "next": ["Archer 1>2", "Healing Spell 1>2"] })
+        json!({ "id": "army", "current": 4, "maximum": 8, "percent": 50, "running": 1, "daysLeft": null, "costs": [cost("Elixir", "elixir", 70)], "next": ["Archer 1>2", "Healing Spell 1>2"], "locks": [] })
     );
     // Running upgrades are paid, and so is the cannon that is over: one to level 4 is left, by way of 3.
     // The Upgrades screen says the same, whatever its filter shows, and nothing in a search.
@@ -1572,4 +1572,22 @@ fn a_level_without_a_picture_has_the_one_before_or_the_apps_own() {
     })
     .unwrap();
     assert_eq!(art, ["a/9.webp", "a/9.webp", "a/9.webp", "a/9.webp", "a/9.webp", "buildings/home-village/blacksmith/level_11.webp"]);
+}
+
+#[test]
+fn a_category_with_only_locked_upgrades_says_what_they_need() {
+    let locks = |laboratory: i64| {
+        let dir = Dir::new(&format!("locks{laboratory}"));
+        dir.catalog(CATALOG, "\"one\"").unwrap();
+        dir.import(&export(json!({
+            "buildings": [{ "data": 1000001, "lvl": 14 }, { "data": 1000007, "lvl": laboratory }],
+            "units": [{ "data": 4000000, "lvl": 2 }, { "data": 4000001, "lvl": 1 }],
+        })));
+        let home: Value = serde_json::from_str(&super::Overview::get(dir.d(), false)).unwrap();
+        let army = home["categories"].as_array().unwrap().iter().find(|c| c["id"] == "army").unwrap().clone();
+        (army["next"].as_array().unwrap().len(), army["locks"].clone())
+    };
+    assert_eq!(locks(1), (0, json!(["Needs Laboratory level 3", "Needs Laboratory level 2"])));
+    // One that can start says enough.
+    assert_eq!(locks(2), (1, json!([])));
 }

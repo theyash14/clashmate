@@ -255,6 +255,8 @@ export interface Overview {
     costs: CostLeft[];
     /** The up to three upgrades that take the shortest, each item once. */
     next: Upgrade[];
+    /** Without any, what the others need first: "Needs Laboratory level 13". */
+    locks: string[];
   }[];
   /** `null` without a snapshot of the official data. */
   stats: {

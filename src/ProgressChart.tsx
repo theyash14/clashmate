@@ -1,5 +1,7 @@
 import { computed, createAnimatedValue, effect, fontScale, reduceMotion, Text, untracked, View, type AnimatedValue } from "nsh";
+import { Lock } from "nsh-icon-lucide";
 import { plural } from "./BuilderStrip";
+import { Note } from "./controls";
 import { amount, artUrl, duration, spokenDuration, type Overview, type Tab, type Upgrade } from "./data";
 import { GlassRing, type Part } from "./GlassRing";
 import { Artwork, ResourceIcon } from "./Icon";
@@ -113,7 +115,7 @@ export function ProgressChart(props: { categories: Category[]; percent: number; 
       </View>
       <If when={picked()}>
         {(c) => (
-          <If when={c().costs.length || c().next.length}>
+          <If when={c().costs.length || c().next.length || c().locks.length}>
             <View style={{ gap: 4 }}>
               <If when={c().costs.length}>
                 <View accessible accessibilityLabel={stillNeeded(c().costs)} style={{ paddingVertical: 4 }}>
@@ -122,6 +124,13 @@ export function ProgressChart(props: { categories: Category[]; percent: number; 
               </If>
               <Each of={c().next} key={(u) => u.id}>
                 {(u) => <NextRow item={u()} onOpen={() => props.onOpen(u())} />}
+              </Each>
+              <Each of={c().locks}>
+                {(lock) => (
+                  <View style={{ paddingVertical: 4 }}>
+                    <Note icon={Lock} text={lock()} />
+                  </View>
+                )}
               </Each>
             </View>
           </If>
