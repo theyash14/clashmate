@@ -103,7 +103,7 @@ Run it once from the version's own folder instead of the link `latest`:
 
 | Guide | For |
 |---|---|
-| [CLAUDE.md](CLAUDE.md) | The rules: product, privacy, architecture. Read it first |
+| [AGENTS.md](AGENTS.md) | The rules: product, privacy, architecture. Read it first |
 | [docs/architecture.md](docs/architecture.md) | Where things are, and how a screen gets its data |
 | [docs/data.md](docs/data.md) | Imports, game data, official data and the database |
 | [docs/reminders.md](docs/reminders.md) | Timers, notifications and Android's alarms |
