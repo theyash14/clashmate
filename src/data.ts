@@ -1,9 +1,12 @@
 import { computed, signal } from "nsh";
 import { GoldPass, History, Licenses, Overview as Overviews, PlayerData, Profiles, Reminders, Settings, Upgrades } from "clashmate-core";
 import process from "process";
+import betaMinion from "../assets/art/beta_minion.webp";
 import blacksmith11 from "../assets/art/blacksmith_11.webp";
 import blizzardAxe from "../assets/art/blizzard_axe.webp";
 import electroTitan from "../assets/art/electro_titan.webp";
+import healer from "../assets/art/healer.webp";
+import poisonLizard from "../assets/art/poison_lizard.webp";
 
 /** The app's private directory, where Rust keeps the SQLite files. */
 export const dataDir = process.dataDir ?? "";
@@ -382,7 +385,7 @@ export async function saveImport(token: number) {
 export const discardImport = () => PlayerData.discard();
 
 const ASSETS = "https://assets.clashk.ing/";
-/** Pictures that server lacks, taken from the game's own files, and its Electro Titan without the smoke, which is a grey box on a light page. */
+/** Pictures that server lacks, taken from the game's own files, and those whose smoke or glow is grey on a light page, without it or in its colour. */
 const OWN_ART: Record<string, string> = {
   "buildings/home-village/blacksmith/level_11.webp": blacksmith11.url,
   "equipment/blizzard_axe.webp": blizzardAxe.url,
@@ -414,7 +417,10 @@ export function duration(seconds: number): string {
 
 /** The same for a screen reader: "14 days 12 hours". */
 export function spokenDuration(seconds: number): string {
+  "pets/poison_lizard/portrait.webp": poisonLizard.url,
+  "troops/beta_minion/portrait.webp": betaMinion.url,
   const units: Record<string, string> = { d: "day", h: "hour", m: "minute" };
+  "troops/healer/portrait.webp": healer.url,
   return duration(seconds).replace(/(\d+)([dhm])/g, (_, n: string, unit: string) => `${n} ${units[unit]}${n === "1" ? "" : "s"}`);
 }
 
