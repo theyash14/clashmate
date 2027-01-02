@@ -9,7 +9,7 @@ keywords = ["nshm"]
 [workspace]
 
 [dependencies]
-nsh-core = "0.11.1"
+nsh-core = "0.12.0"
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21"

@@ -1,7 +1,7 @@
 // What the app gives the home screen widget, and the widget's paste button. How the widget looks is Android's: docs/widget.md.
-import { beforeEach, expect, open, test } from "nsh/test";
+import { beforeEach, expect, test } from "nsh/test";
 import { Profiles } from "clashmate-core";
-import { dir, empty, fresh, now, offline, save } from "./testing";
+import { dir, empty, fresh, now, offline, save, openApp } from "./testing";
 
 const TOKEN = "0123456789abcdef0123456789abcdef";
 const PASTE = `clashmate://paste/${TOKEN}`;
@@ -10,7 +10,7 @@ const VILLAGE = { buildings: [{ data: 1000001, lvl: 14 }, { data: 1000015, lvl: 
 const copied = () => JSON.stringify({ tag: "#P0Y8", timestamp: now() - 10, ...VILLAGE });
 
 const start = (widget: Record<string, {} | ((...args: any[]) => unknown)> = {}, options = {}) =>
-  open("../App.tsx", { platform: "android", network: offline, clipboard: copied(), modules: { "nsh-widget": widget }, ...options });
+  openApp({ platform: "android", network: offline, clipboard: copied(), modules: { "nsh-widget": widget }, ...options });
 
 beforeEach(() => fresh());
 

@@ -10,7 +10,7 @@
       "monochrome": "assets/app-icon/monochrome.png"
     }
   },
-  "nsh": ">=0.11.1, <0.12",
+  "nsh": ">=0.12.0, <0.13",
   "updater": {
     "github": "theyash14/clashmate"
   },

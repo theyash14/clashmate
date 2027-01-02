@@ -7,7 +7,7 @@ publish = false
 [workspace]
 
 [dependencies]
-nsh-core = "0.11.1"
+nsh-core = "0.12.0"
 rusqlite = { version = "0.37", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 # Keeps the order of keys, which the duplicate check of an import compares.

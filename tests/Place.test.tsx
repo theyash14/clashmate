@@ -1,9 +1,9 @@
 // Opening the app again where it was left, as after Android closed it in the background.
-import { beforeEach, expect, open, test } from "nsh/test";
+import { beforeEach, expect, test } from "nsh/test";
 import { Settings } from "clashmate-core";
-import { dir, fresh, online, save } from "./testing";
+import { dir, fresh, online, save, openApp } from "./testing";
 
-const start = () => open("../App.tsx", { platform: "android", network: online, width: 412, height: 900 });
+const start = () => openApp({ platform: "android", network: online, width: 412, height: 900 });
 const selected = (app: Awaited<ReturnType<typeof start>>, page: string) => app.accessibility(`label:${page} page`)?.selected === true;
 
 beforeEach(async () => {

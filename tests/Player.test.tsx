@@ -1,7 +1,7 @@
 // The official player data, always from a stand-in of the backend and about a made-up player.
-import { beforeEach, expect, open, test } from "nsh/test";
+import { beforeEach, expect, test } from "nsh/test";
 import { Official, PlayerData } from "clashmate-core";
-import { dir, fresh, now, offline, online as game, save } from "./testing";
+import { dir, fresh, now, offline, online as game, save, openApp } from "./testing";
 
 const PLAYER = "https://clashmate.theyash.xyz/v1/players/%23P0Y8";
 const android = { platform: "android", colorScheme: "dark" } as const;
@@ -24,11 +24,11 @@ beforeEach(async () => {
   await save({ timestamp: now() - 3600, buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3 }], heroes: [{ data: 28000001, lvl: 3 }] });
 });
 
-const asked = (app: Awaited<ReturnType<typeof open>>) => app.requests().filter((r) => r.url === PLAYER).length;
+const asked = (app: Awaited<ReturnType<typeof openApp>>) => app.requests().filter((r) => r.url === PLAYER).length;
 
 test("a first refresh that fails says why, and Retry gets the stats", async () => {
   let answer: object = refused(503, "COC_API_MAINTENANCE");
-  const app = await open("../App.tsx", { ...android, network: { ...game, [PLAYER]: () => answer } });
+  const app = await openApp({ ...android, network: { ...game, [PLAYER]: () => answer } });
   await app.waitFor("Couldn’t refresh official stats");
   expect(app.shows("Clash of Clans is in maintenance. Try again later.")).toBe(true);
   expect(app.shows("No builders busy")).toBe(true);
@@ -52,7 +52,7 @@ test("a first refresh that fails says why, and Retry gets the stats", async () =
 test("Refresh asks again while the stats stay, and says when it can’t", async () => {
   expect(await Official.save(dir, "#P0Y8", JSON.stringify(player()))).toBe("new");
   let answer: object = { status: 200, body: player() };
-  const app = await open("../App.tsx", { ...android, network: { ...game, [PLAYER]: () => answer } });
+  const app = await openApp({ ...android, network: { ...game, [PLAYER]: () => answer } });
   await app.waitUntil(() => asked(app) === 1 && app.shows("Refresh"));
   answer = { status: 200, body: player({ trophies: 433 }), delay: 400 };
   await app.press("Refresh");
@@ -70,7 +70,7 @@ test("Refresh asks again while the stats stay, and says when it can’t", async 
 });
 
 test("shows the official level, and what the export says", async () => {
-  const app = await open("../App.tsx", { ...android, network: { ...game, [PLAYER]: { status: 200, body: player() } } });
+  const app = await openApp({ ...android, network: { ...game, [PLAYER]: { status: 200, body: player() } } });
   await app.press("label:Heroes page");
   await app.press("Archer Queen");
   await app.waitFor("Official level. Your last import says 3.");
@@ -78,7 +78,7 @@ test("shows the official level, and what the export says", async () => {
 
 test("offline, everything saved stays and Retry is offered once", async () => {
   expect(await Official.save(dir, "#P0Y8", JSON.stringify(player()))).toBe("new");
-  const app = await open("../App.tsx", { ...android, network: { ...game, [PLAYER]: { error: "offline" } } });
+  const app = await openApp({ ...android, network: { ...game, [PLAYER]: { error: "offline" } } });
   await app.waitFor("Couldn’t refresh official stats");
   expect(app.shows("Night Owls")).toBe(true);
   expect(app.shows("Vega")).toBe(true);
@@ -90,7 +90,7 @@ test("offline, everything saved stays and Retry is offered once", async () => {
 test("shows placeholders while the first stats load, and asks once at a time", async () => {
   await save({ tag: "#2PP", buildings: [{ data: 1000001, lvl: 14 }] });
   const other = "https://clashmate.theyash.xyz/v1/players/%232PP";
-  const app = await open("../App.tsx", {
+  const app = await openApp({
     ...android,
     network: { ...game, [other]: { status: 200, body: player({ tag: "#2PP", name: "Mira", clan: null }), delay: 400 } },
   });
@@ -105,7 +105,7 @@ test("shows placeholders while the first stats load, and asks once at a time", a
 
 test("pulling the Overview down asks for the stats again", async () => {
   expect(await Official.save(dir, "#P0Y8", JSON.stringify(player()))).toBe("new");
-  const app = await open("../App.tsx", { ...android, network: { ...game, [PLAYER]: { status: 200, body: player() } } });
+  const app = await openApp({ ...android, network: { ...game, [PLAYER]: { status: 200, body: player() } } });
   await app.waitUntil(() => asked(app) === 1 && app.shows("Refresh"));
   await app.drag("id:overview", { x: 0, y: 40 });
   expect(asked(app)).toBe(1);
@@ -120,7 +120,7 @@ test("the profile has the icon of its league, and none before the official data"
   expect(await Official.save(dir, "#P0Y8", JSON.stringify(player({ league: { id: 1, name: "Titan League 25", iconUrl } })))).toBe("new");
   expect(icon()).toBe(iconUrl);
   // Where the icon does not load, the page still opens as before.
-  const app = await open("../App.tsx", { ...android, network: offline });
+  const app = await openApp({ ...android, network: offline });
   await app.failImages("https://api-assets.clashofclans.com/*");
   expect(app.shows("Vega")).toBe(true);
 });
@@ -129,7 +129,7 @@ test("the league stands beside its troop, else beside its own icon, else alone",
   const iconUrl = "https://api-assets.clashofclans.com/leaguetiers/legend.png";
   const troop = "https://assets.clashk.ing/troops/pekka/portrait.webp";
   expect(await Official.save(dir, "#P0Y8", JSON.stringify(player({ league: { id: 1, name: "P.E.K.K.A League 22", iconUrl } })))).toBe("new");
-  const app = await open("../App.tsx", { ...android, network: offline });
+  const app = await openApp({ ...android, network: offline });
   const shown = () => [app.count("id:league-troop"), app.count("id:league-icon")];
   expect(shown()).toEqual([1, 0]);
   await app.failImages(troop);
@@ -142,7 +142,7 @@ test("the league stands beside its troop, else beside its own icon, else alone",
 test("the clan has its badge, and only its name where that does not load", async () => {
   const badgeUrl = "https://api-assets.clashofclans.com/badges/200/made-up.png";
   expect(await Official.save(dir, "#P0Y8", JSON.stringify(player({ clan: { tag: "#2PP", name: "Night Owls", level: 12, badgeUrl } })))).toBe("new");
-  const app = await open("../App.tsx", { ...android, network: offline });
+  const app = await openApp({ ...android, network: offline });
   expect(app.count("id:clan-badge")).toBe(1);
   await app.failImages(badgeUrl);
   expect(app.count("id:clan-badge")).toBe(0);

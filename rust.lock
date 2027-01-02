@@ -294,6 +294,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "43e7eabd7bc4da18c621ff9b7b3c6709f373bc4894616cdc37a72d4cf98b5e88"
 dependencies = [
  "hybrid-array",
+ "zeroize",
 ]
 
 [[package]]
@@ -882,6 +883,7 @@ dependencies = [
  "const-oid",
  "crypto-common 0.2.2",
  "ctutils",
+ "zeroize",
 ]
 
 [[package]]
@@ -1044,7 +1046,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -1306,7 +1308,7 @@ checksum = "7faf4684e58845f735514afb09ff7404ab7c26faf9f4d84dbc783a691256ee07"
 dependencies = [
  "io-lifetimes 2.0.4",
  "rustix",
- "windows-sys 0.101.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -1538,7 +1540,7 @@ dependencies = [
  "gobject-sys",
  "libc",
  "system-deps",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -2166,7 +2168,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "174362052ac8354d7e0c8be593872c476f204f83e6c4987d9ba760a3d801de26"
 dependencies = [
  "io-lifetimes 3.0.2",
- "windows-sys 0.101.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -2856,9 +2858,9 @@ dependencies = [
 
 [[package]]
 name = "nsh-base"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aa9df7e436cbb6cb4ba8bef798e2c69849de18793b73f0754cc801ee5dc2ed04"
+checksum = "ad78e6682103d7ba20860b8f9ec14ff79c01dd74fbc6f799df02c465663992fc"
 dependencies = [
  "chrono",
  "html5ever",
@@ -2890,9 +2892,9 @@ dependencies = [
 
 [[package]]
 name = "nsh-core"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e4d67e37929a39f877afe51cf99d043e509ae82d3b77518abf923c895255fdac"
+checksum = "d5debdd040fddedba2237bd7c3c7811c7416f18d96f41d3ab2d21fcecd26d513"
 dependencies = [
  "cap-std",
  "crc32fast",
@@ -2926,6 +2928,7 @@ dependencies = [
  "tokio-tungstenite",
  "unicode-linebreak",
  "unicode-properties",
+ "unicode-segmentation",
  "ureq",
  "url",
  "windows-sys 0.61.2",
@@ -2934,9 +2937,9 @@ dependencies = [
 
 [[package]]
 name = "nsh-dev"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4233858d1be8682164247ee82993309dcb8f8c1f36d6bad15b6914f6f99d7d7e"
+checksum = "4e69f6d6d5c5f565bee09a808d54ec48f071e170018099b35ed4b00a619c3a68"
 dependencies = [
  "base64 0.22.1",
  "dunce",
@@ -2948,9 +2951,9 @@ dependencies = [
 
 [[package]]
 name = "nsh-engine"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f9154cf6b78569057173bb8b08c7d66e9a798b7e344ef4ba2e9128c2cf7e5dc1"
+checksum = "4b069620e37d9c854ed7faf003ae52dd8ff105fe61e2f304d774eb34b8fcdfd9"
 dependencies = [
  "block2",
  "crossbeam-channel",
@@ -2979,9 +2982,9 @@ dependencies = [
 
 [[package]]
 name = "nsh-gpu"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c62e2d4f64d392f19a3064107adf4c46abd58a63dbac3e5cbfb99ae03c943ca5"
+checksum = "dd61921fb02726465232453d886b63dac47919b277f97696f89dccd90f60e41b"
 dependencies = [
  "js-sys",
  "log",
@@ -2995,9 +2998,9 @@ dependencies = [
 
 [[package]]
 name = "nsh-i18n"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e5ba63a0fae666ac73f4555e7aa253e562839bc7ebd00e12c880175c98a1ac0b"
+checksum = "c11aebcd31e6826fcb3b560b57bebed4c57eb93ab940df89574f769335935749"
 
 [[package]]
 name = "nsh-icon"
@@ -3016,12 +3019,13 @@ dependencies = [
 
 [[package]]
 name = "nsh-ios-app"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8a83eeb9a63182f20cd0c9c5de9256bb5c39452609fc7c14eeb0231fb0318206"
+checksum = "ebe7fe90c3c7ecaa1c9b395da0c4c644394a4f6d49f7f2559761814973dd3dd4"
 dependencies = [
  "log",
  "nsh-base",
+ "nsh-core",
  "nsh-engine",
  "nsh-platform-apple",
  "nsh-platform-ios",
@@ -3029,9 +3033,9 @@ dependencies = [
 
 [[package]]
 name = "nsh-ios-host"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8372da765290b43fe6a5f9ee547c8c54f711262bce062d7451647f1b0d1795df"
+checksum = "e6b818f88ce46873aeeac8b8b9823e69bd3cd958b2544e1a0cf1cdde29ce8696"
 dependencies = [
  "log",
  "nsh-base",
@@ -3042,12 +3046,11 @@ dependencies = [
 
 [[package]]
 name = "nsh-js"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1a21d4ff07de43cb50bd5947fa835fa5809664f42355e28626d7bd81876c0421"
+checksum = "edf7f97a8824a4d9e7698357c0b406fdce7a1a224ee5e5d7c9e73b11fa81b77a"
 dependencies = [
  "futures-util",
- "getrandom 0.4.4",
  "icu_normalizer",
  "libc",
  "log",
@@ -3069,9 +3072,9 @@ dependencies = [
 
 [[package]]
 name = "nsh-linux-app"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "216d5db029f5abec5ff835a3eb44930dc73448a00ce9a8f00e2923565480fce8"
+checksum = "472bd200bf34838a16ec89956f0234b89d625a7a886de238897b67c0dfde6b9a"
 dependencies = [
  "log",
  "nsh-base",
@@ -3083,9 +3086,9 @@ dependencies = [
 
 [[package]]
 name = "nsh-linux-host"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eb7266e8663e3c86d1d630144ce81e1760f72a1b1cd14a3c080021776a2c1067"
+checksum = "0807ab2d487df231c01c6f23ba22778ecb5ed6308bc295b9ec753dd045907d3f"
 dependencies = [
  "log",
  "nsh-base",
@@ -3096,9 +3099,9 @@ dependencies = [
 
 [[package]]
 name = "nsh-macos-app"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1f2bfb5501774494b9ba5ff90fdf0836dc1a42d0fc1e82ca2b8e05ec3b4de4f8"
+checksum = "d789555de75d9f7db92dedfee9b154a25025386658256b412514f50da58bc0ca"
 dependencies = [
  "log",
  "nsh-base",
@@ -3111,9 +3114,9 @@ dependencies = [
 
 [[package]]
 name = "nsh-macos-host"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "018888862b796626a6d40e91d430417b20a30b67e89cbfda1f164fa4b1856e3b"
+checksum = "e017dedf390a4f463f6f30ec2a337fd72dfc9bab5b383c9ee35a418bf895f157"
 dependencies = [
  "log",
  "nsh-base",
@@ -3124,9 +3127,9 @@ dependencies = [
 
 [[package]]
 name = "nsh-macros"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5623fef8f1d49ccb10a542ea2746dea491f16c9c280d4cff0f893d98a59e385a"
+checksum = "0e8e80932450a65b566ea4323d164031d7dcb085e3232b7c4d3f2f5f8f92f227"
 dependencies = [
  "imagesize",
  "proc-macro2",
@@ -3138,9 +3141,9 @@ dependencies = [
 
 [[package]]
 name = "nsh-package"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6816d8ef03adde1ae2950d6e76f57139d5050da926cd959c426a916a82c848c0"
+checksum = "8280d768c1b98b068de856a98e181f1ba1d324796895575bf0b6250df9728d14"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
@@ -3154,9 +3157,9 @@ dependencies = [
 
 [[package]]
 name = "nsh-platform-android"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "de6a606f961bc06f9a8843468a9698bb6fb9c5236557f7ce41c70f6231060a0c"
+checksum = "426bd5be4081364dda248bbd8d4d6d62539097d16cab4430ffb73bd6b57070f1"
 dependencies = [
  "jni 0.21.1",
  "jni 0.22.5",
@@ -3177,9 +3180,9 @@ dependencies = [
 
 [[package]]
 name = "nsh-platform-apple"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d461373cb53d74d049e0f74833217d8b8ec6b502a6d5e8b02f9b316b222e46b5"
+checksum = "72baab48be6025a8fcb7e8d2e1415fb76c7bad9d1b929700de39a0fd914afc8e"
 dependencies = [
  "block2",
  "cc",
@@ -3204,9 +3207,9 @@ dependencies = [
 
 [[package]]
 name = "nsh-platform-ios"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bd1ef29817bf1f99b75e12a64416fc71b11005c0ea6d19f936a5d97165c4f22c"
+checksum = "a9ff613cc52e2f32f815eb822cc0cc9501e28c6a43c97f1a289dd30b3b84054e"
 dependencies = [
  "block2",
  "dispatch2",
@@ -3235,9 +3238,9 @@ dependencies = [
 
 [[package]]
 name = "nsh-platform-linux"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "af0e0dbfe9eeaf565687973b82f735199bfe3be4bae8aea61ca169d67d2c5c40"
+checksum = "c7c4597de1a01a82991e56091ae757d4009235ad15b0310bd797e7dee51a1934"
 dependencies = [
  "crossbeam-channel",
  "gtk4",
@@ -3259,9 +3262,9 @@ dependencies = [
 
 [[package]]
 name = "nsh-platform-macos"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0a0336c791ce8c021382a6bebb69ff37c6d2aa427c8112e8faf0a3bcb1e80b03"
+checksum = "67dfc24b591cf9f1dd1f1cf3e2163d8600b4bdcdac1e885a100ee53ceff385d0"
 dependencies = [
  "block2",
  "crossbeam-channel",
@@ -3291,14 +3294,15 @@ dependencies = [
 
 [[package]]
 name = "nsh-platform-web"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "caf50f5d5c1eba6d0d798c4fc9c60bcee1fac7d2cf254f9456adafd4fde26f80"
+checksum = "e37e942fd463bcc69a9a968212e41d998c31ce49984d169467debb0573c7f467"
 dependencies = [
  "brotli",
  "crc32c",
  "crc32fast",
  "flate2",
+ "getrandom 0.4.4",
  "hmac",
  "log",
  "md-5",
@@ -3319,9 +3323,9 @@ dependencies = [
 
 [[package]]
 name = "nsh-platform-windows"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2ecad63c4d7d325f0b0e1ab5a165e9d3aa09af63e77a7c0d43c24fab56faa931"
+checksum = "1ba6316a03aa265f45ab4ef35658fe46be754edc5aa74b6f119153bfd07584ce"
 dependencies = [
  "cc",
  "crossbeam-channel",
@@ -3355,9 +3359,9 @@ dependencies = [
 
 [[package]]
 name = "nsh-testing"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7d91be98c4157fdef93430f861ebd5281373f4871461f788e1e701db7ec3c77d"
+checksum = "42839e6888d3dfb157f5a1deb86f120d7dbc4da19a00e3fcd37a7f68d82216a6"
 dependencies = [
  "base64 0.22.1",
  "crossbeam-channel",
@@ -3377,9 +3381,9 @@ dependencies = [
 
 [[package]]
 name = "nsh-updater"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7e1ecf351c33f2673d833f1b8c98dcea8c4cce543b549181a427fec1cd148843"
+checksum = "84d53e7653e0804ae5643d3b096c65b4b2600e4a17c6b243d61b12739646ac26"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
@@ -3407,9 +3411,9 @@ dependencies = [
 
 [[package]]
 name = "nsh-windows-app"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "17861091837aa3fd201d249b79cd750e83673e5c304d4cd0dc1ccb8eb08d6de3"
+checksum = "798e4817595b71f842594330624641584af327a41df28e0e93364dd23920e82a"
 dependencies = [
  "log",
  "nsh-base",
@@ -3421,9 +3425,9 @@ dependencies = [
 
 [[package]]
 name = "nsh-windows-host"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0b5d13ded98077a3a56a955f065a670f4a805f3577d121dc1396768dcd622eac"
+checksum = "98194204ed79aa3ada96c11d8d67b98d72b8b66721b086e0ec74c4a15994c85d"
 dependencies = [
  "log",
  "nsh-base",
@@ -4132,9 +4136,9 @@ checksum = "a993555f31e5a609f617c12db6250dedcac1b0a85076912c436e6fc9b2c8e6a3"
 
 [[package]]
 name = "quickjs-jit"
-version = "0.15.3"
+version = "0.15.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "01581d3951cc9cedf06010a2eefd706bec0f3982c4a716858f8702d9b6950c3b"
+checksum = "48487f1ec2ccc6ec81a9a77e979d3848c0081ffecc773aa5950c1adcbd1ea85b"
 dependencies = [
  "quickjs-jit-core",
  "quickjs-jit-macro",
@@ -4142,9 +4146,9 @@ dependencies = [
 
 [[package]]
 name = "quickjs-jit-core"
-version = "0.15.3"
+version = "0.15.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0fa65319e1ac5bdd978a7f43182dd7159a41360bc5b99641dd37230ec45847b9"
+checksum = "3781a2d0c45db2b7543ae16b86747b463bcf38861514495af5294067e9b35492"
 dependencies = [
  "async-lock",
  "half",
@@ -4155,9 +4159,9 @@ dependencies = [
 
 [[package]]
 name = "quickjs-jit-macro"
-version = "0.15.3"
+version = "0.15.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aa1c2cbf41c04874d54796c7bbc0d3128dc4e41d9035c8ef40659287d6a99939"
+checksum = "30f1ffae2df36220c7b5c319b425814ca0b153b63b3386df11751ea5d52f0ec1"
 dependencies = [
  "convert_case",
  "indexmap",
@@ -4170,9 +4174,9 @@ dependencies = [
 
 [[package]]
 name = "quickjs-jit-stdlib"
-version = "0.15.3"
+version = "0.15.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "194636e38eda3b4142c65a263b6f4a3f513decf8badd7a583e95df812dca5055"
+checksum = "40da8fa07d5d3a042ca6e56ebfd889d9fb7d468781b26fedc0d2d414492f4164"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -4229,9 +4233,9 @@ dependencies = [
 
 [[package]]
 name = "quickjs-jit-sys"
-version = "0.15.3"
+version = "0.15.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "799b2000a4ae845191d883d37cc64d2a4b359243e6a6801ff1d90b4918e5981d"
+checksum = "b080a8d1fd3ce6ccfe918aa99f09d574a1fdb8ecfc6461aeaae5f435a342d3af"
 dependencies = [
  "bindgen",
  "cc",
@@ -4581,14 +4585,16 @@ dependencies = [
 
 [[package]]
 name = "rsa"
-version = "0.10.0-rc.19"
+version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "33405e321e16ef941ca66e254f6904c3aafd3c7ff001fb88bf11c73eb75c2b85"
+checksum = "23e77fd77e0dea28b3011fd62d15445b7de7959333b0276d930e03be0f755699"
 dependencies = [
  "const-oid",
  "crypto-bigint",
+ "crypto-common 0.2.2",
  "crypto-primes",
  "digest 0.11.3",
+ "hmac",
  "pkcs1",
  "pkcs8",
  "rand_core 0.10.1",
@@ -4691,7 +4697,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.101.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -4758,7 +4764,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -4871,7 +4877,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b8050abb251097357e24aff63ba2c52a6309ecb7d23a5474023df960a02694d8"
 dependencies = [
  "annotate-snippets",
- "base64 0.23.1",
+ "base64 0.22.1",
  "encoding_rs_io",
  "granit-parser",
  "nohash-hasher",
@@ -6211,7 +6217,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -6518,7 +6524,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "18e241e21bf0690cf99541caedf959c02c24f36f0bafec8f142ed4e6505ba774"
 dependencies = [
  "bitflags 2.13.2",
- "windows-sys 0.101.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]

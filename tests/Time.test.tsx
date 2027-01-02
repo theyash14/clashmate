@@ -1,11 +1,11 @@
 // What happens as time passes, on a clock that only the test moves. The Rust side reads the system's clock, so
 // each test starts at the present and moves little.
-import { beforeEach, expect, open, test } from "nsh/test";
+import { beforeEach, expect, test } from "nsh/test";
 import { moment } from "../src/data";
-import { dir, fresh, now, offline, save } from "./testing";
+import { dir, fresh, now, offline, save, openApp } from "./testing";
 import { Reminders } from "clashmate-core";
 
-const start = (modules = {}) => open("../App.tsx", { platform: "android", network: offline, clock: { time: Date.now() }, modules });
+const start = (modules = {}) => openApp({ platform: "android", network: offline, clock: { time: Date.now() }, modules });
 
 beforeEach(() => fresh());
 

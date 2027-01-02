@@ -1,7 +1,7 @@
 // Saving and restoring a backup. The phone's dialogs are stand-ins and the players are made up.
-import { beforeEach, expect, open, test } from "nsh/test";
+import { beforeEach, expect, test } from "nsh/test";
 import { Settings } from "clashmate-core";
-import { dir, empty, fresh, now, offline, save } from "./testing";
+import { dir, empty, fresh, now, offline, save, openApp } from "./testing";
 
 const android = { platform: "android", colorScheme: "dark" } as const;
 const VILLAGE = { buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3 }] };
@@ -20,7 +20,7 @@ function phone(answer: boolean | Error = true) {
 }
 
 async function settings(options: ReturnType<typeof phone>["options"]) {
-  const app = await open("../App.tsx", options);
+  const app = await openApp(options);
   await app.press("label:Settings");
   await app.waitFor("Save backup");
   return app;
@@ -37,7 +37,7 @@ test("a backup brings the profiles to an empty app, and the reminders are asked 
   expect(/^ClashMate backup \d{4}-\d\d-\d\d\.json$/.test(files[0].name)).toBe(true);
 
   empty();
-  const app = await open("../App.tsx", options);
+  const app = await openApp(options);
   app.onPick(() => files);
   await app.press("Restore backup");
   await app.waitFor("Chief");
