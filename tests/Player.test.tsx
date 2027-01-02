@@ -181,3 +181,21 @@ test("a timer that can’t start any more says so", async () => {
   await app.waitFor("Archer Queen can’t have a timer now");
   expect(app.shows("No timers running")).toBe(true);
 });
+
+test("a profile that is deleted and imported again gets its stats again", async () => {
+  const copy = { tag: "#P0Y8", timestamp: now() - 3600, buildings: [{ data: 1000001, lvl: 14 }] };
+  await fresh();
+  await save(copy);
+  const app = await openApp({ ...android, clipboard: JSON.stringify(copy), network: { ...game, [PLAYER]: { status: 200, body: player() } } });
+  await app.waitFor("Night Owls");
+  await app.press("label:Profiles, Vega");
+  await app.press("label:Options for Vega");
+  await app.press("Delete profile");
+  await app.press("confirm-delete");
+  await app.press("Get started");
+  await app.press("Paste from clipboard");
+  await app.press("Add profile");
+  await app.press("Not now");
+  await app.waitFor("Night Owls");
+  expect(asked(app)).toBe(2);
+});
