@@ -1,11 +1,10 @@
 import { computed, effect, List, safeArea, Scroll, signal, Text, View, type ListRef } from "nsh";
 import { BackHandler } from "nsh/mobile";
-import { ChevronRight, ClipboardPaste, FlaskConical, Info, PawPrint, Search, SlidersHorizontal, Ticket, X } from "nsh-icon-lucide";
+import { ClipboardPaste, FlaskConical, PawPrint, Search, SlidersHorizontal, X } from "nsh-icon-lucide";
 import { arrangement, FilterSheet, setArrangement, untouched, UPGRADE_CHOICES } from "./arrange";
 import { Outdated, plural, QueueStrip } from "./BuilderStrip";
 import { catalogPhase, syncCatalog } from "./catalog";
-import { artUrl, type CostLeft, goldPass, listUpgrades, type Queue, type Section, TABS, type Upgrade, village } from "./data";
-import { GoldPassSheet } from "./GoldPassSheet";
+import { artUrl, type CostLeft, listUpgrades, type Queue, type Section, TABS, type Upgrade, village } from "./data";
 import { hasBuilderBase, inBuilderBase, showBuilderBase, showTab, tab } from "./place";
 import { createSheet } from "./sheet";
 import { Bar } from "./ui/Bar";
@@ -16,7 +15,6 @@ import { Icon, prefetchArtwork } from "./ui/Icon";
 import { SearchInput } from "./ui/Input";
 import { largeText, pageBottom, pageGutter } from "./ui/layout";
 import { createFade } from "./ui/motion";
-import { Note } from "./ui/Note";
 import { ScrollTabs } from "./ui/ScrollTabs";
 import { VillageSwitch } from "./ui/Segments";
 import { colors, tabColor, type } from "./ui/theme";
@@ -104,13 +102,6 @@ export function UpgradesScreen(props: {
     };
   });
   const arranging = signal(false);
-  const passing = signal(false);
-  /** The boost of what this tab is mostly about. */
-  const boost = computed(() => {
-    const { builder, research } = goldPass();
-    const [name, percent] = tab() === "army" ? ["Research Boost", research] : ["Builder Boost", builder];
-    return percent ? `${name}: next upgrades ${percent}% off` : null;
-  });
   const collapse = createCollapse();
   const fade = createFade(() => `${inBuilderBase()} ${tab()} ${part()}`);
   const sheet = createSheet(rows, { builderBase: inBuilderBase, onImport: () => props.onImport() });
@@ -134,7 +125,6 @@ export function UpgradesScreen(props: {
     return true;
   });
 
-  const unresolved = computed(() => village()?.unresolved.filter((u) => u.builder === inBuilderBase()) ?? []);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors().background, paddingTop: safeArea().top }}>
@@ -217,27 +207,6 @@ export function UpgradesScreen(props: {
               <If when={summary()}>
                 {(of) => <Summary percent={of().percent} title={of().title} detail={of().detail || null} costs={of().costs} color={tabColor(tab())} />}
               </If>
-              <If when={boost()}>
-                {(text) => (
-                  <PressRow
-                    label={`${text()}. Change`}
-                    onPress={() => passing.set(true)}
-                    style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12 }}
-                  >
-                    <Icon icon={Ticket} size={20} tone="medium" />
-                    <Text style={[type.bodyMedium, { flex: 1, color: colors().textHigh }]}>{text()}</Text>
-                    <Icon icon={ChevronRight} size={18} tone="low" />
-                  </PressRow>
-                )}
-              </If>
-              <If when={village()?.catalogReady && unresolved().length}>
-                {(n) => (
-                  <Note
-                    icon={Info}
-                    text={`${inBuilderBase() ? "Builder Base" : "Home Village"}: ${n() === 1 ? "1 item isn’t" : `${n()} items aren’t`} in the game data, so this page leaves ${n() === 1 ? "it" : "them"} out.`}
-                  />
-                )}
-              </If>
               <If when={parts().length}>
                 <Parts
                   of={parts()}
@@ -313,7 +282,6 @@ export function UpgradesScreen(props: {
         </List>
       </View>
 
-      <GoldPassSheet open={passing()} onClose={() => passing.set(false)} />
       <sheet.Sheet />
       <FilterSheet
         open={arranging()}

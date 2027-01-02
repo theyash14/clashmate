@@ -61,7 +61,7 @@ export function HistoryScreen(props: { onBack: () => void; onImport: () => void 
     <SubPage title="History" most={640} onBack={props.onBack}>
       <If when={failed()}>
         <View style={{ paddingHorizontal: gutter(640), paddingVertical: 8 }}>
-          <Note icon={Info} text="Your history couldn’t be read. Nothing was changed." />
+          <Note icon={Info} text="Your history couldn’t be read." />
         </View>
       </If>
       <If when={entries()?.length === 0} else={
@@ -303,7 +303,7 @@ function ImportOptions(props: {
                   />
                 }
               >
-                <Note icon={Info} text="This is your current import, so it can’t be deleted." />
+                <Note icon={Info} text="Your current import can’t be deleted." />
               </If>
             </View>
           )}

@@ -98,7 +98,7 @@ export function TimersScreen(props: { onImport: () => void }) {
               </If>
               <View style={{ opacity: fade }}>
                 <BuilderStrip builders={d().builders} now={now()} />
-                <PotionStrip potions={d().potions} timers={running().length > 0} now={now()} />
+                <PotionStrip potions={d().potions} now={now()} />
                 <If when={d().potions.some((p) => p.name === "Clock Tower" && p.endsAt > now()) ? null : d().clockTower}>
                   {(clock) => <ClockTowerStrip clock={clock()} now={now()} />}
                 </If>

@@ -1,5 +1,5 @@
 import { computed, signal, Text, View } from "nsh";
-import { Info, X } from "nsh-icon-lucide";
+import { X } from "nsh-icon-lucide";
 import { artUrl, comingDay, duration, goldPass, moment, type Overview, type Potion, skipSeason, spokenDuration } from "./data";
 import { GoldPassArt, GoldPassSheet } from "./GoldPassSheet";
 import { attempt } from "./ui/Snackbar";
@@ -8,8 +8,8 @@ import { Artwork } from "./ui/Icon";
 import { Note } from "./ui/Note";
 import { colors, radius, type } from "./ui/theme";
 
-/** The potions that run, with what they do and how long. `timers`: there are times below that count them. */
-export function PotionStrip(props: { potions: Potion[]; timers: boolean; now: number }) {
+/** The potions that run, with what they do and how long. */
+export function PotionStrip(props: { potions: Potion[]; now: number }) {
   const running = computed(() => props.potions.filter((p) => p.endsAt > props.now));
   return (
     <If when={running().length > 0}>
@@ -33,9 +33,6 @@ export function PotionStrip(props: { potions: Potion[]; timers: boolean; now: nu
             </View>
           )}
         </Each>
-        <If when={props.timers}>
-          <Note icon={Info} text={`The times below count ${running().length > 1 ? "them" : "it"} already. The game shows longer ones while a potion runs.`} />
-        </If>
       </View>
     </If>
   );

@@ -12,7 +12,6 @@ export function ReminderSettings() {
         <SettingRow
           icon={Bell}
           title="Turn on notifications"
-          detail="Reminders can’t arrive without them"
           onPress={() => void allowNotifications()}
         />
       </If>

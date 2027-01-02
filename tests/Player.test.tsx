@@ -73,7 +73,7 @@ test("shows the official level, and what the export says", async () => {
   const app = await openApp({ ...android, network: { ...game, [PLAYER]: { status: 200, body: player() } } });
   await app.press("label:Heroes page");
   await app.press("Archer Queen");
-  await app.waitFor("Official level. Your last import says 3.");
+  await app.waitFor("Level 3 in your last import");
 });
 
 test("offline, everything saved stays and Retry is offered once", async () => {
@@ -180,7 +180,7 @@ test("an upgrade that fresh data says is done no longer asks for its time", asyn
   expect(app.shows("id:start-timer")).toBe(true);
   answer();
   // Level 4 is the most that this hall allows.
-  await app.waitFor("Official level. Your last import says 3.");
+  await app.waitFor("Level 3 in your last import");
   expect(app.shows("id:start-timer")).toBe(false);
 });
 

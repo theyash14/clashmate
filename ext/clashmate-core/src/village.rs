@@ -952,22 +952,14 @@ impl Village {
                 None if queue(&item.kind, builder).is_some_and(|q| busy.contains(&q)) => State::Queued,
                 None => State::Available,
             };
-            let note = match state {
-                State::Queued => Some("Can start once the current upgrade finishes."),
-                State::Available | State::Locked if tab == EQUIPMENT => {
-                    Some("Equipment upgrades are instant, so there’s no timer.")
-                }
-                State::Available if tab == "walls" => Some("Wall upgrades are instant, so there’s no timer."),
-                State::Available if rest > 1 => {
-                    Some("To time one of these, start it in the game and import again.")
-                }
-                _ => None,
-            };
+            let note = (state == State::Queued).then_some("Can start once the current upgrade finishes.");
+            // Equipment and walls are upgraded at once; of several alike, only an import can say which one runs.
+            let timed = tab != EQUIPMENT && tab != "walls" && rest == 1;
             out.push(Row {
                 state,
                 reason: lock,
                 note,
-                can_start: state == State::Available && note.is_none() && next.is_some_and(|l| l.seconds.is_some()),
+                can_start: state == State::Available && timed && next.is_some_and(|l| l.seconds.is_some()),
                 copies: rest,
                 ..row(id, offset, next)
             });

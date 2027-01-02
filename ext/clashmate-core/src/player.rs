@@ -205,11 +205,11 @@ pub fn review(conn: &Connection, p: &Pending) -> rusqlite::Result<Review> {
         timers,
         catalog_ready: conn.query_row("SELECT EXISTS (SELECT 1 FROM catalog_items)", [], |r| r.get(0))?,
         unknown,
-        // `unknown` already names what is not in the game data.
+        // Only what the player may miss: the other kinds change nothing that is shown.
         warnings: import
             .warnings
             .iter()
-            .filter(|(w, _)| **w != Warning::UnknownId)
+            .filter(|(w, _)| !matches!(w, Warning::UnknownId | Warning::UnknownSection | Warning::DuplicateRecord))
             .map(|(w, n)| w.message(*n))
             .collect(),
     })

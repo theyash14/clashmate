@@ -364,7 +364,7 @@ fn an_import_is_reviewed_then_saved_once() {
     assert_eq!(read["timers"][0]["name"], "Cannon");
     assert_eq!(read["timers"][0]["endsAt"], export["timestamp"].as_i64().unwrap() + 7200);
     assert_eq!(read["unknown"], json!([{ "type": "building", "dataId": 1000999 }]));
-    assert_eq!(read["warnings"], json!(["1 unknown section was left out"]));
+    assert_eq!(read["warnings"], json!([]));
 
     let token = read["token"].as_u64().unwrap() as u32;
     save(&dir.d(), token).unwrap();
@@ -480,7 +480,6 @@ fn rows_follow_the_hall_the_facilities_and_the_queues() {
     assert_eq!((&defenses[0]["cost"], &defenses[0]["seconds"], &defenses[0]["imported"]), (&json!(400), &json!(14400), &json!(true)));
     assert_eq!(defenses[0]["art"], "cannon/level_3.webp");
     assert_eq!((&defenses[1]["canStart"], &defenses[2]["canStart"]), (&json!(false), &json!(true)));
-    assert!(defenses[1]["note"].as_str().unwrap().starts_with("To time one"));
     assert_eq!(brief(&dir.rows(false, "resources", "")), [
         "Town Hall 14>15/15 x1 available -",
         "Builder's Apprentice 1>null/null x1 helper -",

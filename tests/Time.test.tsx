@@ -169,7 +169,7 @@ test("the word about blocked notifications goes once Android allows them", async
     nsh: { "Notifications.requestPermission": () => (allowed ? "granted" : "denied") },
     "nsh-alarms": { "Alarms.notificationsEnabled": () => allowed, "Alarms.sync": () => {} },
   });
-  const blocked = "Notifications are off. Allow them in Android settings to get reminders.";
+  const blocked = "Notifications are off.";
   await app.press("label:Timers page");
   await app.press("text:Cannon");
   await app.press("text:Remind me when it’s done");
@@ -189,15 +189,13 @@ test("a running potion shows on Timers and in the sheet, and brings the end forw
   await app.press("label:Timers page");
   await app.waitFor("Builder Potion");
   expect(app.shows("Builders are 10 times faster")).toBe(true);
-  expect(app.shows("The times below count it already. The game shows longer ones while a potion runs.")).toBe(true);
   await app.press("text:Cannon");
-  await app.waitFor("The Builder Potion saves 1h 48m here. The game shows a longer time while it runs.");
+  await app.waitFor("The Builder Potion saves 1h 48m.");
   await app.back();
   await app.clock!.runFor(11.2 * 60_000);
   expect(app.shows("Next to finish")).toBe(false);
   expect(app.shows("Ready")).toBe(true);
-  // It still runs, but there is nothing left for it to count in.
-  expect([app.shows("Builder Potion"), app.shows("The times below count it already. The game shows longer ones while a potion runs.")]).toEqual([true, false]);
+  expect(app.shows("Builder Potion")).toBe(true);
   await app.clock!.runFor(9 * 60_000);
   expect(app.shows("Builder Potion")).toBe(false);
 });
@@ -207,7 +205,7 @@ test("a timer started in the app counts the potion, and says so", async () => {
   const app = await start();
   await app.press("label:Upgrades page");
   await app.press("label:Start timer for Cannon");
-  await app.waitFor("Enter the time that the game shows. The potion that runs is counted already.");
+  await app.waitFor("Enter the time that the game shows.");
 });
 
 test("the bar of an upgrade shows the work that is done, not the time", () => {

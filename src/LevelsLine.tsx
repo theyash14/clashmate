@@ -27,10 +27,10 @@ export function LevelsLine(props: { history: LevelHistory; builderBase: boolean;
   const points = computed(() => props.history.points);
   const newest = computed(() => points()[points().length - 1]);
   const none = computed(() => {
-    if (points().length < 2) return "Your next import starts the line.";
+    if (points().length < 2) return "";
     const [at, now] = [points()[0].at, Date.now() / 1000];
     const day = dayTitle(at, now);
-    return `Nothing gained since ${day === "Today" || day === "Yesterday" ? day.toLowerCase() : updated(at, now)}.`;
+    return ` · nothing gained since ${day === "Today" || day === "Yesterday" ? day.toLowerCase() : updated(at, now)}`;
   });
   return (
     <View style={{ paddingTop: 4, paddingBottom: 12 }}>
@@ -41,7 +41,7 @@ export function LevelsLine(props: { history: LevelHistory; builderBase: boolean;
           <View style={{ flexDirection: largeText() ? "column" : "row", alignItems: largeText() ? "stretch" : "center", gap: 16, paddingBottom: 12 }}>
             <View style={{ flex: largeText() ? undefined : 1, gap: 4 }}>
               <Large text={amount(props.history.levels)} />
-              <Text style={[type.bodyMedium, { color: colors().textMedium }]}>{`levels so far. ${none()}`}</Text>
+              <Text style={[type.bodyMedium, { color: colors().textMedium }]}>{`levels so far${none()}`}</Text>
             </View>
             <View style={{ width: 112, height: 112 }}>
               <HallPicture point={newest()} size={112} />

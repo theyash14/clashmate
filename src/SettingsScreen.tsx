@@ -50,7 +50,7 @@ export function SettingsScreen(props: { onBack: () => void; onImport: () => void
     if (!catalogStatus()) return { value, detail: "Not downloaded yet" };
     if (catalogPhase() === "failed") return { value, detail: "Couldn’t check for updates" };
     if (found() === "new") return { value, detail: "Updated just now" };
-    return { value, detail: found() === "same" ? "Up to date" : "Updated daily" };
+    return { value, detail: found() === "same" ? "Up to date" : undefined };
   });
   const app = computed(() => {
     const { step, version, percent, failure } = updateStatus();
@@ -68,7 +68,7 @@ export function SettingsScreen(props: { onBack: () => void; onImport: () => void
     if (step === "failed") return { value: "Retry", detail: "Couldn’t save the backup" };
     if (step === "saved") return { value: "", detail: "Saved just now" };
     const at = lastBackup();
-    if (!at) return { value: "", detail: "Everything in one private file" };
+    if (!at) return { value: "" };
     const day = dayTitle(at, Date.now() / 1000);
     return { value: "", detail: `Last saved ${/^(Today|Yesterday)$/.test(day) ? day.toLowerCase() : `on ${day}`}` };
   });

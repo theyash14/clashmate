@@ -47,8 +47,8 @@ in the background, push notifications, a planner, a paid version, iOS.
 - **Which value counts.** Buildings, traps, helpers and timers come from the export; trophies, clan, league and wins from
   the official data. Heroes, troops, spells, pets and equipment show the official level when it was fetched after the
   export and is not lower. Both are kept, and the detail sheet names the export's when it differs.
-- **Game data** gives names, costs, times, limits and pictures. Items it lacks are kept and counted, never dropped silently;
-  their numbers mean nothing to a player and are not shown.
+- **Game data** gives names, costs, times, limits and pictures. Items it lacks are saved and show once the game data has them;
+  the app doesn’t mention them, as a player can do nothing about it.
 - **Gold Pass** boosts are set by the player for each profile and end with the season. They lower the cost and time of the
   next upgrades; what all levels still cost stays at the full price. A new season asks for them
   again, once, and when two imports point to a boost that is not set, it asks; it never sets one itself. The rules are in [docs/data.md](docs/data.md).

@@ -91,9 +91,10 @@ test("a backup that is cancelled or fails says so", async () => {
   await save(VILLAGE);
   const cancelled = await settings(phone(false).options);
   await cancelled.press("Save backup");
-  await cancelled.waitFor("Everything in one private file");
+  await cancelled.waitFor("No boosts");
+  expect(cancelled.shows("text:/^Last saved/")).toBe(false);
   // The small lines of Settings are quieter than the text of a page: the colour text-low.
-  expect(cancelled.spanStyle("text:Everything in one private file").color).toBe("#8a8a91ff");
+  expect(cancelled.spanStyle("text:No boosts").color).toBe("#8a8a91ff");
   const failed = await settings(phone(new Error("disk full")).options);
   await failed.press("Save backup");
   await failed.waitFor("Couldn’t save the backup");
@@ -102,7 +103,7 @@ test("a backup that is cancelled or fails says so", async () => {
 test("Settings say when the last backup was saved, on this phone only", async () => {
   await save(VILLAGE);
   const app = await settings(phone().options);
-  expect(app.shows("Everything in one private file")).toBe(true);
+  expect(app.shows("text:/^Last saved/")).toBe(false);
   await app.press("Save backup");
   await app.waitFor("Saved just now");
   await app.back();

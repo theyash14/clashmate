@@ -190,7 +190,7 @@ test("sorts, filters, shows the queues and walls, and takes a started timer back
   // The button of a row starts its timer with the time left, and Undo takes it back.
   await app.press("Defenses");
   await app.press("label:Start timer for Cannon #3");
-  expect(app.shows("Cannon #3 · 2 → 3. Change the time left if the upgrade began earlier in the game.")).toBe(true);
+  expect(app.shows("Cannon #3 · 2 → 3")).toBe(true);
   expect(app.shows("Builder time")).toBe(false);
   await app.clear("label:Time left, hours");
   await app.type("label:Time left, hours", "1");
@@ -223,7 +223,7 @@ test("sorts, filters, shows the queues and walls, and takes a started timer back
   await app.press("start-timer");
   await app.press("Army");
   await app.press("label:Start timer for Laboratory");
-  expect(app.shows("All 5 builders are busy in ClashMate. If one finished in the game, import new data first. You can still start this timer.")).toBe(true);
+  expect(app.shows("All 5 builders are busy.")).toBe(true);
   await app.press("text:Import player data");
   await app.waitFor("Paste from clipboard");
 });
@@ -289,16 +289,11 @@ test("the next levels say how many more there are than they show", async () => {
   expect(app.count("text:And 0 more, up to level 10")).toBe(0);
 });
 
-test("what the game data lacks is counted in its own village only", async () => {
-  await save({
-    timestamp: now() - 30,
-    buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3 }, { data: 1000999, lvl: 1 }],
-    buildings2: [{ data: 1000034, lvl: 9 }, { data: 1000040, lvl: 1 }, { data: 1000998, lvl: 1 }, { data: 1000997, lvl: 1 }],
-  });
+test("what the game data lacks is left out without a word", async () => {
+  await save({ timestamp: now() - 30, buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3 }, { data: 1000999, lvl: 1 }] });
   const app = await upgrades();
-  await app.waitFor("Home Village: 1 item isn’t in the game data, so this page leaves it out.");
-  await app.press("Builder Base");
-  await app.waitFor("Builder Base: 2 items aren’t in the game data, so this page leaves them out.");
+  await app.waitFor("text:Cannon");
+  expect(app.shows("text:/game data/")).toBe(false);
 });
 
 test("the Gold Pass lowers what the next upgrades cost, for one player", async () => {
@@ -313,23 +308,13 @@ test("the Gold Pass lowers what the next upgrades cost, for one player", async (
   const end = Date.UTC(season.getUTCFullYear(), season.getUTCMonth() + 1, 1, 8) / 1000;
   expect(app.shows(`Builders 20%, research 0%, until ${moment(end).day}`)).toBe(true);
   await app.back();
-  await app.press("label:Upgrades page");
-  await app.waitFor("Builder Boost: next upgrades 20% off");
   // The Laboratory has a boost of its own.
-  await app.press("Army");
-  expect(app.shows("Builder Boost: next upgrades 20% off")).toBe(false);
-  await app.press("label:Overview page");
   await app.press("label:Settings");
   await app.press("Gold Pass");
+  expect(app.shows(`Until ${moment(end).day}`)).toBe(true);
   await app.press("label:Research Boost, 10%");
   await app.back();
-  await app.back();
-  await app.press("label:Upgrades page");
-  await app.waitFor("Research Boost: next upgrades 10% off");
-  await app.press("Research Boost: next upgrades 10% off");
-  await app.press("label:Research Boost, Off");
-  await app.back();
-  expect(app.shows("Research Boost: next upgrades 10% off")).toBe(false);
+  expect(app.shows(`Builders 20%, research 10%, until ${moment(end).day}`)).toBe(true);
 });
 
 test("one tap on a tab ends a search while the keyboard is up", async () => {

@@ -75,15 +75,10 @@ export function TimerDetails(props: { timer: Timer; now: number; onRemove: () =>
         <Note icon={Info} text="Import again to see the new level." />
       </If>
       <If when={!over() && props.timer.faster.some((f) => f.until > props.now) ? props.timer.saved : null}>
-        {(saved) => <Note icon={Info} text={`The ${saved().by} saves ${duration(saved().seconds)} here. The game shows a longer time while it runs.`} />}
+        {(saved) => <Note icon={Info} text={`The ${saved().by} saves ${duration(saved().seconds)}.`} />}
       </If>
-      <If
-        when={props.timer.imported}
-        else={<TextAction label="Remove timer" danger onPress={props.onRemove} />}
-      >
-        <If when={!over()}>
-          <Note icon={Info} text="From your last import. A new import updates or removes it." />
-        </If>
+      <If when={!props.timer.imported}>
+        <TextAction label="Remove timer" danger onPress={props.onRemove} />
       </If>
     </>
   );
@@ -115,7 +110,7 @@ function Reminder(props: { on: boolean; detail?: string; onChange: (on: boolean)
 function Blocked() {
   return (
     <View style={{ gap: 12 }}>
-      <Note icon={BellOff} text="Notifications are off. Allow them in Android settings to get reminders." />
+      <Note icon={BellOff} text="Notifications are off." />
       <Action label="Open Android settings" onPress={() => AppSettings.open()} />
     </View>
   );
@@ -238,7 +233,7 @@ export function StartTime(props: {
     <>
       <Text role="header" style={[type.headlineSmall, { color: colors().textHigh }]}>Start timer</Text>
       <Text style={[type.bodyMedium, { color: colors().textMedium }]}>
-        {`${props.item.name} · ${props.item.level} → ${props.item.next}. Change the time left if the upgrade began earlier in the game.`}
+        {`${props.item.name} · ${props.item.level} → ${props.item.next}`}
       </Text>
       <View style={{ gap: 8 }}>
         <Text style={[type.labelMedium, { color: colors().textMedium }]}>Time left</Text>
@@ -255,7 +250,7 @@ export function StartTime(props: {
         <Text style={[type.numeralBody, { flexShrink: 1, textAlign: "right", color: colors().textHigh }]}>{`${at().weekday}, ${at().day} · ${at().time}`}</Text>
       </View>
       <If when={sooner()}>
-        <Note icon={Info} text="Enter the time that the game shows. The potion that runs is counted already." />
+        <Note icon={Info} text="Enter the time that the game shows." />
       </If>
       <Reminder
         on={remind()}
@@ -269,7 +264,7 @@ export function StartTime(props: {
         {(total) => (
           <Note
             icon={Info}
-            text={`${total() === 1 ? "Your builder is" : `All ${total()} builders are`} busy in ClashMate. If one finished in the game, import new data first. You can still start this timer.`}
+            text={`${total() === 1 ? "Your builder is" : `All ${total()} builders are`} busy.`}
           />
         )}
       </If>

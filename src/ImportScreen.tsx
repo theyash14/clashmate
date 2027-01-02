@@ -1,6 +1,6 @@
 import { cleanup, Clipboard, computed, createAnimatedValue, effect, lifecycle, reduceMotion, safeArea, Scroll, signal, Text, untracked, View } from "nsh";
 import type { JSX } from "nsh/types";
-import { ArrowLeft, ClipboardList, ClipboardPaste, Info, ShieldCheck, TriangleAlert } from "nsh-icon-lucide";
+import { ArrowLeft, ClipboardList, ClipboardPaste, Info, TriangleAlert } from "nsh-icon-lucide";
 import { BuilderStrip, plural } from "./BuilderStrip";
 import { catalogPhase, catalogStatus, syncCatalog } from "./catalog";
 import { createClock } from "./clock";
@@ -140,7 +140,6 @@ export function ImportScreen(props: { first?: boolean; onBack: () => void; onDon
               <If when={error()}>
                 {(text) => <Problem text={text()} help={pasted() !== null && !review()} />}
               </If>
-              <Note icon={ShieldCheck} text="Your data stays on this device. Only your player tag is sent, to fetch official stats." />
               <GameData />
             </Scroll>
             <View style={{ gap: 8, paddingHorizontal: gutter(640), paddingTop: 8, paddingBottom: 16 + safeArea().bottom }}>
@@ -231,7 +230,7 @@ function PastedCard(props: {
   );
 }
 
-/** What went wrong; with `help` it was the pasted text, and this says how to copy it again. */
+/** What went wrong; with `help` it was the pasted text, and this says what to do. */
 function Problem(props: { text: string; help: boolean }) {
   const reason = computed(() => props.text.split("\n").pop() ?? "");
   return (
@@ -243,16 +242,7 @@ function Problem(props: { text: string; help: boolean }) {
       </If>
       <Text style={[type.bodySmall, { color: colors().textHigh }]}>{reason()}</Text>
       <If when={props.help}>
-        <Each
-          of={[
-            "1. In the game, copy the player data again.",
-            "2. Paste all of it here: it starts with { and ends with }.",
-            "3. Don’t edit it in another app first.",
-          ]}
-          key={(step) => step}
-        >
-          {(step) => <Text style={[type.bodySmall, { color: colors().textHigh }]}>{step()}</Text>}
-        </Each>
+        <Text style={[type.bodySmall, { color: colors().textHigh }]}>Copy it again in the game, then paste all of it.</Text>
       </If>
     </View>
   );
@@ -264,12 +254,6 @@ const MANY = 30;
 
 /** Whose export it is, and what finished since the last one. */
 function ReviewCard(props: { review: Review; now: number }) {
-  const unknown = computed(() => {
-    const n = props.review.unknown.length;
-    return n === 1
-      ? "1 item isn’t in the game data. It’s saved, but not shown."
-      : `${n} items aren’t in the game data. They’re saved, but not shown.`;
-  });
   const running = computed(() => props.review.timers.filter((t) => t.endsAt === null || t.endsAt > props.now).length);
   /** A later export of a profile that is there: what finished can be said. */
   const later = computed(() => !props.review.newProfile && !props.review.alreadySaved && !props.review.older && props.review.catalogReady);
@@ -296,13 +280,10 @@ function ReviewCard(props: { review: Review; now: number }) {
         <Gains title="Since your last import" of={props.review.gains} most={FEW} />
       </If>
       <If when={props.review.alreadySaved}>
-        <Note icon={Info} text={`You already imported this copy for ${props.review.name}.`} />
+        <Note icon={Info} text="You already imported this." />
       </If>
       <If when={props.review.older && !props.review.alreadySaved}>
-        <Note icon={Info} text="You already have a newer import of this profile. This one is only added to its history." />
-      </If>
-      <If when={props.review.catalogReady && props.review.unknown.length > 0}>
-        <Note icon={Info} text={unknown()} />
+        <Note icon={Info} text="You have a newer import. This one only goes to the history." />
       </If>
       <Each of={props.review.warnings} key={(_, i) => i}>{(warning) => <Note icon={TriangleAlert} text={`${warning()}.`} />}</Each>
     </View>
@@ -467,7 +448,7 @@ function Done(props: { review: Review; before: Before | null; now: number; onClo
     return [gained > 0 && `${plural(gained, "level")} gained`, left ? `${plural(left, "level")} left` : "All at the maximum"].filter(Boolean).join(" · ");
   });
   const text = computed(() => {
-    if (props.review.older) return "Added to its history. You already have a newer import of this profile.";
+    if (props.review.older) return "Added to the history";
     if (props.review.newProfile || !props.review.catalogReady) return playerHall(props.review);
     return "Nothing finished since your last import";
   });

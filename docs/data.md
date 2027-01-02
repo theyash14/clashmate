@@ -8,7 +8,8 @@ an hour.
 
 - **Refused:** no JSON object, a missing or wrong tag, a missing or impossible time, a known section of the wrong shape,
   or nothing of a player in it.
-- **Saved with a notice:** unknown fields and IDs, single broken records, an unlikely time, doubled records.
+- **Saved with a notice:** single broken records, timers that can’t be worked out, an unlikely time.
+- **Saved without one:** unknown fields and IDs, doubled records. A player can do nothing about them.
 
 The Home Village's builders are counted from it (`listed_builders` in `overview.rs`): one for each Builder's Hut, and
 B.O.B once B.O.B Control in the Builder Base has level 5, its last, or his own hut is there. Only when an export lists no
