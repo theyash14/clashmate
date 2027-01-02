@@ -156,7 +156,8 @@ fn a_database_of_the_fourth_version_has_no_boosts_yet() {
     db::with(&dir.d(), |o| {
         o.conn.execute_batch(
             "ALTER TABLE profiles DROP COLUMN builder_boost; ALTER TABLE profiles DROP COLUMN research_boost;
-             ALTER TABLE profiles DROP COLUMN boosts_until_ms; PRAGMA user_version = 4;",
+             ALTER TABLE profiles DROP COLUMN boosts_until_ms; ALTER TABLE profiles DROP COLUMN season_seen_ms;
+             ALTER TABLE imports DROP COLUMN potions; PRAGMA user_version = 4;",
         )
     })
     .unwrap();
@@ -164,7 +165,103 @@ fn a_database_of_the_fourth_version_has_no_boosts_yet() {
     std::fs::create_dir_all(&old.0).unwrap();
     rusqlite::Connection::open(&file).unwrap().execute("VACUUM INTO ?1", [old.0.join("upgrades.sqlite").display().to_string()]).unwrap();
     assert_eq!(old.content(), before);
-    assert_eq!((old.count("pragma_user_version WHERE user_version = 5"), old.boosts()), (1, (0, 0)));
+    assert_eq!((old.count("pragma_user_version WHERE user_version = 6"), old.boosts()), (1, (0, 0)));
+}
+
+#[test]
+fn a_database_of_the_fifth_version_keeps_its_timers_and_boosts() {
+    let dir = filled("migrate-5");
+    let before = dir.content();
+    // Back to how 1.9 left it.
+    db::with(&dir.d(), |o| {
+        o.conn.execute_batch(
+            "ALTER TABLE profiles DROP COLUMN season_seen_ms; ALTER TABLE imports DROP COLUMN potions; PRAGMA user_version = 5;",
+        )
+    })
+    .unwrap();
+    let old = Dir::new_unlocked("migrate-5-old");
+    std::fs::create_dir_all(&old.0).unwrap();
+    let file = rusqlite::Connection::open(dir.0.join("upgrades.sqlite")).unwrap();
+    file.execute("VACUUM INTO ?1", [old.0.join("upgrades.sqlite").display().to_string()]).unwrap();
+    assert_eq!((old.content(), old.count("pragma_user_version WHERE user_version = 6"), old.boosts()), (before, 1, (20, 15)));
+    assert_eq!(old.overview(false)["potions"], json!([]));
+}
+
+impl Dir {
+    fn overview(&self, builder: bool) -> Value {
+        serde_json::from_str(&Overview::get(self.d(), builder)).unwrap()
+    }
+}
+
+#[test]
+fn a_running_potion_ends_timers_earlier() {
+    let dir = Dir::new("potions");
+    dir.catalog(CATALOG, "e").unwrap();
+    let at = db::now() - 1200;
+    let village = |boosts: Value| json!({
+        "tag": "#P0Y8", "timestamp": at, "boosts": boosts,
+        "buildings": [{ "data": 1000001, "lvl": 14 }, { "data": 1000007, "lvl": 2 }, { "data": 1000008, "lvl": 3, "timer": 86_400 }],
+        "heroes": [{ "data": 28000000, "lvl": 2, "timer": 30_000 }, { "data": 28000001, "lvl": 2 }],
+        "units": [{ "data": 4000001, "lvl": 1, "timer": 40_000 }],
+    });
+    let read = dir.import(&village(json!({ "builder_boost": 3600, "clocktower_boost": 0 })));
+    let ends = |v: &Value, name: &str| v["timers"].as_array().unwrap().iter().find(|t| t["name"] == name).unwrap()["endsAt"].as_i64().unwrap() - at;
+    // Ten hours are done in the first one; the Laboratory has no part in it. The review says the same.
+    for v in [&read, &dir.overview(false)] {
+        assert_eq!((ends(v, "Cannon"), ends(v, "Barbarian King"), ends(v, "Archer")), (86_400 - 32_400, 3000, 40_000));
+    }
+    let shown = dir.overview(false);
+    let potion = &shown["potions"][0];
+    assert_eq!((&potion["name"], &potion["what"], &potion["endsAt"]), (&json!("Builder Potion"), &json!("Builders are 10 times faster"), &json!(at + 3600)));
+    assert_eq!((shown["potions"].as_array().unwrap().len(), &dir.overview(true)["potions"]), (1, &json!([])));
+    let cannon = dir.rows(false, "defenses", "cannon").remove(0);
+    assert_eq!((&cannon["saved"], &cannon["faster"]), (&json!({ "by": "Builder Potion", "seconds": 32_400 }), &json!([{ "until": at + 3600, "extra": 9 }])));
+    let archer = dir.rows(false, "army", "archer").remove(0);
+    assert_eq!((&archer["saved"], &archer["faster"]), (&Value::Null, &json!([])));
+    // The reminder comes at the same moment.
+    assert!(reminders_at(&dir).contains(&((at + 3000) * 1000)));
+
+    // A timer started here has the time the game shows, and the 40 minutes that are left of the potion.
+    let tower = |list: Vec<Value>| list.into_iter().find(|r| r["name"] == "Archer Queen").unwrap();
+    let choices: Vec<Value> = serde_json::from_str(&Upgrades::choices(dir.d(), false)).unwrap();
+    assert!(!dir.start(tower(choices)["id"].as_str().unwrap()).is_null());
+    let queen = ends(&dir.overview(false), "Archer Queen");
+    assert!((1200 + 720..1200 + 725).contains(&queen), "{queen}");
+
+    // A backup works it out again from the export, also one of a version that knew no potions.
+    db::with(&dir.d(), |o| o.change(|c| c.execute("UPDATE timers SET reminder = 1 WHERE data_id = 1000008", []))).unwrap();
+    let text = dir.backup();
+    for text in [text.clone(), text.replace(&format!("{}", (at + 86_400 - 32_400) * 1000), &format!("{}", (at + 86_400) * 1000))] {
+        let phone = Dir::new_unlocked("potions-phone");
+        phone.catalog(CATALOG, "e").unwrap();
+        phone.restore(&text);
+        assert_eq!(phone.content(), dir.content());
+    }
+}
+
+fn reminders_at(dir: &Dir) -> Vec<i64> {
+    let plan: Vec<Value> = serde_json::from_str(&Reminders::plan(dir.d())).unwrap();
+    plan.iter().map(|a| a["at"].as_i64().unwrap()).collect()
+}
+
+#[test]
+fn a_new_season_asks_for_the_boosts_once() {
+    let dir = Dir::new("season");
+    dir.catalog(CATALOG, "e").unwrap();
+    dir.import(&export(json!({ "buildings": [{ "data": 1000001, "lvl": 14 }] })));
+    let asks = || serde_json::from_str::<Value>(&GoldPass::get(dir.d())).unwrap()["ask"] == true;
+    let over = || db::with(&dir.d(), |o| o.change(|c| c.execute("UPDATE profiles SET boosts_until_ms = ?1", [db::now_ms() - 1]))).unwrap();
+    // Nobody without boosts is asked, nor anyone in the season they were set for.
+    assert!(!asks());
+    assert_eq!((GoldPass::set(dir.d(), 20, 0), asks()), (String::new(), false));
+    over();
+    assert!(asks());
+    assert_eq!((GoldPass::set(dir.d(), 10, 0), asks()), (String::new(), false));
+    over();
+    assert_eq!((asks(), GoldPass::skip(dir.d()), asks()), (true, String::new(), false));
+    // The season after that.
+    db::with(&dir.d(), |o| o.change(|c| c.execute("UPDATE profiles SET season_seen_ms = ?1", [db::now_ms() - 1]))).unwrap();
+    assert!(asks());
 }
 
 #[test]

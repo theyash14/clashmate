@@ -89,6 +89,21 @@ impl Boosts {
     }
 }
 
+/// Whether the player had boosts in a season that is over, and neither set new ones nor put that off for this season.
+pub fn ask(conn: &Connection, tag: &str, now_ms: i64) -> rusqlite::Result<bool> {
+    conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM profiles WHERE tag = ?1 AND boosts_until_ms <= ?2 AND builder_boost + research_boost > 0
+                        AND coalesce(season_seen_ms, 0) < ?3)",
+        params![tag, now_ms, season_end(now_ms)],
+        |r| r.get(0),
+    )
+}
+
+/// The player has none this season: nothing asks again before the next.
+pub fn seen(conn: &Connection, tag: &str, now_ms: i64) -> rusqlite::Result<usize> {
+    conn.execute("UPDATE profiles SET season_seen_ms = ?2 WHERE tag = ?1", params![tag, season_end(now_ms)])
+}
+
 /// When the season that runs at `now_ms` ends: on the first of a month at 8:00 UTC.
 pub fn season_end(now_ms: i64) -> i64 {
     let (year, month) = month_of((now_ms - 8 * HOUR * 1000).div_euclid(DAY * 1000));
