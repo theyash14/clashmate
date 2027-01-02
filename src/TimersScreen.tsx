@@ -1,10 +1,10 @@
-import { cleanup, computed, effect, safeArea, Scroll, signal, Text, View, type ScrollRef } from "nsh";
+import { cleanup, computed, effect, linkedSignal, safeArea, Scroll, signal, Text, View, type ScrollRef } from "nsh";
 import { Bell, ClipboardPaste, Plus, SlidersHorizontal, TimerOff } from "nsh-icon-lucide";
 import { arrangeTimers, FilterSheet, setTimerArrangement, TIMER_CHOICES, timerArrangement, untouched } from "./arrange";
 import { BuilderStrip, Outdated } from "./BuilderStrip";
 import { createClock, ended } from "./clock";
 import { artUrl, changed, comingDay, duration, moment, overview, type Timer, village } from "./data";
-import { hasBuilderBase, inBuilderBase, page, showBuilderBase } from "./place";
+import { hasBuilderBase, inBuilderBase, page, showBuilderBase, spot } from "./place";
 import { Figure } from "./SheetHead";
 import { spokenTimer, TimerRow } from "./TimerRow";
 import { removed, started } from "./timers";
@@ -26,7 +26,8 @@ const HOLD = 1500;
 export function TimersScreen(props: { onImport: () => void; onReminders: () => void }) {
   const data = computed(() => overview(inBuilderBase()));
   const timers = computed(() => data()?.timers ?? []);
-  const starting = signal(false);
+  /** Closed again on another page or profile. */
+  const starting = linkedSignal(() => (spot(), false));
   const fade = createFade(() => inBuilderBase());
   let scroll: ScrollRef | undefined;
   // The other village starts at its top.
