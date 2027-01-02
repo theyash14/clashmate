@@ -1,5 +1,6 @@
-import { Text, View } from "nsh";
+import { Image, Text, View } from "nsh";
 import { Info } from "nsh-icon-lucide";
+import goldPassArt from "../assets/art/gold_pass.webp";
 import { goldPass, moment, setGoldPass, village } from "./data";
 import { Note } from "./ui/Note";
 import { Panel, PanelContent } from "./ui/Panel";
@@ -13,9 +14,12 @@ export function GoldPassSheet(props: { open: boolean; onClose: () => void }) {
   return (
     <Panel open={props.open} label="Gold Pass" onClose={props.onClose}>
       <PanelContent>
-        <View style={{ gap: 4 }}>
-          <Text role="header" style={[type.headlineSmall, { color: colors().textHigh }]}>Gold Pass</Text>
-          <Text style={[type.bodyMedium, { color: colors().textMedium }]}>{`Set the boosts that ${village()?.name ?? "this village"} has in the game. Costs and times then match.`}</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text role="header" style={[type.headlineSmall, { color: colors().textHigh }]}>Gold Pass</Text>
+            <Text style={[type.bodyMedium, { color: colors().textMedium }]}>{`Set the boosts that ${village()?.name ?? "this village"} has in the game. Costs and times then match.`}</Text>
+          </View>
+          <GoldPassArt size={72} />
         </View>
         <Boost title="Builder Boost" detail="Buildings and heroes" value={goldPass().builder} onChange={(n) => setGoldPass(n, goldPass().research)} />
         <Boost title="Research Boost" detail="Laboratory and Pet House" value={goldPass().research} onChange={(n) => setGoldPass(goldPass().builder, n)} />
@@ -23,6 +27,11 @@ export function GoldPassSheet(props: { open: boolean; onClose: () => void }) {
       </PanelContent>
     </Panel>
   );
+}
+
+/** The shield of the Gold Pass. */
+export function GoldPassArt(props: { size: number }) {
+  return <Image src={goldPassArt} fadeDuration={0} style={{ width: props.size, height: props.size, objectFit: "contain" }} />;
 }
 
 function Boost(props: { title: string; detail: string; value: number; onChange: (n: number) => void }) {

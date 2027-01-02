@@ -1,6 +1,6 @@
 // Saving and restoring a backup. The phone's dialogs are stand-ins and the players are made up.
 import { beforeEach, expect, test } from "nsh/test";
-import { Settings } from "clashmate-core";
+import { Backup, GoldPass, Settings } from "clashmate-core";
 import { dir, empty, fresh, now, offline, save, openApp } from "./testing";
 
 const android = { platform: "android", colorScheme: "dark" } as const;
@@ -117,4 +117,24 @@ test("Settings say when the last backup was saved, on this phone only", async ()
   const cancelled = await settings(phone(false).options);
   await cancelled.press("Save backup");
   await cancelled.waitFor("Last saved on Tue, 16 Dec 2025");
+});
+
+test("a new season asks for the boosts of the last one again, until the player says not this season", async () => {
+  await save(VILLAGE);
+  GoldPass.set(dir, 20, 0);
+  const text = await Backup.make(dir);
+  // The same player, a season later.
+  empty();
+  const file = JSON.parse(text);
+  file.profiles[0].boosts.untilMs = Date.now() - 3_600_000;
+  await Backup.restore(dir, JSON.parse(await Backup.review(dir, JSON.stringify(file))).token);
+  const app = await openApp({ ...android, network: offline });
+  await app.waitFor("A new season has started");
+  await app.press("label:A new season has started. Set your Gold Pass boosts again");
+  await app.waitFor("Builder Boost");
+  expect(app.shows("A new season has started")).toBe(true);
+  await app.back();
+  await app.press("label:Not this season");
+  await app.waitUntil(() => !app.shows("A new season has started"));
+  expect(JSON.parse(GoldPass.get(dir)).ask).toBe(false);
 });

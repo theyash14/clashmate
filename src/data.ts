@@ -297,16 +297,18 @@ export const village = computed(() => {
   return parse<Village | null>(PlayerData.village(dataDir));
 });
 
-/** The boosts of the Gold Pass of the player shown: percent off, 0 without one, and when the season ends. */
+/** The boosts of the Gold Pass of the player shown: percent off, 0 without one, when the season ends, and whether to ask for those of a new season. */
 export const goldPass = computed(() => {
   version();
-  return parse<{ builder: number; research: number; until: number }>(GoldPass.get(dataDir));
+  return parse<{ builder: number; research: number; until: number; ask: boolean }>(GoldPass.get(dataDir));
 });
 export const setGoldPass = (builder: number, research: number) => check(GoldPass.set(dataDir, builder, research));
-/** Whether boosts ended between two moments, so that the costs have to be read again. */
-export function boostsEnded(before: number, now: number): boolean {
-  const { builder, research, until } = goldPass();
-  return builder + research > 0 && until > before && until <= now;
+/** Not before the next season again. */
+export const skipSeason = () => check(GoldPass.skip(dataDir));
+/** Whether a season ended between two moments: then the boosts and its end have to be read again. */
+export function seasonEnded(before: number, now: number): boolean {
+  const { until } = goldPass();
+  return until > before && until <= now;
 }
 
 /** The first added on top. */
