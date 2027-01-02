@@ -18,6 +18,7 @@ src/                         the screens, their rows and sheets, and access to d
   clock.ts                   the time each second, and reading again when a timer or boost ends
   FirstRunScreen.tsx         the first start: the welcome, how to copy the export, and the reminders after the first import
   FocusCard.tsx              the one large card of a page
+  PotionStrip.tsx            the potions that run, on Timers; the Overview's row for a new season
   SheetHead.tsx              the top of an upgrade's or timer's sheet and of an import: name, level, picture and facts
   ProgressChart.tsx          the progress of the Overview: its ring, the rows that name the parts, and what a picked part still needs
   LevelsLine.tsx             the line of History: the levels gained since the first import, and what a finger on it reads
@@ -26,12 +27,13 @@ src/                         the screens, their rows and sheets, and access to d
     theme.ts, layout.ts, motion.ts  colours, text styles and corners; widths for larger screens; fades and slides
     CollapsingHeader.tsx, RefreshIndicator.tsx  a header that folds away; pull to refresh (both after shadcn-nsh, MIT)
 theme.json                   the design's colours, light and dark
-assets/                      the Geist fonts, the launcher icon, in brand/ the logos and the pictures of the launch screen, and in art/ the pictures of the game that ClashKing's server lacks, or that need another cut
+assets/                      the Geist fonts, the launcher icon, in brand/ the logos and the pictures of the launch screen, and in art/ the pictures of the game that ClashKing's server lacks or that need another cut, and the Gold Pass
 ext/clashmate-core/          Rust: data and rules
   src/upgrades.rs            what TSX can call
   src/import.rs, player.rs   checks an export; saves it
   src/backup.rs              the text of a backup, its checks and what restoring adds
   src/catalog.rs, official.rs  check and save the game data and the official data
+  src/boosts.rs, potions.rs  the Gold Pass's boosts; the potions that run and when an upgrade is over with them
   src/village.rs             joins an import to the game data: rows, limits, locks, queues; overview.rs has the progress
   src/history.rs             imports, the upgrades between them, and the levels gained
   src/reminders.rs           which timers get a notification

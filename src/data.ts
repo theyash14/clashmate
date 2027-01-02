@@ -50,6 +50,10 @@ export interface Upgrade {
   worker: Worker | null;
   /** When its timer ends, in Unix seconds; `null` without one. */
   endsAt: number | null;
+  /** The potions that make it faster: so many seconds of it are done in each second until then, besides the one. */
+  faster: Faster[];
+  /** What the potions that run take off it, `null` without one. */
+  saved: { by: string; seconds: number } | null;
   /** Its timer came with the import. */
   imported: boolean;
   /** Its timer, `null` without one. */
@@ -231,11 +235,30 @@ export interface Timer {
   endsAt: number;
   /** How long the whole upgrade takes, `null` when the game data does not say. */
   seconds: number | null;
+  /** The potions that make it faster: so many seconds of it are done in each second until then, besides the one. */
+  faster: Faster[];
+  /** What the potions that run take off it, `null` without one. */
+  saved: { by: string; seconds: number } | null;
   hallMax: number | null;
   art: string | null;
   /** It came with the import, which alone changes or removes it. */
   imported: boolean;
   reminder: boolean;
+}
+
+export interface Faster {
+  until: number;
+  extra: number;
+}
+
+/** A potion, a magic snack or the Clock Tower while it runs. */
+export interface Potion {
+  name: string;
+  /** "Builders are 10 times faster". */
+  what: string;
+  art: string;
+  /** Unix seconds. */
+  endsAt: number;
 }
 
 export interface Overview {
@@ -245,6 +268,7 @@ export interface Overview {
   builders: { busy: number; total: number | null; ask: boolean; nextFree: number | null };
   /** The finished ones first, then the soonest. */
   timers: Timer[];
+  potions: Potion[];
   /** Of all categories together. */
   percent: number | null;
   categories: {
@@ -376,6 +400,8 @@ export function startTimer(id: string, seconds: number, remind: boolean) {
   changed();
   return started;
 }
+/** When an upgrade is over that has these seconds left in the game, in Unix seconds: a potion that runs brings it forward. */
+export const finishes = (id: string, left: number) => parse<number | null>(Upgrades.finishes(dataDir, id, left));
 export const removeTimer = (id: string) => check(Upgrades.stop(dataDir, id));
 
 /** Reads an export without saving it; rejects with what is wrong with it. Never log the text: it is private. */
@@ -391,7 +417,10 @@ const ASSETS = "https://assets.clashk.ing/";
 const OWN_ART: Record<string, string> = {
   "buildings/home-village/blacksmith/level_11.webp": blacksmith11.url,
   "equipment/blizzard_axe.webp": blizzardAxe.url,
+  "pets/poison_lizard/portrait.webp": poisonLizard.url,
+  "troops/beta_minion/portrait.webp": betaMinion.url,
   "troops/electro_titan/portrait.webp": electroTitan.url,
+  "troops/healer/portrait.webp": healer.url,
 };
 export const artUrl = (path: string) => OWN_ART[path] ?? ASSETS + path;
 
@@ -419,10 +448,7 @@ export function duration(seconds: number): string {
 
 /** The same for a screen reader: "14 days 12 hours". */
 export function spokenDuration(seconds: number): string {
-  "pets/poison_lizard/portrait.webp": poisonLizard.url,
-  "troops/beta_minion/portrait.webp": betaMinion.url,
   const units: Record<string, string> = { d: "day", h: "hour", m: "minute" };
-  "troops/healer/portrait.webp": healer.url,
   return duration(seconds).replace(/(\d+)([dhm])/g, (_, n: string, unit: string) => `${n} ${units[unit]}${n === "1" ? "" : "s"}`);
 }
 

@@ -312,6 +312,7 @@ function Next(props: { timer: Overview["timers"][number]; now: number; onOpen: (
       art={props.timer.art}
       endsAt={props.timer.endsAt}
       seconds={props.timer.seconds}
+      faster={props.timer.faster}
       now={props.now}
       accessibilityLabel={`${ready() ? "Finished" : "Next to finish"}: ${props.timer.title}, ${step()}. ${ready() ? "Ready" : `${spokenDuration(props.timer.endsAt - props.now)} left`}`}
       onPress={props.onOpen}

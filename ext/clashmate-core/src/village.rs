@@ -1061,6 +1061,11 @@ impl Village {
         rows
     }
 
+    /// When an upgrade is over that starts now with these seconds `left`, as the game shows them, in Unix seconds.
+    pub fn finishes(&self, id: &str, left: i64, now_ms: i64) -> Option<i64> {
+        self.start(id, left, now_ms).map(|t| seconds(t.ends_ms))
+    }
+
     /// The timer to save when the row's upgrade runs with the seconds that are `left` of it, as the game shows them;
     /// `None` when it cannot.
     pub fn start(&self, id: &str, left: i64, now_ms: i64) -> Option<NewTimer> {

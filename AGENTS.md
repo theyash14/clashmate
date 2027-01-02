@@ -50,8 +50,9 @@ in the background, push notifications, a planner, a paid version, iOS.
 - **Game data** gives names, costs, times, limits and pictures. Items it lacks are kept and counted, never dropped silently;
   their numbers mean nothing to a player and are not shown.
 - **Gold Pass** boosts are set by the player for each profile and end with the season. They lower the cost and time of the
-  next upgrades; what all levels still cost stays at the full price. The rules are in [docs/data.md](docs/data.md).
-- **Timers** end at the export's time plus their seconds. Only the end is stored, in UTC.
+  next upgrades; what all levels still cost stays at the full price. A new season asks for them
+  again, once. The rules are in [docs/data.md](docs/data.md).
+- **Timers** end at the export's time plus their seconds, earlier while a potion, a magic snack or the Clock Tower runs. Only the end is stored, in UTC.
 - **Reminders** are opt-in, and there is at most one for each deadline. Permission is asked when a reminder is turned on.
   They come at the exact time; there is no setting for that.
 - **The widget** shows the open profile's builders and timers, in free rows the shortest upgrades, and saves nothing. Its paste button leads to the same review as

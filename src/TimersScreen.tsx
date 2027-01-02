@@ -5,6 +5,7 @@ import { BuilderStrip, Outdated } from "./BuilderStrip";
 import { createClock, ended } from "./clock";
 import { artUrl, changed, comingDay, duration, moment, overview, type Timer, village } from "./data";
 import { hasBuilderBase, inBuilderBase, page, showBuilderBase, spot } from "./place";
+import { PotionStrip } from "./PotionStrip";
 import { Figure } from "./SheetHead";
 import { spokenTimer, TimerRow } from "./TimerRow";
 import { removed, started } from "./timers";
@@ -99,6 +100,7 @@ export function TimersScreen(props: { onImport: () => void; onReminders: () => v
               </If>
               <View style={{ opacity: fade }}>
                 <BuilderStrip builders={d().builders} now={now()} />
+                <PotionStrip potions={d().potions} timers={running().length > 0} now={now()} />
               </View>
             </View>
           )}

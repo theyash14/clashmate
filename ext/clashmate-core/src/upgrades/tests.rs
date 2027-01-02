@@ -224,9 +224,13 @@ fn a_running_potion_ends_timers_earlier() {
     // A timer started here has the time the game shows, and the 40 minutes that are left of the potion.
     let tower = |list: Vec<Value>| list.into_iter().find(|r| r["name"] == "Archer Queen").unwrap();
     let choices: Vec<Value> = serde_json::from_str(&Upgrades::choices(dir.d(), false)).unwrap();
-    assert!(!dir.start(tower(choices)["id"].as_str().unwrap()).is_null());
+    let id = tower(choices)["id"].as_str().unwrap().to_owned();
+    // The same that the sheet says before.
+    let said: i64 = Upgrades::finishes(dir.d(), id.clone(), 7200).parse().unwrap();
+    assert_eq!(Upgrades::finishes(dir.d(), "none".into(), 7200), "null");
+    assert!(!dir.start(&id).is_null());
     let queen = ends(&dir.overview(false), "Archer Queen");
-    assert!((1200 + 720..1200 + 725).contains(&queen), "{queen}");
+    assert!((1200 + 720..1200 + 725).contains(&queen) && (said - at - queen).abs() <= 2, "{queen}");
 
     // A backup works it out again from the export, also one of a version that knew no potions.
     db::with(&dir.d(), |o| o.change(|c| c.execute("UPDATE timers SET reminder = 1 WHERE data_id = 1000008", []))).unwrap();

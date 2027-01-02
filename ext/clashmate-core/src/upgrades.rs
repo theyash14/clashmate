@@ -546,6 +546,12 @@ impl Upgrades {
         }))
     }
 
+    /// When the upgrade of the row `id` is over with `left` seconds to go in the game, in Unix seconds: earlier than they
+    /// say while a potion runs. `null` when it can have no timer.
+    pub fn finishes(dir: String, id: String, left: u32) -> String {
+        json(db::with(&dir, |o| Ok(to_json(&o.village()?.and_then(|v| v.finishes(&id, left.into(), db::now_ms()))))))
+    }
+
     /// The levels that follow in the row `id`, as a JSON array.
     pub fn path(dir: String, id: String) -> String {
         json(db::with(&dir, |o| {
