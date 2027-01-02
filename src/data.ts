@@ -4,12 +4,17 @@ import process from "process";
 import betaMinion from "../assets/art/beta_minion.webp";
 import blacksmith11 from "../assets/art/blacksmith_11.webp";
 import blizzardAxe from "../assets/art/blizzard_axe.webp";
+import dragonRider from "../assets/art/dragon_rider.webp";
+import dragonsSquad from "../assets/art/dragons_squad.webp";
+import druid from "../assets/art/druid.webp";
 import electroTitan from "../assets/art/electro_titan.webp";
 import healer from "../assets/art/healer.webp";
 import healerSquad from "../assets/art/healer_squad.webp";
+import pekkaTitanSquad from "../assets/art/pekka_titan_squad.webp";
 import phoenix from "../assets/art/phoenix.webp";
 import poisonLizard from "../assets/art/poison_lizard.webp";
 import superDragon from "../assets/art/super_dragon.webp";
+import unicorn from "../assets/art/unicorn.webp";
 
 /** The app's private directory, where Rust keeps the SQLite files. */
 export const dataDir = process.dataDir ?? "";
@@ -422,10 +427,15 @@ const OWN_ART: Record<string, string> = {
   "equipment/blizzard_axe.webp": blizzardAxe.url,
   "pets/phoenix/portrait.webp": phoenix.url,
   "pets/poison_lizard/portrait.webp": poisonLizard.url,
+  "pets/unicorn/portrait.webp": unicorn.url,
   "troops/beta_minion/portrait.webp": betaMinion.url,
+  "troops/dragon_rider/portrait.webp": dragonRider.url,
+  "troops/dragons_squad/portrait.webp": dragonsSquad.url,
+  "troops/druid/portrait.webp": druid.url,
   "troops/electro_titan/portrait.webp": electroTitan.url,
   "troops/healer/portrait.webp": healer.url,
   "troops/healer_squad/portrait.webp": healerSquad.url,
+  "troops/pekka_titan_squad/portrait.webp": pekkaTitanSquad.url,
   "troops/super_dragon/portrait.webp": superDragon.url,
 };
 export const artUrl = (path: string) => OWN_ART[path] ?? ASSETS + path;
