@@ -33,7 +33,8 @@ export function createSheet(rows: () => Upgrade[], page: { builderBase: () => bo
         open={shown()}
         item={selected()}
         now={now()}
-        starting={starting()}
+        // Not once fresh data says that it can't have a timer. While the sheet closes it stays as it is.
+        starting={starting() && (!shown() || selected()?.canStart !== false)}
         builders={builders()}
         onClose={() => shown.set(false)}
         onStarting={() => smoothly(() => starting.set(true), false)}

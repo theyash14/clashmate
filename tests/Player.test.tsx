@@ -148,3 +148,36 @@ test("the clan has its badge, and only its name where that does not load", async
   expect(app.count("id:clan-badge")).toBe(0);
   expect(app.shows("Night Owls")).toBe(true);
 });
+
+/** An answer about the player that comes only once the test lets it. */
+function later() {
+  let answer = () => {};
+  const held = new Promise<{ status: number; body: object }>((resolve) => (answer = () => resolve({ status: 200, body: player() })));
+  return { held, answer: () => answer() };
+}
+
+test("an upgrade that fresh data says is done no longer asks for its time", async () => {
+  const { held, answer } = later();
+  const app = await openApp({ ...android, network: { ...game, [PLAYER]: () => held } });
+  await app.press("label:Heroes page");
+  await app.press("Archer Queen");
+  await app.press("Start timer");
+  expect(app.shows("id:start-timer")).toBe(true);
+  answer();
+  // Level 4 is the most that this hall allows.
+  await app.waitFor("Official level. Your last import says 3.");
+  expect(app.shows("id:start-timer")).toBe(false);
+});
+
+test("a timer that can’t start any more says so", async () => {
+  const { held, answer } = later();
+  const app = await openApp({ ...android, network: { ...game, [PLAYER]: () => held } });
+  await app.press("label:Timers page");
+  await app.press("Start a timer");
+  await app.press("Archer Queen");
+  answer();
+  await app.waitUntil(() => JSON.parse(PlayerData.village(dir)).name === "Vega");
+  await app.press("start-timer");
+  await app.waitFor("Archer Queen can’t have a timer now");
+  expect(app.shows("No timers running")).toBe(true);
+});
