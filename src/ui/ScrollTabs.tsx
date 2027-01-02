@@ -25,6 +25,8 @@ export function ScrollTabs<T extends string>(props: { of: readonly { id: T; titl
     <Scroll
       horizontal
       scrollbar={false}
+      // With the keyboard up, the first tap would only put that away.
+      keyboardShouldPersistTaps="handled"
       style={{ flexGrow: 0, minHeight: 48 }}
       contentStyle={{ flexDirection: "row", paddingHorizontal: props.side - 12 }}
     >

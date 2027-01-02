@@ -330,3 +330,15 @@ test("the Gold Pass lowers what the next upgrades cost, for one player", async (
   await app.back();
   expect(app.shows("Research Boost: next upgrades 10% off")).toBe(false);
 });
+
+test("one tap on a tab ends a search while the keyboard is up", async () => {
+  await save({ buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3 }, { data: 1000010, lvl: 1, cnt: 5 }] });
+  const app = await openApp({ platform: "android", network: online, keyboardHeight: 300 });
+  await app.press("label:Upgrades page");
+  await app.press("label:More options");
+  await app.press("Search upgrades");
+  await app.type("id:search", "cannon");
+  await app.press("text:Walls");
+  expect(app.shows("id:search")).toBe(false);
+  expect(app.texts().some((t) => t.endsWith("walls maxed"))).toBe(true);
+});
