@@ -1,9 +1,9 @@
 // `nsh test` runs this file in a headless runner it builds with the Rust crates,
 // so the rows come from the real SQLite database.
-import { beforeEach, expect, open, test } from "nsh/test";
+import { beforeEach, expect, test } from "nsh/test";
 import { Overview } from "clashmate-core";
 import { moment } from "../src/data";
-import { dir, fresh, now, offline, online, save } from "./testing";
+import { dir, fresh, now, offline, online, save, openApp } from "./testing";
 import catalog from "../ext/clashmate-core/tests/fixtures/catalog.json";
 
 const android = { platform: "android", colorScheme: "dark", network: online } as const;
@@ -19,13 +19,13 @@ beforeEach(async () => {
 
 /** The app starts on Overview, with a made-up village. */
 async function upgrades() {
-  const app = await open("../App.tsx", android);
+  const app = await openApp(android);
   await app.press("label:Upgrades page");
   return app;
 }
 
 test("starts on Overview, and back returns to it from Upgrades", async () => {
-  const app = await open("../App.tsx", android);
+  const app = await openApp(android);
   await app.waitFor("Player stats");
   await app.press("label:Upgrades page");
   await app.waitFor("Cannon #1");
@@ -262,7 +262,7 @@ test("scrolling reuses the rows: the work stays the same however far it goes", a
   const more = Array.from({ length: 80 }, (_, n) => ({ ...cannon, dataId: 1500000 + n, catalogId: `made-up:${n}`, name: `Tower ${n}` }));
   await fresh({ ...catalog, items: [...catalog.items, ...more] });
   await save({ timestamp: now() - 30, buildings: [{ data: 1000001, lvl: 14 }, ...more.map((i, n) => ({ data: i.dataId, lvl: 1 + (n % 3) }))] });
-  const app = await open("../App.tsx", { ...android, network: offline, clock: { time: Date.now() } });
+  const app = await openApp({ ...android, network: offline, clock: { time: Date.now() } });
   await app.press("label:Upgrades page");
   /** The changes to native views that scrolling by about 14 rows takes. */
   const work = async () => {
@@ -304,7 +304,7 @@ test("what the game data lacks is counted in its own village only", async () => 
 });
 
 test("the Gold Pass lowers what the next upgrades cost, for one player", async () => {
-  const app = await open("../App.tsx", android);
+  const app = await openApp(android);
   await app.press("label:Settings");
   await app.waitFor("No boosts");
   await app.press("Gold Pass");
@@ -329,4 +329,16 @@ test("the Gold Pass lowers what the next upgrades cost, for one player", async (
   await app.press("label:Research Boost, Off");
   await app.back();
   expect(app.shows("Research Boost: next upgrades 10% off")).toBe(false);
+});
+
+test("one tap on a tab ends a search while the keyboard is up", async () => {
+  await save({ buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3 }, { data: 1000010, lvl: 1, cnt: 5 }] });
+  const app = await openApp({ platform: "android", network: online, keyboardHeight: 300 });
+  await app.press("label:Upgrades page");
+  await app.press("label:More options");
+  await app.press("Search upgrades");
+  await app.type("id:search", "cannon");
+  await app.press("text:Walls");
+  expect(app.shows("id:search")).toBe(false);
+  expect(app.texts().some((t) => t.endsWith("walls maxed"))).toBe(true);
 });

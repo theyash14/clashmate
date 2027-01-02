@@ -1,14 +1,14 @@
 // The pages at the widths of Android's window classes and with the largest text, with made-up data.
-import { beforeEach, expect, open, test } from "nsh/test";
+import { beforeEach, expect, test } from "nsh/test";
 import type { App } from "nsh/test";
 import { Overview } from "clashmate-core";
-import { dir, empty, fresh, now, online, save } from "./testing";
+import { dir, empty, fresh, now, online, save, openApp } from "./testing";
 import theme from "../theme.json";
 
 const PAGES = ["Overview", "Upgrades", "Heroes", "Timers"];
 
 async function start(options: { width: number; height?: number; fontScale?: number; safeArea?: { bottom: number } }): Promise<App> {
-  const app = await open("../App.tsx", { platform: "android", network: online, height: 900, ...options });
+  const app = await openApp({ platform: "android", network: online, height: 900, ...options });
   await app.waitFor("Player stats");
   return app;
 }
@@ -56,7 +56,7 @@ test("the first start fits a small phone with the largest text, a phone on its s
   const text = JSON.stringify({ tag: "#P0Y8", timestamp: now() - 60, buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3, timer: 90000 }] });
   for (const size of [{ width: 320, height: 640, fontScale: 2 }, { width: 800, height: 360 }, { width: 1000, height: 700 }]) {
     empty();
-    const app = await open("../App.tsx", { platform: "android", network: online, clipboard: text, ...size });
+    const app = await openApp({ platform: "android", network: online, clipboard: text, ...size });
     const check = () => {
       expect(problems(app, size.width)).toEqual([]);
       expect(unnamed(app.accessibility())).toEqual([]);
@@ -221,13 +221,13 @@ test("a screen reader hears what the colours and icons say", async () => {
 });
 
 test("nothing is under the system bars or a camera cutout, also with less motion", async () => {
-  const app = await open("../App.tsx", { platform: "android", network: online, width: 412, height: 900, safeArea: { top: 40, bottom: 24 }, reducedMotion: true });
+  const app = await openApp({ platform: "android", network: online, width: 412, height: 900, safeArea: { top: 40, bottom: 24 }, reducedMotion: true });
   for (const page of PAGES) {
     await app.press(`label:${page} page`);
     for (const role of ["button", "header"])
       for (const v of all(app, role)) if (!v.clipped) expect([page, v.y >= 40, v.y + v.height <= 900 - 24]).toEqual([page, true, true]);
   }
-  const wide = await open("../App.tsx", { platform: "android", network: online, width: 900, height: 412, safeArea: { left: 48, right: 48 } });
+  const wide = await openApp({ platform: "android", network: online, width: 900, height: 412, safeArea: { left: 48, right: 48 } });
   const inside = [...all(wide, "button"), ...all(wide, "tab")];
   expect(inside.length).toBeGreaterThan(0);
   expect(inside.filter((v) => v.x < 48 || v.x + v.width > 900 - 48)).toEqual([]);

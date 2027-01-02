@@ -1,8 +1,8 @@
 {
   "name": "ClashMate Dev",
   "id": "com.theyash.clashmate.dev",
-  "version": "1.9.0",
-  "build": 111,
+  "version": "1.9.1",
+  "build": 112,
   "icon": {
     "android": {
       "foreground": "assets/app-icon/foreground.png",
@@ -10,7 +10,7 @@
       "monochrome": "assets/app-icon/monochrome.png"
     }
   },
-  "nsh": ">=0.11.1, <0.12",
+  "nsh": ">=0.12.0, <0.13",
   "updater": {
     "github": "theyash14/clashmate"
   },
@@ -41,6 +41,10 @@
       "background": {
         "light": "#F4F4F5",
         "dark": "#0B0B0C"
+      },
+      "image": {
+        "light": "assets/brand/splash-light.png",
+        "dark": "assets/brand/splash-dark.png"
       }
     }
   },

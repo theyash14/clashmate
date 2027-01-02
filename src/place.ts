@@ -20,6 +20,9 @@ const place = { page: signal<Page>("overview"), tab: signal<Tab>("defenses"), bu
 export const page = () => place.page();
 export const showPage = (id: Page) => place.page.set(id);
 
+/** The page and the profile on it. A sheet about an upgrade belongs to both: a reminder's link can change them under it. */
+export const spot = computed(() => `${page()} ${village()?.tag}`);
+
 /** The tab of Upgrades. */
 export const tab = () => place.tab();
 export const showTab = (id: Tab) => place.tab.set(id);

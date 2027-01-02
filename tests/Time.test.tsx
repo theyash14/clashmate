@@ -1,11 +1,11 @@
 // What happens as time passes, on a clock that only the test moves. The Rust side reads the system's clock, so
 // each test starts at the present and moves little.
-import { beforeEach, expect, open, test } from "nsh/test";
+import { beforeEach, expect, test } from "nsh/test";
 import { moment } from "../src/data";
-import { dir, fresh, now, offline, save } from "./testing";
+import { dir, fresh, now, offline, save, openApp } from "./testing";
 import { Reminders } from "clashmate-core";
 
-const start = (modules = {}) => open("../App.tsx", { platform: "android", network: offline, clock: { time: Date.now() }, modules });
+const start = (modules = {}) => openApp({ platform: "android", network: offline, clock: { time: Date.now() }, modules });
 
 beforeEach(() => fresh());
 
@@ -51,6 +51,16 @@ test("a timer that ends before the player's eyes turns green in its place, then 
   await app.clock!.runFor(2500);
   // The title of the ready ones, and the time of the row.
   expect([app.shows("Finished"), large(), app.count("text:Ready")]).toEqual([false, false, 2]);
+});
+
+test("a finished upgrade is ready on its own page too, and is not offered again", async () => {
+  await save({ timestamp: now() - 3600, buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3, timer: 1800 }] });
+  const app = await start();
+  await app.press("label:Upgrades page");
+  await app.waitFor("Ready");
+  expect(app.shows("label:Start timer for Cannon")).toBe(false);
+  await app.press("Cannon");
+  expect(app.shows("Start timer")).toBe(false);
 });
 
 test("with the permission, a timer's reminder is scheduled and taken back", async () => {
@@ -149,4 +159,24 @@ test("after the next to finish, the timers stand under the day they end", async 
   await app.press("Apply");
   expect(app.shows("In progress")).toBe(true);
   expect(app.shows("After that")).toBe(false);
+});
+
+test("the word about blocked notifications goes once Android allows them", async () => {
+  await save({ buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3, timer: 90000 }] });
+  let allowed = false;
+  const app = await start({
+    nsh: { "Notifications.requestPermission": () => (allowed ? "granted" : "denied") },
+    "nsh-alarms": { "Alarms.notificationsEnabled": () => allowed, "Alarms.sync": () => {} },
+  });
+  const blocked = "Notifications are off. Allow them in Android settings to get reminders.";
+  await app.press("label:Timers page");
+  await app.press("text:Cannon");
+  await app.press("text:Remind me when it’s done");
+  expect(app.shows(blocked)).toBe(true);
+  // As after a visit to Android's settings.
+  await app.setLifecycle("background");
+  allowed = true;
+  await app.setLifecycle("active");
+  expect(app.shows(blocked)).toBe(false);
+  expect(app.shows("text:Remind me when it’s done")).toBe(true);
 });

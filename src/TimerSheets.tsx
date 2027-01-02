@@ -98,7 +98,7 @@ function Reminder(props: { on: boolean; detail?: string; onChange: (on: boolean)
         checked={props.on}
         onChange={async (on) => refused.set(!(await props.onChange(on)))}
       />
-      <If when={refused() || (props.on && !allowed())}>
+      <If when={(refused() || props.on) && !allowed()}>
         <Blocked />
       </If>
       <If when={props.on && allowed() && !switches().timerFinished}>

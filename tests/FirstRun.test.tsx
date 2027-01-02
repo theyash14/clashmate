@@ -1,6 +1,6 @@
 // The first run, without game data: no test of this file may download it. The export is the Kotlin app's redacted fixture.
-import { beforeEach, expect, open, test } from "nsh/test";
-import { CATALOG, empty, offline } from "./testing";
+import { beforeEach, expect, test } from "nsh/test";
+import { CATALOG, empty, offline, openApp } from "./testing";
 import redacted from "../ext/clashmate-core/tests/fixtures/player_import_valid.json";
 
 const android = { platform: "android", colorScheme: "dark" } as const;
@@ -8,7 +8,7 @@ const android = { platform: "android", colorScheme: "dark" } as const;
 beforeEach(empty);
 
 test("says what is wrong with a paste, and saves nothing", async () => {
-  const app = await open("../App.tsx", { ...android, network: offline, clipboard: "{ not json" });
+  const app = await openApp({ ...android, network: offline, clipboard: "{ not json" });
   await app.waitFor("Game data couldn’t download. You can still import.");
   expect(app.shows("Overview")).toBe(false);
   await app.press("Get started");
@@ -29,7 +29,7 @@ test("says what is wrong with a paste, and saves nothing", async () => {
 });
 
 test("the steps lead back to the welcome", async () => {
-  const app = await open("../App.tsx", { ...android, network: offline });
+  const app = await openApp({ ...android, network: offline });
   await app.press("Get started");
   expect(app.shows("Open the game’s settings")).toBe(true);
   await app.press("label:Back");
@@ -37,7 +37,7 @@ test("the steps lead back to the welcome", async () => {
 });
 
 test("a paste that was cut off says so", async () => {
-  const app = await open("../App.tsx", { ...android, network: offline, clipboard: '{"tag":"#P0Y8","timestamp":17977462' });
+  const app = await openApp({ ...android, network: offline, clipboard: '{"tag":"#P0Y8","timestamp":17977462' });
   await app.press("Get started");
   await app.press("Paste from clipboard");
   await app.waitFor("The text ends too early, so part of it is missing.");
@@ -45,7 +45,7 @@ test("a paste that was cut off says so", async () => {
 });
 
 test("an empty clipboard is no error of the export", async () => {
-  const app = await open("../App.tsx", { ...android, network: offline });
+  const app = await openApp({ ...android, network: offline });
   await app.press("Get started");
   await app.press("Paste from clipboard");
   await app.waitFor("The clipboard has no text. Copy your player data in the game first.");
@@ -53,7 +53,7 @@ test("an empty clipboard is no error of the export", async () => {
 
 test("the first run retries the game data, imports without it and asks for reminders last", async () => {
   const text = JSON.stringify(redacted);
-  const app = await open("../App.tsx", { ...android, network: offline, clipboard: text });
+  const app = await openApp({ ...android, network: offline, clipboard: text });
   await app.waitFor("Retry");
   await app.press("Retry");
   await app.waitUntil(() => app.requests().filter((r) => r.url === CATALOG).length === 2);

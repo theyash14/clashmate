@@ -11,6 +11,8 @@ export const removed = (id: string) =>
 
 /** Starts a timer with the seconds that are left, and offers to take it back. */
 export function started(item: Upgrade, left: number, remind: boolean) {
-  const id = attempt("The timer could not be saved.", () => startTimer(item.id, left, remind));
-  if (id !== null) say({ text: `Timer started for ${item.name}`, action: { label: "Undo", run: () => removed(id) } });
+  const id = attempt("The timer could not be saved.", () => startTimer(item.id, left, remind) ?? "");
+  // Fresh data can have changed the upgrade while its time was set.
+  if (id === "") say({ text: `${item.name} can’t have a timer now` });
+  else if (id !== null) say({ text: `Timer started for ${item.name}`, action: { label: "Undo", run: () => removed(id) } });
 }

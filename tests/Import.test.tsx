@@ -1,7 +1,7 @@
 // The player's import and what the pages show of it. The network is always a stand-in and the exports are made up.
-import { beforeEach, expect, open, test } from "nsh/test";
+import { beforeEach, expect, test } from "nsh/test";
 import { Profiles, Reminders, Settings } from "clashmate-core";
-import { dir, fresh, now, offline, online, save } from "./testing";
+import { dir, fresh, now, offline, online, save, openApp } from "./testing";
 
 const android = { platform: "android", colorScheme: "dark" } as const;
 
@@ -15,7 +15,7 @@ beforeEach(() => fresh());
 
 test("counts the builders of an import with huts, and asks nothing", async () => {
   await save({ tag: "#P0Y8", buildings: [{ data: 1000001, lvl: 14 }, { data: 1000015, lvl: 1, cnt: 4 }] });
-  const app = await open("../App.tsx", { ...android, network: offline });
+  const app = await openApp({ ...android, network: offline });
   await app.waitFor("All 4 builders free");
   expect(app.shows("Set total")).toBe(false);
   // It is a line to read, not a button.
@@ -25,10 +25,10 @@ test("counts the builders of an import with huts, and asks nothing", async () =>
 
 test("a single builder is free or busy, not all of them", async () => {
   await save({ tag: "#P0Y8", buildings: [{ data: 1000001, lvl: 14 }, { data: 1000015, lvl: 1 }] });
-  const app = await open("../App.tsx", { ...android, network: offline });
+  const app = await openApp({ ...android, network: offline });
   await app.waitFor("Your builder is free");
   await save({ tag: "#P0Y8", timestamp: now() + 1, buildings: [{ data: 1000001, lvl: 14 }, { data: 1000015, lvl: 1 }, { data: 1000008, lvl: 3, timer: 7200 }] });
-  const again = await open("../App.tsx", { ...android, network: offline });
+  const again = await openApp({ ...android, network: offline });
   await again.waitFor("Your builder is busy");
 });
 
@@ -37,7 +37,7 @@ test("each tab of Upgrades says what its levels still cost, without what runs", 
     tag: "#P0Y8",
     buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3, timer: 7200 }, { data: 1000008, lvl: 2 }, { data: 1000010, lvl: 1, cnt: 20 }],
   });
-  const app = await open("../App.tsx", { ...android, network: offline });
+  const app = await openApp({ ...android, network: offline });
   await app.press("Upgrades");
   // Level 3 and 4 of the second cannon; the first one is on its way to 4.
   await app.waitFor("Still needed");
@@ -62,7 +62,7 @@ test("reviews, saves and shows an import with its hall, locks and timers", async
     units: [{ data: 4000000, lvl: 2 }],
     buildings2: [{ data: 1000034, lvl: 9 }, { data: 1000040, lvl: 1 }],
   });
-  const app = await open("../App.tsx", { ...android, network: offline, clipboard: text });
+  const app = await openApp({ ...android, network: offline, clipboard: text });
   await app.press("label:Settings");
   await app.press("Import player data");
   await app.press("Paste from clipboard");
@@ -140,7 +140,7 @@ test("the settings ask for what Android does not allow yet, and only for that", 
   let permission = "default";
   let [asked, settings, access] = [0, 0, 0];
   const start = async (notifications: boolean, exact: boolean) => {
-    const app = await open("../App.tsx", {
+    const app = await openApp({
       ...android,
       network: offline,
       modules: {
@@ -196,7 +196,7 @@ test("shows heroes as cards and equipment with its ores, for each village", asyn
     buildings2: [{ data: 1000034, lvl: 9 }],
     heroes2: [{ data: 28000003, lvl: 1 }],
   });
-  const app = await open("../App.tsx", { ...android, network: offline, clipboard: text });
+  const app = await openApp({ ...android, network: offline, clipboard: text });
   await app.press("label:Settings");
   await app.press("Import player data");
   await app.press("Paste from clipboard");
@@ -246,7 +246,7 @@ test("an import says what finished since the last one, and what it adds up to", 
   await save(village(1, 1, 7200));
   const steps = [village(3, 2, 3600), village(3, 2, 1800)].map((v) => JSON.stringify(v));
   const importing = async (text: string) => {
-    const app = await open("../App.tsx", { ...android, network: offline, clipboard: text });
+    const app = await openApp({ ...android, network: offline, clipboard: text });
     await app.press("label:Settings");
     await app.press("Import player data");
     await app.press("Paste from clipboard");
@@ -284,7 +284,7 @@ test("shows timers with their sheet, and starts one with the time left", async (
     buildings2: [{ data: 1000034, lvl: 9 }],
     heroes2: [{ data: 28000003, lvl: 1, timer: 7200 }],
   });
-  const app = await open("../App.tsx", { ...android, network: offline, clipboard: text });
+  const app = await openApp({ ...android, network: offline, clipboard: text });
   await app.press("label:Settings");
   await app.press("Import player data");
   await app.press("Paste from clipboard");
@@ -334,7 +334,7 @@ test("profiles are listed, switched and deleted after a question", async () => {
     buildings: [{ data: 1000001, lvl: 13 }],
     heroes: [{ data: 28000000, lvl: 2, timer: 20000 }],
   });
-  const app = await open("../App.tsx", {
+  const app = await openApp({
     ...android,
     network: offline,
     clipboard: text,
@@ -399,7 +399,7 @@ test("History lists imports and finished upgrades, compares, and deletes an olde
   });
   await save(copy(older, 1, 3600));
   await save(copy(newer, 2));
-  const app = await open("../App.tsx", { ...android, network: offline });
+  const app = await openApp({ ...android, network: offline });
   await app.waitFor("Vega");
   await app.press("label:History");
   await app.waitFor("Barbarian King");
@@ -449,7 +449,7 @@ test("History shows the levels gained since the first import, and a finger on th
     heroes: [{ data: 28000000, lvl: king }],
   });
   await save(copy(40, 13, 1));
-  const app = await open("../App.tsx", { ...android, network: offline });
+  const app = await openApp({ ...android, network: offline });
   await app.waitFor("Vega");
   await app.press("label:History");
   await app.waitFor("levels so far. Your next import starts the line.");
@@ -483,7 +483,7 @@ test("History shows the levels gained since the first import, and a finger on th
 
 test("settings keep the appearance, retry the game data and show every license", async () => {
   await save(OTHER);
-  const app = await open("../App.tsx", { ...android, network: offline });
+  const app = await openApp({ ...android, network: offline });
   await app.press("label:Settings");
   await app.waitFor("Appearance");
   const chosen = (label: string) => app.accessibility(`label:${label}`)?.checked;
@@ -493,7 +493,7 @@ test("settings keep the appearance, retry the game data and show every license",
   expect(chosen("System")).toBe("false");
   expect(Settings.theme(dir)).toBe("light");
   // It is still chosen the next time the app opens.
-  const again = await open("../App.tsx", { ...android, network: online, modules: notified });
+  const again = await openApp({ ...android, network: online, modules: notified });
   await again.press("label:Settings");
   expect(again.accessibility("label:Light")?.checked).toBe("true");
   await again.press("System");
@@ -521,14 +521,14 @@ test("settings keep the appearance, retry the game data and show every license",
 
 test("a category at the most its hall allows says so", async () => {
   await save({ buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 4 }], heroes: [{ data: 28000000, lvl: 2 }] });
-  const app = await open("../App.tsx", { ...android, network: offline });
+  const app = await openApp({ ...android, network: offline });
   await app.waitFor("label:Defenses progress, 100%, 4 of 4 levels. Max");
   expect(app.count("text:Max")).toBe(1);
 });
 
 test("troops are the army's part of the progress, with the levels that are left", async () => {
   await save({ buildings: [{ data: 1000001, lvl: 14 }], units: [{ data: 4000000, lvl: 1 }] });
-  const app = await open("../App.tsx", { ...android, network: offline });
+  const app = await openApp({ ...android, network: offline });
   await app.waitFor("label:Army progress, 33%, 1 of 3 levels. 2 levels left");
   const row = "label:Army progress, 33%, 1 of 3 levels. 2 levels left";
   await app.press(row);
@@ -539,7 +539,7 @@ test("troops are the army's part of the progress, with the levels that are left"
 
 test("a part of the progress with only locked upgrades says what they need", async () => {
   await save({ buildings: [{ data: 1000001, lvl: 14 }, { data: 1000007, lvl: 1 }], units: [{ data: 4000000, lvl: 1 }] });
-  const app = await open("../App.tsx", { ...android, network: offline });
+  const app = await openApp({ ...android, network: offline });
   await app.press("label:Army progress, 33%, 1 of 3 levels. 2 levels left");
   await app.waitFor("Needs Laboratory level 2");
 });
@@ -550,7 +550,7 @@ test("a part of the progress shows what it still needs and its shortest upgrades
     buildings2: [{ data: 1000034, lvl: 9 }, { data: 1000040, lvl: 1 }],
     units: [{ data: 4000000, lvl: 1 }],
   });
-  const app = await open("../App.tsx", { ...android, network: offline });
+  const app = await openApp({ ...android, network: offline });
   const defenses = "label:Defenses progress, 62%, 5 of 8 levels. ≈ 1 builder day";
   await app.waitFor(defenses);
   expect([app.shows("All"), app.shows("Still needed")]).toEqual([true, false]);
@@ -591,7 +591,7 @@ test("a part of the progress shows what it still needs and its shortest upgrades
 
 test("a part of the progress opens above the bar, and closing it leaves the page at its end", async () => {
   await save({ buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 2 }, ...[1, 2, 3].map((n) => ({ data: 1000008, lvl: 2, timer: n * 90000 }))] });
-  const app = await open("../App.tsx", { ...android, width: 390, height: 640, safeArea: { bottom: 24 }, network: offline });
+  const app = await openApp({ ...android, width: 390, height: 640, safeArea: { bottom: 24 }, network: offline });
   const row = "label:/^Defenses progress/";
   await app.waitFor(row);
   const bar = () => app.layout("label:Overview page")!.y;
@@ -616,7 +616,7 @@ test("Delete all data asks first, leaves the settings and starts over", async ()
   await save({ tag: "#P0YL", buildings: [{ data: 1000001, lvl: 13 }] });
   const synced: string[] = [];
   const text = JSON.stringify({ tag: "#P0Y9", name: "Lyra", timestamp: now() - 60, buildings: [{ data: 1000001, lvl: 13 }] });
-  const app = await open("../App.tsx", {
+  const app = await openApp({
     ...android,
     network: offline,
     clipboard: text,
@@ -665,7 +665,7 @@ test("Delete all data asks first, leaves the settings and starts over", async ()
 
 test("Upgrades says how old the import is only once it is a week old", async () => {
   const upgrades = async () => {
-    const app = await open("../App.tsx", { ...android, network: offline });
+    const app = await openApp({ ...android, network: offline });
     await app.press("label:Upgrades page");
     await app.waitFor("text:Cannon");
     return app;

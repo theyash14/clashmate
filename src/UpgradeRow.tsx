@@ -27,6 +27,9 @@ export function itemIcon(item: Upgrade): string | null {
   return item.name.startsWith("Lab") ? flask : sparkles;
 }
 
+/** It has a timer: it runs, or is over while the import still has the old level. */
+const timed = (item: Upgrade) => item.state === "running" || item.state === "ready";
+
 /**
  * One upgrade. The list makes a row once and reuses it, so everything reads `item()` in a binding.
  *
@@ -35,7 +38,7 @@ export function itemIcon(item: Upgrade): string | null {
  * row, of which there are a few, has views of its own.
  */
 export function UpgradeRow(props: { item: Upgrade; now: number; onOpen: () => void; onStart: () => void }) {
-  const running = computed(() => props.item.state === "running");
+  const running = computed(() => timed(props.item));
   const title = computed(() => {
     const { section, level, name, copies } = props.item;
     if (section === "walls") return `Level ${level}`;
@@ -139,7 +142,7 @@ export function Levels(props: { item: Upgrade }) {
 
 /** What the next level costs, after its resource's artwork. */
 function Price(props: { item: Upgrade }) {
-  const shown = computed(() => props.item.reason === null && props.item.state !== "running" && props.item.state !== "helper");
+  const shown = computed(() => props.item.reason === null && !timed(props.item) && props.item.state !== "helper");
   const art = createArtwork(() => (shown() && props.item.resourceArt ? artUrl(props.item.resourceArt) : null));
   const text = computed(() => {
     const { cost, resource, copies } = props.item;

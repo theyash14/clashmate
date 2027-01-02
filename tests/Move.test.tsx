@@ -1,11 +1,11 @@
 // The first start after updating from the Kotlin app. The files it moves are tested in Rust (legacy/tests.rs).
-import { beforeEach, expect, open, test } from "nsh/test";
-import { fresh, online, save } from "./testing";
+import { beforeEach, expect, test } from "nsh/test";
+import { fresh, online, save, openApp } from "./testing";
 
 beforeEach(() => fresh());
 
 const start = (run: () => void) =>
-  open("../App.tsx", { platform: "android", network: online, modules: { "clashmate-core": { "Move.needed": "yes", "Move.run": run } } });
+  openApp({ platform: "android", network: online, modules: { "clashmate-core": { "Move.needed": "yes", "Move.run": run } } });
 
 test("moves the old data, then shows it", async () => {
   await save({ name: "Vega", buildings: [{ data: 1000001, lvl: 14 }] });

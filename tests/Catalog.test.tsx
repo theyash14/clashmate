@@ -1,7 +1,7 @@
 // Downloading the game data, always from a stand-in of the backend.
-import { beforeEach, expect, open, test } from "nsh/test";
+import { beforeEach, expect, test } from "nsh/test";
 import { artUrl, figureUrl } from "../src/data";
-import { CATALOG, empty, fresh, online, save } from "./testing";
+import { CATALOG, empty, fresh, online, save, openApp } from "./testing";
 import catalog from "../ext/clashmate-core/tests/fixtures/catalog.json";
 
 const android = { platform: "android", colorScheme: "dark" } as const;
@@ -14,7 +14,7 @@ beforeEach(empty);
 test("downloads the game data once", async () => {
   await save(village);
   const asked: (string | null)[] = [];
-  const app = await open("../App.tsx", {
+  const app = await openApp({
     ...android,
     network: {
       [CATALOG]: (request) => {
@@ -37,7 +37,7 @@ test("downloads the game data once", async () => {
 test("asks again after a day with the ETag, and keeps the game data", async () => {
   await fresh();
   await save(village);
-  const app = await open("../App.tsx", {
+  const app = await openApp({
     ...android,
     clock: { time: Date.now() + 2 * 86_400_000 },
     network: { [CATALOG]: { status: 304 } },
@@ -53,7 +53,7 @@ test("a failed game data download offers Retry in the settings", async () => {
   await fresh();
   await save(village);
   let up = false;
-  const app = await open("../App.tsx", {
+  const app = await openApp({
     ...android,
     // More than a day after the last check, so that it asks.
     clock: { time: Date.now() + 4 * 86_400_000 },
@@ -70,7 +70,7 @@ test("a failed game data download offers Retry in the settings", async () => {
 async function settings(answer: () => object) {
   await fresh();
   await save({ buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3 }] });
-  const app = await open("../App.tsx", { ...android, network: { [CATALOG]: answer } });
+  const app = await openApp({ ...android, network: { [CATALOG]: answer } });
   const asked = () => app.requests().filter((r) => r.url === CATALOG).map((r) => new Headers(r.headers).get("if-none-match"));
   await app.press("label:Settings");
   await app.waitFor("Updated daily");

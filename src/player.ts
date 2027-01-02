@@ -1,6 +1,6 @@
-import { effect, lifecycle, signal } from "nsh";
+import { effect, lifecycle, signal, untracked } from "nsh";
 import { Official } from "clashmate-core";
-import { changed, dataDir, village } from "./data";
+import { changed, dataDir, profiles, village } from "./data";
 
 const URL = "https://clashmate.theyash.xyz/v1/players/";
 /** How long a try counts when the app comes back; the backend keeps its answers for a while too. */
@@ -92,6 +92,9 @@ export function keepOfficial() {
   const tried = new Map<string, { exportedAt: number; at: number }>();
   effect(() => {
     const shown = village();
+    // A deleted profile lost its official data too: imported again, it needs them at once.
+    const kept = new Set(untracked(profiles).map((p) => p.tag));
+    for (const tag of [...tried.keys()]) if (!kept.has(tag)) tried.delete(tag);
     if (lifecycle() !== "active" || !shown) return;
     const last = tried.get(shown.tag);
     const now = Date.now();

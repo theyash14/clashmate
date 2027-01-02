@@ -1,6 +1,7 @@
-import { computed, signal } from "nsh";
+import { computed, linkedSignal, signal } from "nsh";
 import { createTimerClock } from "./clock";
 import { overview, type Upgrade } from "./data";
+import { spot } from "./place";
 import { removed, started } from "./timers";
 import { smoothly } from "./ui/motion";
 import { UpgradeSheet } from "./UpgradeSheet";
@@ -11,7 +12,8 @@ export function createSheet(rows: () => Upgrade[], page: { builderBase: () => bo
   // A row that got or lost a timer has another ID: the sheet keeps the last one while it closes.
   let last: Upgrade | null = null;
   const selected = computed(() => (last = rows().find((u) => u.id === selectedId()) ?? last));
-  const shown = signal(false);
+  /** Closed again on another page or profile. */
+  const shown = linkedSignal(() => (spot(), false));
   const starting = signal(false);
   const builders = computed(() => (starting() ? (overview(page.builderBase())?.builders ?? null) : null));
 
@@ -33,7 +35,8 @@ export function createSheet(rows: () => Upgrade[], page: { builderBase: () => bo
         open={shown()}
         item={selected()}
         now={now()}
-        starting={starting()}
+        // Not once fresh data says that it can't have a timer. While the sheet closes it stays as it is.
+        starting={starting() && (!shown() || selected()?.canStart !== false)}
         builders={builders()}
         onClose={() => shown.set(false)}
         onStarting={() => smoothly(() => starting.set(true), false)}

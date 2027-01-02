@@ -9,7 +9,7 @@
   <a href="https://github.com/theyash14/clashmate/releases"><img alt="The last release and all downloads" src="https://shieldcn.dev/group/github/release/theyash14/clashmate+github/dt/theyash14/clashmate.svg?variant=branded&amp;size=sm"></a>
   <picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Android-8_or_newer.svg?variant=outline&amp;size=sm&amp;logo=android&amp;mode=dark"><img alt="Android 8 or newer" src="https://shieldcn.dev/badge/Android-8_or_newer.svg?variant=outline&amp;size=sm&amp;logo=android&amp;mode=light"></picture>
   <br>
-  <a href="https://nsh.dev"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Native_Shell-0.11.svg?variant=outline&amp;size=sm&amp;logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI%2BPHBhdGggZD0iTTQuMyA1NS43VjI5LjJhMjcuNyAyNy43IDAgMCAxIDU1LjQgMFY1NS43YTYuMyA2LjMgMCAwIDEtMTIuNiAwVjI5LjJhMTUuMSAxNS4xIDAgMCAwLTMwLjIgMFY1NS43YTYuMyA2LjMgMCAwIDEtMTIuNiAwWk0yNSA0MC42YTcgNyAwIDEgMCAxNCAwYTcgNyAwIDEgMC0xNCAwWiIvPjwvc3ZnPg%3D%3D&amp;mode=dark"><img alt="Native Shell 0.11" src="https://shieldcn.dev/badge/Native_Shell-0.11.svg?variant=outline&amp;size=sm&amp;logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI%2BPHBhdGggZD0iTTQuMyA1NS43VjI5LjJhMjcuNyAyNy43IDAgMCAxIDU1LjQgMFY1NS43YTYuMyA2LjMgMCAwIDEtMTIuNiAwVjI5LjJhMTUuMSAxNS4xIDAgMCAwLTMwLjIgMFY1NS43YTYuMyA2LjMgMCAwIDEtMTIuNiAwWk0yNSA0MC42YTcgNyAwIDEgMCAxNCAwYTcgNyAwIDEgMC0xNCAwWiIvPjwvc3ZnPg%3D%3D&amp;mode=light"></picture></a>
+  <a href="https://nsh.dev"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Native_Shell-0.12.svg?variant=outline&amp;size=sm&amp;logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI%2BPHBhdGggZD0iTTQuMyA1NS43VjI5LjJhMjcuNyAyNy43IDAgMCAxIDU1LjQgMFY1NS43YTYuMyA2LjMgMCAwIDEtMTIuNiAwVjI5LjJhMTUuMSAxNS4xIDAgMCAwLTMwLjIgMFY1NS43YTYuMyA2LjMgMCAwIDEtMTIuNiAwWk0yNSA0MC42YTcgNyAwIDEgMCAxNCAwYTcgNyAwIDEgMC0xNCAwWiIvPjwvc3ZnPg%3D%3D&amp;mode=dark"><img alt="Native Shell 0.12" src="https://shieldcn.dev/badge/Native_Shell-0.12.svg?variant=outline&amp;size=sm&amp;logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI%2BPHBhdGggZD0iTTQuMyA1NS43VjI5LjJhMjcuNyAyNy43IDAgMCAxIDU1LjQgMFY1NS43YTYuMyA2LjMgMCAwIDEtMTIuNiAwVjI5LjJhMTUuMSAxNS4xIDAgMCAwLTMwLjIgMFY1NS43YTYuMyA2LjMgMCAwIDEtMTIuNiAwWk0yNSA0MC42YTcgNyAwIDEgMCAxNCAwYTcgNyAwIDEgMC0xNCAwWiIvPjwvc3ZnPg%3D%3D&amp;mode=light"></picture></a>
   <a href="https://github.com/theyash14/clashmate/actions/workflows/ci.yml"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/github/ci/theyash14/clashmate.svg?workflow=ci.yml&amp;branch=main&amp;variant=outline&amp;size=sm&amp;mode=dark"><img alt="Whether CI passes" src="https://shieldcn.dev/github/ci/theyash14/clashmate.svg?workflow=ci.yml&amp;branch=main&amp;variant=outline&amp;size=sm&amp;mode=light"></picture></a>
   <img alt="TypeScript" src="https://shieldcn.dev/badge/TypeScript.svg?variant=branded&amp;size=sm&amp;logo=typescript">
   <img alt="Rust" src="https://shieldcn.dev/badge/Rust.svg?variant=branded&amp;size=sm&amp;logo=rust">
@@ -50,7 +50,7 @@ tells you when there is a new version and installs it once you agree.
 
 The screens are written in TSX, the data and rules in Rust, both with [Native Shell](https://nsh.dev) (NSH). You need:
 
-- NSH 0.11.x (`nsh -V`) and Rust with `rustup target add aarch64-linux-android`
+- NSH 0.12.x (`nsh -V`) and Rust with `rustup target add aarch64-linux-android`
 - The Android SDK with an NDK, build tools, platform tools and `sdkmanager "platforms;android-35" "platforms;android-36"`
 - A JDK; the one in Android Studio works
 - Python 3.11 or newer, only for `tools/licenses.py`
@@ -118,7 +118,8 @@ version has to share its source under the same license.
 
 The license does not cover:
 
-- the name ClashMate and its logo: give your own version another name and icon
+- the name ClashMate and its logo: give your own version another name and icon. The logo's lettering is drawn after the font
+  [Wendy One](https://fonts.google.com/specimen/Wendy+One) by Alejandro Inler, which is under the SIL Open Font License
 - the game's art, names and data, which belong to Supercell; they show in the screenshots here, and the app downloads its pictures,
   apart from the two in `assets/art`
 - the [Geist](assets/fonts/GEIST-OFL.txt) font, under the SIL Open Font License, and other people's code, whose files name its license

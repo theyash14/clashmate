@@ -1,8 +1,8 @@
 // The app's own updates, always from a stand-in of NSH's updater: a test never asks GitHub.
 import { Settings } from "clashmate-core";
-import { beforeEach, expect, open, test } from "nsh/test";
+import { beforeEach, expect, test } from "nsh/test";
 import manifest from "../nsh.json";
-import { dir, fresh, online, save } from "./testing";
+import { dir, fresh, online, save, openApp } from "./testing";
 
 const NOTES = "One sentence.\n\n**New**\n- A `first` thing\n- A **second** thing\n";
 const OFFER = "label:Update, ClashMate 9.0.0";
@@ -12,7 +12,7 @@ type Fakes = { check?: () => unknown; download?: () => unknown; install?: () => 
 /** The Overview of the real app; `asked` has the calls of the updater. */
 async function start({ check = () => ({ version: "9.0.0", notes: NOTES, url: "https://example.com", canInstall: true, shell: false }), download, install, id, width = 412, clock }: Fakes = {}) {
   const asked: string[] = [];
-  const app = await open("../App.tsx", {
+  const app = await openApp({
     platform: "android",
     colorScheme: "dark",
     width,

@@ -22,9 +22,10 @@ builds everything again and takes much longer than other changes.
 - **What a screen shows and does:** in `tests/`, by what the player sees. Press by label and wait for the result.
 - **Layout and accessibility:** `tests/Layout.test.tsx` checks widths, targets of at least 48dp, and names for everything.
 
-`tests/testing.ts` has what screen tests share, and `tests/DrawIn.tsx` is a tiny app around the ring's animation. The tests of a file share one database in memory, so each begins with
-`fresh()` or `empty()` and saves what it needs with `save()`; then any of them runs alone. Give network answers with
-`online` or `offline`; a test must never reach a server.
+`tests/testing.ts` has what screen tests share, and `tests/DrawIn.tsx` is a tiny app around the ring's animation.
+Each test file has its own SQLite database. Start each test with `fresh()` or `empty()`, save what it needs with
+`save()`, and use `openApp()` so the headless app opens that database. Use `online` or `offline` to keep network
+requests within the test.
 
 ## Data for tests
 
