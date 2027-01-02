@@ -1,4 +1,4 @@
-import { batch, cleanup, computed, createAnimatedValue, effect, Image, reduceMotion, safeArea, Scroll, signal, Text, View, type ScrollRef, type ViewRef } from "nsh";
+import { batch, cleanup, computed, createAnimatedValue, effect, Image, linkedSignal, reduceMotion, safeArea, Scroll, signal, Text, View, type ScrollRef, type ViewRef } from "nsh";
 import { ChevronDown, ClipboardPaste, History, Info, Settings as SettingsIcon } from "nsh-icon-lucide";
 import { BuilderStrip, Outdated } from "./BuilderStrip";
 import { catalogPhase, syncCatalog } from "./catalog";
@@ -103,13 +103,16 @@ export function OverviewScreen(props: {
   });
 
   const pull = createAnimatedValue(0);
-  /** Only a pull shows its mark: the refresh when the app opens stays quiet. */
-  const pulled = signal(false);
+  const player = computed(() => village()?.tag);
+  /** Only a pull shows its mark: the refresh when the app opens stays quiet. It goes with its profile. */
+  const pulled = linkedSignal(() => (player(), false));
   const refresh = () => {
     const tag = village()?.tag;
     if (!tag) return;
     pulled.set(true);
-    void refreshOfficial(tag).then(() => pulled.set(false));
+    void refreshOfficial(tag).then(() => {
+      if (village()?.tag === tag) pulled.set(false);
+    });
   };
 
   const { now } = createTimerClock(() => data()?.timers ?? []);
