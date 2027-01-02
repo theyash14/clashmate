@@ -12,6 +12,12 @@ use crate::{
 /// They last an hour and add up; what says more than a week is no time left.
 const LONGEST: i64 = 7 * 86_400;
 
+/// When the Clock Tower can be used again: the export gives the seconds until then, or none while it can be.
+pub fn clock_ready(boosts: Option<&Value>, payload_ms: i64) -> Option<i64> {
+    let left = boosts?.get("clocktower_cooldown")?.as_i64().filter(|s| (1..=LONGEST).contains(s))?;
+    Some(payload_ms + left * 1000)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {

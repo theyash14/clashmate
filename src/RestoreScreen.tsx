@@ -77,10 +77,9 @@ export function RestoreScreen(props: { first?: boolean; onBack: () => void; onDo
                 <View style={{ paddingHorizontal: 16, borderRadius: radius.xl, backgroundColor: colors().surface1, overflow: "hidden" }}>
                   <Each of={read().profiles} key={(p) => p.tag}>{(p, i) => <ProfileRow profile={p()} line={i() > 0} />}</Each>
                 </View>
-                <Note
-                  icon={Info}
-                  text={adds() ? "Nothing that is already in the app is changed or removed." : "Everything in this backup is already in the app."}
-                />
+                <If when={!adds()}>
+                  <Note icon={Info} text="Everything in this backup is already in the app." />
+                </If>
               </>
             )}
           </If>

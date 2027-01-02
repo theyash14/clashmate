@@ -61,7 +61,7 @@ export function HistoryScreen(props: { onBack: () => void; onImport: () => void 
     <SubPage title="History" most={640} onBack={props.onBack}>
       <If when={failed()}>
         <View style={{ paddingHorizontal: gutter(640), paddingVertical: 8 }}>
-          <Note icon={Info} text="Your history couldn’t be read. Nothing was changed." />
+          <Note icon={Info} text="Your history couldn’t be read." />
         </View>
       </If>
       <If when={entries()?.length === 0} else={
@@ -255,9 +255,6 @@ function Empty(props: { onImport: () => void }) {
         <Icon icon={History} size={40} tone="medium" />
       </View>
       <Text role="header" style={[type.headlineSmall, { color: colors().textHigh }]}>No history yet</Text>
-      <Text style={[type.bodyMedium, { color: colors().textMedium, textAlign: "center" }]}>
-        Finished upgrades and imports show up here.
-      </Text>
       <Action icon={ClipboardPaste} label="Import player data" primary onPress={props.onImport} />
     </View>
   );
@@ -303,7 +300,7 @@ function ImportOptions(props: {
                   />
                 }
               >
-                <Note icon={Info} text="This is your current import, so it can’t be deleted." />
+                <Note icon={Info} text="Your current import can’t be deleted." />
               </If>
             </View>
           )}
@@ -351,10 +348,7 @@ function ComparisonPanel(props: { comparison: Comparison | null; onClose: () => 
           </Each>
         </View>
         <View style={{ height: 1, backgroundColor: colors().outline }} />
-        <Text role="header" style={[type.titleMedium, { color: colors().textHigh }]}>{`Changes · ${shown()?.changes.length ?? 0}`}</Text>
-        <If when={shown()?.changes.length === 0}>
-          <Text style={[type.bodyMedium, { color: colors().textLow }]}>No changes.</Text>
-        </If>
+        <Text role="header" style={[type.titleMedium, { color: colors().textHigh }]}>{shown()?.changes.length ? `Changes · ${shown()?.changes.length}` : "No changes"}</Text>
         <Each of={shown()?.changes ?? []} key={(_, i) => i}>
           {(c) => (
             <View>

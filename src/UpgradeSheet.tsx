@@ -124,11 +124,10 @@ function Details(props: { item: Upgrade; onStart: () => void }) {
         {(reason) => <Note icon={Lock} text={reason()} />}
       </If>
       <If when={props.item.exportedLevel !== null}>
-        <Note icon={Info} text={`Official level. Your last import says ${props.item.exportedLevel}.`} />
+        <Note icon={Info} text={`Level ${props.item.exportedLevel} in your last import`} />
       </If>
       <If when={props.item.note}>{(note) => <Note icon={Info} text={note()} />}</If>
       <If when={props.item.canStart}>
-        <Note icon={Info} text="This doesn’t start the upgrade in the game." />
         <Action icon={Timer} label="Start timer" primary onPress={props.onStart} />
       </If>
       {/* A single one is the upgrade above. */}

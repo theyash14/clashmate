@@ -1,5 +1,5 @@
 import { computed, signal } from "nsh";
-import { GoldPass, History, Licenses, Overview as Overviews, PlayerData, Profiles, Reminders, Settings, Upgrades } from "clashmate-core";
+import { Events, GoldPass, History, Licenses, Overview as Overviews, PlayerData, Profiles, Reminders, Settings, Upgrades } from "clashmate-core";
 import process from "process";
 import betaMinion from "../assets/art/beta_minion.webp";
 import blacksmith11 from "../assets/art/blacksmith_11.webp";
@@ -277,6 +277,8 @@ export interface Overview {
   /** The finished ones first, then the soonest. */
   timers: Timer[];
   potions: Potion[];
+  /** When the Clock Tower can be used again, in Unix seconds; `null` in the Home Village and when the import doesn’t say. */
+  clockTower: { readyAt: number; art: string | null } | null;
   /** Of all categories together. */
   percent: number | null;
   categories: {
@@ -329,10 +331,10 @@ export const village = computed(() => {
   return parse<Village | null>(PlayerData.village(dataDir));
 });
 
-/** The boosts of the Gold Pass of the player shown: percent off, 0 without one, when the season ends, and whether to ask for those of a new season. */
+/** The boosts of the Gold Pass of the player shown: percent off, 0 without one, when the season ends, whether to ask for those of a new season, and those that the last two imports point to while none is set. */
 export const goldPass = computed(() => {
   version();
-  return parse<{ builder: number; research: number; until: number; ask: boolean }>(GoldPass.get(dataDir));
+  return parse<{ builder: number; research: number; until: number; ask: boolean; guess: { builder: number; research: number } | null }>(GoldPass.get(dataDir));
 });
 export const setGoldPass = (builder: number, research: number) => check(GoldPass.set(dataDir, builder, research));
 /** Not before the next season again. */
@@ -342,6 +344,20 @@ export function seasonEnded(before: number, now: number): boolean {
   const { until } = goldPass();
   return until > before && until <= now;
 }
+
+/** Something that the game repeats; in Unix seconds. */
+export interface GameEvent {
+  id: "raidWeekend" | "clanGames" | "warLeague" | "season";
+  startsAt: number;
+  endsAt: number;
+  remind: boolean;
+}
+
+/** What runs, then what comes. */
+export const events = computed(() => {
+  version();
+  return parse<GameEvent[]>(Events.list(dataDir));
+});
 
 /** The first added on top. */
 export const profiles = computed(() => {

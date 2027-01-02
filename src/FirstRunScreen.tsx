@@ -30,7 +30,7 @@ export function FirstRunScreen(props: { top: boolean; onPaste: () => void; onRes
           of={[
             ["Open the game’s settings", "In Clash of Clans, go to Settings › More Settings."],
             ["Copy your player data", "Tap Data Export, then tap Copy."],
-            ["Paste it here", "You see what is in it before it is saved."],
+            ["Paste it here", ""],
           ]}
         />
         <Note icon={ShieldCheck} text="Your data stays on this device. Only your player tag is sent, to fetch official stats." />
@@ -97,7 +97,7 @@ export function RemindersStep(props: { onDone: () => void }) {
     asking.set(true);
     try {
       // They can be off from before all data was deleted.
-      if (await setSwitch("timer_finished", true)) await setSwitch("builder_free", true);
+      if (await setSwitch("timer_finished", true)) for (const key of ["builder_free", "lab_free", "clock_tower"] as const) await setSwitch(key, true);
     } finally {
       props.onDone();
     }
@@ -114,7 +114,7 @@ export function RemindersStep(props: { onDone: () => void }) {
     >
       <If when={low() ? null : next()}>{(timer) => <Next timer={timer()} now={now} />}</If>
       <View>
-        <Reason icon={Timer} title="An upgrade is finished" detail="For timers with a reminder turned on" />
+        <Reason icon={Timer} title="An upgrade is finished" />
         <Reason icon={Hammer} title="A builder is free" divided />
       </View>
     </Step>
@@ -150,11 +150,11 @@ function Steps(props: { of: [title: string, detail: string][] }) {
     <View style={{ gap: 28 }}>
       <Each of={props.of} key={(step) => step[0]}>
         {(step, i) => (
-          <View accessible accessibilityLabel={`${i() + 1}. ${step()[0]}. ${step()[1]}`} style={{ flexDirection: "row", gap: 16 }}>
+          <View accessible accessibilityLabel={[`${i() + 1}`, ...step()].filter(Boolean).join(". ")} style={{ flexDirection: "row", gap: 16 }}>
             <Text maxFontSizeMultiplier={1.4} style={[type.displaySmallLight, { width: 36, color: colors().textHigh }]}>{`${i() + 1}`}</Text>
             <View style={{ flex: 1, gap: 2, paddingTop: 6 }}>
               <Text style={[type.titleMedium, { color: colors().textHigh }]}>{step()[0]}</Text>
-              <Text style={[type.bodyMedium, { color: colors().textMedium }]}>{step()[1]}</Text>
+              <If when={step()[1]}>{(detail) => <Text style={[type.bodyMedium, { color: colors().textMedium }]}>{detail()}</Text>}</If>
             </View>
           </View>
         )}

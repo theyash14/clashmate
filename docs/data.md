@@ -8,7 +8,8 @@ an hour.
 
 - **Refused:** no JSON object, a missing or wrong tag, a missing or impossible time, a known section of the wrong shape,
   or nothing of a player in it.
-- **Saved with a notice:** unknown fields and IDs, single broken records, an unlikely time, doubled records.
+- **Saved with a notice:** single broken records, timers that can’t be worked out, an unlikely time.
+- **Saved without one:** unknown fields and IDs, doubled records. A player can do nothing about them.
 
 The Home Village's builders are counted from it (`listed_builders` in `overview.rs`): one for each Builder's Hut, and
 B.O.B once B.O.B Control in the Builder Base has level 5, its last, or his own hut is there. Only when an export lists no
@@ -51,6 +52,32 @@ only the true end; the potions are kept with the import, to show them and to dra
 - A timer started in the app counts the potion too: the player enters the time that the game shows.
 - A potion taken after the import is not known before the next one.
 
+`clocktower_cooldown` says how many seconds are left until the Clock Tower can be used again; that is kept with the import too.
+Like the others, its meaning comes from other trackers.
+
+## Parts of a building
+
+Some timers are not for the next level of the building they stand at (`Part` in `import.rs`):
+
+- At the Town Hall, while its `weapon` is below level 5: the weapon.
+- Inside a record, at any depth, as the modules of a crafted defense: that part, without levels.
+- At a building that has the last level of the game data: a supercharge, without levels.
+
+They keep a builder busy and have a reminder, but the row of their building stays as it is. The rule for the weapon is from another open
+tracker; none of the three was compared with a real export yet.
+
+## Events
+
+`events.rs` works out when the game's regular events are, without a network. The dates are those of the community's calendars, in
+UTC; Supercell can move one.
+
+| Event | When |
+|---|---|
+| Raid Weekend | Friday 7:00 to Monday 7:00 |
+| Clan Games | the 22nd, 8:00, to the 28th, 8:00 |
+| Clan War League sign-up | the 1st, 8:00, to the 3rd, 8:00 |
+| Season end | the 1st, 8:00 |
+
 ## Gold Pass
 
 Neither the export nor the official data says which boosts a player has, so the player sets them (`GoldPassSheet.tsx`), for
@@ -65,6 +92,9 @@ month at 8:00 UTC. `boosts.rs` has the rules:
   begun before the end of the season with no more than its boosted time.
 - Once a season has ended that had boosts, the Overview asks for those of the new one, until they are set or the player says
   "Not this season" (`season_seen_ms` of the profile).
+- While none is set, `guess` compares the two newest imports: a long upgrade that began between them with 10, 15 or 20 % less
+  time than without a boost points to one, and the Overview asks. Nothing is asked after a potion, when more than a day or a new season
+  lies between them, or when helpers could be the reason. The app never sets a boost itself.
 - What all levels of a tab or a part of the ring still cost stays at the full price, as that takes longer than a season.
 
 ## Official data
@@ -127,8 +157,8 @@ ClashMate up to 0.6.0 was a Kotlin app with a Room database. At the first start 
 database (versions 7 to 10) with its settings and moves everything in one transaction, together with the mark that it was
 done. A crash leaves nothing or all of it. `MoveScreen.tsx` shows meanwhile, and offers to try again after an error.
 
-The old files stay on the phone, because going back depends on them. What the player deletes here is deleted there first
-(`forget` in `legacy.rs`); if that fails, nothing is deleted here either and the app says so. Nothing else in them is ever
-changed, and what is imported here is not written back.
+The old files stay until the next start of the app, which deletes them (`clean` in `legacy.rs`); a file that can't be deleted is
+tried again at each start. What the player deletes before that is deleted there first (`forget`); if that fails, nothing is
+deleted here either and the app says so.
 
 Someone can still update from an old version, so keep this code and its tests.

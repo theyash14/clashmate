@@ -47,13 +47,14 @@ in the background, push notifications, a planner, a paid version, iOS.
 - **Which value counts.** Buildings, traps, helpers and timers come from the export; trophies, clan, league and wins from
   the official data. Heroes, troops, spells, pets and equipment show the official level when it was fetched after the
   export and is not lower. Both are kept, and the detail sheet names the export's when it differs.
-- **Game data** gives names, costs, times, limits and pictures. Items it lacks are kept and counted, never dropped silently;
-  their numbers mean nothing to a player and are not shown.
+- **Game data** gives names, costs, times, limits and pictures. Items it lacks are saved and show once the game data has them;
+  the app doesn’t mention them, as a player can do nothing about it.
 - **Gold Pass** boosts are set by the player for each profile and end with the season. They lower the cost and time of the
   next upgrades; what all levels still cost stays at the full price. A new season asks for them
-  again, once. The rules are in [docs/data.md](docs/data.md).
+  again, once, and when two imports point to a boost that is not set, it asks; it never sets one itself. The rules are in [docs/data.md](docs/data.md).
+- **Events** of the game are worked out from fixed dates, without a network; each has a reminder of its own.
 - **Timers** end at the export's time plus their seconds, earlier while a potion, a magic snack or the Clock Tower runs. Only the end is stored, in UTC.
-- **Reminders** are opt-in, and there is at most one for each deadline. Permission is asked when a reminder is turned on.
+- **Reminders** are opt-in, and there is at most one for each deadline of a timer. Permission is asked when a reminder is turned on.
   They come at the exact time; there is no setting for that.
 - **The widget** shows the open profile's builders and timers, in free rows the shortest upgrades, and saves nothing. Its paste button leads to the same review as
   every import; the clipboard is read only with the button's one-use token, never for a link alone.
@@ -101,8 +102,7 @@ that keeps every row, and add a test that starts from the version before. Never 
 cannot get back otherwise also belongs in the backup (`backup.rs`); a file from an earlier version must stay readable.
 `allowBackup` stays `false`.
 
-The files of the Kotlin app stay on the phone after the update for now. `legacy.rs` moves them once and only ever
-deletes in them what the player deletes here. More: [docs/data.md](docs/data.md).
+The files of the Kotlin app are moved once and deleted at the next start of the app, never before (`legacy.rs`). More: [docs/data.md](docs/data.md).
 
 ## Commands
 
@@ -148,5 +148,4 @@ libraries for the workflows: after an upgrade or a change in dependencies, copy 
 - No tests run on a device automatically, and there are no reference pictures of the screens.
 - Tried on an emulator only: a tablet's screen, and TalkBack. Not tried: other launchers for the widget.
 - Game data is not updated in the background, only when the app is open.
-- Later: the Kotlin app's old files are still on the phone. A future version has to delete them first; only then can the
-  code that moves them go (`legacy.rs`, `MoveScreen.tsx`, `OldAlarms.java`).
+- The code that moves the Kotlin app's data (`legacy.rs`, `MoveScreen.tsx`, `OldAlarms.java`) has to stay as long as someone can still update from 0.6.

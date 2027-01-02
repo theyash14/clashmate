@@ -73,7 +73,7 @@ async function settings(answer: () => object) {
   const app = await openApp({ ...android, network: { [CATALOG]: answer } });
   const asked = () => app.requests().filter((r) => r.url === CATALOG).map((r) => new Headers(r.headers).get("if-none-match"));
   await app.press("label:Settings");
-  await app.waitFor("Updated daily");
+  await app.waitFor("Check now");
   expect(asked()).toEqual([]);
   return { app, asked };
 }

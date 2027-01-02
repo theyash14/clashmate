@@ -8,7 +8,7 @@ use serde::Serialize;
 use crate::{
     backup,
     boosts::{self, Boosts, season_end},
-    catalog, db, history,
+    catalog, db, events, history,
     import::{self, Fatal},
     legacy::{self, Forget},
     official,
@@ -259,9 +259,14 @@ impl Move {
         legacy::needed(&dir).map_or_else(|e| e, |yes| if yes { "yes".into() } else { String::new() })
     }
 
-    /// Moves it, all or nothing; rejects with what went wrong. The old files stay as they are.
+    /// Moves it, all or nothing; rejects with what went wrong. The old files stay until `clean`.
     pub async fn run(dir: String) -> Result<(), String> {
         off_thread(move || legacy::run(&dir, db::now_ms()).map(|_| ())).await
+    }
+
+    /// Deletes the old files once they were moved, for a start of the app after that one; "" on success, else the error.
+    pub fn clean(dir: String) -> String {
+        legacy::clean(&dir).err().unwrap_or_default()
     }
 
     /// `{profiles, imports, timers, snapshots}` that were moved, or `null`.
@@ -423,8 +428,9 @@ pub struct GoldPass;
 
 #[module]
 impl GoldPass {
-    /// `{builder, research, until, ask}`: percent, 0 without a boost, when the season ends, in Unix seconds, and whether
-    /// the player had boosts in the last season and may set them again.
+    /// `{builder, research, until, ask, guess}`: percent, 0 without a boost, when the season ends, in Unix seconds, and whether
+    /// the player had boosts in the last season and may set them again. `guess` has the boosts that the last two imports
+    /// point to, while none is set.
     pub fn get(dir: String) -> String {
         let now = db::now_ms();
         json(db::with(&dir, |o| {
@@ -433,8 +439,16 @@ impl GoldPass {
                 Some(tag) => (Boosts::of(&o.conn, tag)?.unwrap_or_default().now(now), boosts::ask(&o.conn, tag, now)?),
                 None => Default::default(),
             };
+            let guess = match &tag {
+                Some(tag) if set.builder + set.research == 0 => boosts::guess(&o.conn, tag, now)?,
+                _ => None,
+            };
             let until = season_end(now) / 1000;
-            Ok(serde_json::json!({ "builder": set.builder, "research": set.research, "until": until, "ask": ask }).to_string())
+            let shown = serde_json::json!({
+                "builder": set.builder, "research": set.research, "until": until, "ask": ask,
+                "guess": guess.map(|(builder, research)| serde_json::json!({ "builder": builder, "research": research })),
+            });
+            Ok(shown.to_string())
         }))
     }
 
@@ -484,14 +498,26 @@ impl Reminders {
         json(db::with(&dir, |o| reminders::place(&o.conn, timer)).map(|place| to_json(&place)))
     }
 
-    /// `{timerFinished, builderFree}`.
+    /// `{timerFinished, builderFree, labFree, clockTower}`.
     pub fn switches(dir: String) -> String {
         json(db::with(&dir, |o| reminders::switches(&o.conn)).map(|s| to_json(&s)))
     }
 
-    /// Turns one of them, "timer_finished" or "builder_free", on or off; "" on success, else the error.
+    /// Turns one of them, such as "timer_finished", or the reminder of an event, `key` in events.rs, on or off; "" on success, else the error.
     pub fn set_switch(dir: String, key: String, on: bool) -> String {
         db::with(&dir, |o| set(&o.conn, &key, &on.to_string())).err().unwrap_or_default()
+    }
+}
+
+/// The game's regular events.
+#[module]
+pub struct Events;
+
+#[module]
+impl Events {
+    /// `[{id, startsAt, endsAt, remind}]`, each kind once, in Unix seconds: what runs, then what comes.
+    pub fn list(dir: String) -> String {
+        json(db::with(&dir, |o| events::list(&o.conn, db::now_ms())).map(|e| to_json(&e)))
     }
 }
 

@@ -72,7 +72,7 @@ test("the paste button opens the review, and saves nothing by itself", async () 
   await app.waitFor("Import complete");
   // Again right after it: a new review, not the old end.
   await app.openWithUrl(PASTE);
-  await app.waitFor("You already imported this copy for #P0Y8.");
+  await app.waitFor("You already imported this.");
   await app.press("label:Back");
   await app.waitFor("Player stats");
 });

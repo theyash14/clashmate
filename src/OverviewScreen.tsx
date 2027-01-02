@@ -3,15 +3,15 @@ import { ChevronDown, ClipboardPaste, History, Info, Settings as SettingsIcon } 
 import { BuilderStrip, Outdated } from "./BuilderStrip";
 import { catalogPhase, syncCatalog } from "./catalog";
 import { createTimerClock } from "./clock";
-import { amount, artUrl, dayTitle, duration, goldPass, moment, overview, type Overview, type Profile, spokenDuration, type Tab, updated, village } from "./data";
+import { amount, artUrl, dayTitle, duration, goldPass, moment, overview, type Overview, type Profile, type Tab, updated, village } from "./data";
 import { FocusCard } from "./FocusCard";
 import { hasBuilderBase, inBuilderBase, showBuilderBase, spot } from "./place";
 import { failureText, officialState, refreshOfficial } from "./player";
 import { DeleteProfileDialog, ProfilesSheet } from "./ProfileSheets";
 import { CATEGORIES, type Picked, ProgressChart } from "./ProgressChart";
-import { NewSeason } from "./PotionStrip";
+import { GoldPassHint } from "./PotionStrip";
 import { createSheet } from "./sheet";
-import { TimerRow } from "./TimerRow";
+import { spokenTimer, TimerRow } from "./TimerRow";
 import { removed } from "./timers";
 import { TimerSheet } from "./TimerSheets";
 import { Action, IconButton, PressRow, TextAction } from "./ui/Button";
@@ -170,7 +170,7 @@ export function OverviewScreen(props: {
         >
           <View ref={(node) => (top = node)} style={{ position: "absolute", top: 0, left: 0, width: 1, height: 1 }} />
           <If when={village()} else={<Welcome onImport={props.onImport} />}>
-            <If when={goldPass().ask}><NewSeason /></If>
+            <If when={goldPass().ask || goldPass().guess}><GoldPassHint /></If>
             <Outdated now={now()} />
             <If when={hasBuilderBase()}>
               <VillageSwitch builderBase={inBuilderBase()} onChange={(on) => showBuilderBase(on)} />
@@ -338,7 +338,7 @@ function Next(props: { timer: Overview["timers"][number]; now: number; onOpen: (
       seconds={props.timer.seconds}
       faster={props.timer.faster}
       now={props.now}
-      accessibilityLabel={`${ready() ? "Finished" : "Next to finish"}: ${props.timer.title}, ${step()}. ${ready() ? "Ready" : `${spokenDuration(props.timer.endsAt - props.now)} left`}`}
+      accessibilityLabel={`${ready() ? "Finished" : "Next to finish"}: ${spokenTimer(props.timer, props.now)}`}
       onPress={props.onOpen}
     />
   );

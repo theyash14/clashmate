@@ -16,7 +16,7 @@ export function Outdated(props: { now: number }) {
     <If when={props.now - (village()?.exportedAt ?? props.now) >= WEEK}>
       <Note
         icon={Info}
-        text={`Your last import is from ${age(village()?.exportedAt ?? 0, props.now)}. Levels and timers may be out of date.`}
+        text={`Your last import is from ${age(village()?.exportedAt ?? 0, props.now)}`}
       />
     </If>
   );

@@ -16,7 +16,7 @@ test("says what is wrong with a paste, and saves nothing", async () => {
   await app.press("Paste from clipboard");
   await app.waitFor("Couldn’t read this player data");
   expect(app.shows("Not readable · mistake at line 1")).toBe(true);
-  expect(app.shows("3. Don’t edit it in another app first.")).toBe(true);
+  expect(app.shows("Copy it again in the game, then paste all of it.")).toBe(true);
   expect(app.shows("{ not json")).toBe(true);
   await app.press("Clear");
   expect(app.shows("Paste from clipboard")).toBe(true);

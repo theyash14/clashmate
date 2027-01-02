@@ -1,4 +1,4 @@
-import { Bell, Clock, Hammer, Timer } from "nsh-icon-lucide";
+import { AlarmClockCheck, Bell, Clock, FlaskConical, Hammer, Timer } from "nsh-icon-lucide";
 import { allowed, allowNotifications, exactAllowed, openExactSettings, setSwitch, switches } from "./reminders";
 import { Group, SettingRow, SwitchRow } from "./ui/Settings";
 
@@ -12,7 +12,6 @@ export function ReminderSettings() {
         <SettingRow
           icon={Bell}
           title="Turn on notifications"
-          detail="Reminders can’t arrive without them"
           onPress={() => void allowNotifications()}
         />
       </If>
@@ -30,6 +29,20 @@ export function ReminderSettings() {
         checked={allowed() && switches().builderFree}
         disabled={!allowed()}
         onChange={(on) => void setSwitch("builder_free", on)}
+      />
+      <SwitchRow
+        icon={FlaskConical}
+        label="Laboratory or Pet House free"
+        checked={allowed() && switches().labFree}
+        disabled={!allowed()}
+        onChange={(on) => void setSwitch("lab_free", on)}
+      />
+      <SwitchRow
+        icon={AlarmClockCheck}
+        label="Clock Tower ready"
+        checked={allowed() && switches().clockTower}
+        disabled={!allowed()}
+        onChange={(on) => void setSwitch("clock_tower", on)}
       />
       <If when={allowed() && !exactAllowed()}>
         <SettingRow

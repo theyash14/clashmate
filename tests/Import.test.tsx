@@ -68,7 +68,7 @@ test("reviews, saves and shows an import with its hall, locks and timers", async
   await app.press("Paste from clipboard");
   await app.waitFor("Copied 1 hour ago");
   expect([app.count("label:New profile"), app.count("label:1 upgrade running")]).toEqual([1, 1]);
-  expect(app.shows("1 item isn’t in the game data. It’s saved, but not shown.")).toBe(true);
+  expect(app.shows("text:/game data/")).toBe(false);
   await app.press("Add profile");
   await app.waitFor("Import complete");
   // Nothing to compare with: the hall and the progress.
@@ -95,15 +95,14 @@ test("reviews, saves and shows an import with its hall, locks and timers", async
   await app.press("Home Village");
   await app.press("Details");
   await app.waitFor("Cannon #1");
-  expect(app.shows("Home Village: 1 item isn’t in the game data, so this page leaves it out.")).toBe(true);
 
   // An imported timer cannot be removed here, a timer started here can.
   await app.press("Cannon #1");
-  await app.waitFor("From your last import. A new import updates or removes it.");
+  await app.waitFor("Remind me when it’s done");
   expect(app.shows("Remove timer")).toBe(false);
   // Without the permission its reminder stays off.
   await app.press("text:Remind me when it’s done");
-  await app.waitFor("Notifications are off. Allow them in Android settings to get reminders.");
+  await app.waitFor("Notifications are off.");
   await app.back();
   await app.press("Cannon #2");
   await app.press("Start timer");
@@ -123,7 +122,7 @@ test("reviews, saves and shows an import with its hall, locks and timers", async
 
   await app.press("label:Import player data");
   await app.press("Paste from clipboard");
-  await app.waitFor("You already imported this copy for #P0Y8.");
+  await app.waitFor("You already imported this.");
   expect(app.shows("Add profile")).toBe(false);
 });
 
@@ -210,7 +209,6 @@ test("shows heroes as cards and equipment with its ores, for each village", asyn
   await app.waitFor("Starry ore");
   expect(app.shows("Time")).toBe(false);
   expect(app.shows("Start timer")).toBe(false);
-  expect(app.shows("Equipment upgrades are instant, so there’s no timer.")).toBe(true);
   await app.back();
 
   // A hero's timer starts and stops here.
@@ -293,7 +291,7 @@ test("shows timers with their sheet, and starts one with the time left", async (
 
   await app.press("label:Start a timer");
   await app.press("text:Archer Queen >> nth=0");
-  await app.waitFor("Archer Queen · 2 → 3. Change the time left if the upgrade began earlier in the game.");
+  await app.waitFor("Archer Queen · 2 → 3");
   // The whole upgrade is two hours; 90 is more minutes than there are.
   await app.clear("label:Time left, hours");
   await app.type("label:Time left, hours", "0");
@@ -312,7 +310,7 @@ test("shows timers with their sheet, and starts one with the time left", async (
 
   await app.press("Builder Base");
   await app.press("text:Battle Machine");
-  await app.waitFor("From your last import. A new import updates or removes it.");
+  await app.waitFor("Remind me when it’s done");
   expect(app.shows("Remind me when it’s done")).toBe(true);
 });
 
@@ -410,7 +408,7 @@ test("History lists imports and finished upgrades, compares, and deletes an olde
   const imports = () => app.texts().filter((t) => t.startsWith("Imported at")).length;
   expect(imports()).toBe(2);
   await app.press(row(newer));
-  await app.waitFor("This is your current import, so it can’t be deleted.");
+  await app.waitFor("Your current import can’t be deleted.");
   expect(app.shows("Delete import")).toBe(false);
   await app.press("Compare with previous import");
   await app.waitFor("Changes · 2");
@@ -444,7 +442,7 @@ test("History shows the levels gained since the first import, and a finger on th
   const app = await openApp({ ...android, network: offline });
   await app.waitFor("Vega");
   await app.press("label:History");
-  await app.waitFor("levels so far. Your next import starts the line.");
+  await app.waitFor("levels so far");
   expect(app.shows("14")).toBe(true);
 
   // Another import without a new level says so, and draws no line.
@@ -452,7 +450,7 @@ test("History shows the levels gained since the first import, and a finger on th
   await save(copy(30, 13, 1));
   await app.press("label:History");
   await app.waitFor("14");
-  expect(app.texts().some((t) => /^levels so far\. Nothing gained since \d+ \w{3}( \d{4})?\.$/.test(t))).toBe(true);
+  expect(app.texts().some((t) => /^levels so far · nothing gained since \d+ \w{3}( \d{4})?$/.test(t))).toBe(true);
   expect(app.layout("id:levels-line")).toBeNull();
 
   await app.press("label:Back");
@@ -659,7 +657,7 @@ test("Upgrades says how old the import is only once it is a week old", async () 
   };
   const buildings = [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3 }];
   await save({ timestamp: now() - 8 * 86400, buildings });
-  const old = "Your last import is from 8 days ago. Levels and timers may be out of date.";
+  const old = "Your last import is from 8 days ago";
   expect((await upgrades()).count(old)).toBe(1);
   await save({ buildings });
   expect((await upgrades()).count(old)).toBe(0);

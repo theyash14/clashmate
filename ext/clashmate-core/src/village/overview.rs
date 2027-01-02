@@ -19,6 +19,7 @@ const NEXT: usize = 3;
 /// Each Builder's Hut is a builder. One more is B.O.B, who comes to a hut of his own once B.O.B Control in the Builder
 /// Base has its last level.
 const BUILDERS_HUT: i64 = 1_000_015;
+const CLOCK_TOWER: i64 = 1_000_039;
 const BOBS_HUT: i64 = 1_000_064;
 const BOB_CONTROL: i64 = 1_000_065;
 const BOB_CONTROL_DONE: i64 = 5;
@@ -31,10 +32,20 @@ pub struct Overview {
     timers: Vec<TimerRow>,
     /// The potions that run.
     potions: Vec<Shown>,
+    /// In the Builder Base, when the export says so.
+    clock_tower: Option<ClockTower>,
     /// Of all categories together; `None` without any.
     percent: Option<i64>,
     categories: Vec<Category>,
     stats: Option<Stats>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ClockTower {
+    /// Unix seconds.
+    ready_at: i64,
+    art: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -187,6 +198,10 @@ impl Village {
             builders: self.builders(conn, builder, now_ms)?,
             timers: self.timer_rows(builder, now_ms),
             potions: potions::shown(&self.potions, builder, now_ms),
+            clock_tower: self.clock_ready_ms.filter(|_| builder).map(|ms| ClockTower {
+                ready_at: seconds(ms),
+                art: self.items.iter().find(|i| i.data_id == CLOCK_TOWER).and_then(|i| i.art.clone()),
+            }),
             percent: (maximum > 0).then(|| current * 100 / maximum),
             categories,
             stats: self.stats(conn, builder)?,
@@ -334,7 +349,9 @@ impl Village {
                     Some(((first, copies), n)) if copies > 1 => format!("{name} #{}", first + n),
                     _ => name,
                 };
-                let from = t.from.or(item.map(|i| i.level));
+                let supercharge = t.imported && item.is_some_and(|i| self.supercharges(i));
+                let name = if supercharge { format!("{name} supercharge") } else { name };
+                let from = t.from.or(item.map(|i| i.level)).filter(|_| !supercharge);
                 let to = t.target.or(from.map(|l| l + 1));
                 TimerRow {
                     id: t.id,

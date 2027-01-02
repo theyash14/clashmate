@@ -156,8 +156,11 @@ pub fn review(conn: &Connection, p: &Pending) -> rusqlite::Result<Review> {
         // Real exports carry no names, so without game data only the type is known.
         let fallback = || e.name.clone().unwrap_or_else(|| e.kind[..1].to_uppercase() + &e.kind[1..].replace('_', " "));
         timers.push(ReviewTimer {
-            name: name_of(e.data_id)?.unwrap_or_else(fallback),
-            level: e.level,
+            name: match e.part {
+                Some(part) => part.name.to_owned(),
+                None => name_of(e.data_id)?.unwrap_or_else(fallback),
+            },
+            level: e.part.map_or(e.level, |p| p.level),
             ends_at: t.ends_ms.map(|ms| ms / 1000),
             queue: match queue(e.kind, e.builder) {
                 Some(Queue::PetHouse) => "pet",
@@ -202,11 +205,11 @@ pub fn review(conn: &Connection, p: &Pending) -> rusqlite::Result<Review> {
         timers,
         catalog_ready: conn.query_row("SELECT EXISTS (SELECT 1 FROM catalog_items)", [], |r| r.get(0))?,
         unknown,
-        // `unknown` already names what is not in the game data.
+        // Only what the player may miss: the other kinds change nothing that is shown.
         warnings: import
             .warnings
             .iter()
-            .filter(|(w, _)| **w != Warning::UnknownId)
+            .filter(|(w, _)| !matches!(w, Warning::UnknownId | Warning::UnknownSection | Warning::DuplicateRecord))
             .map(|(w, n)| w.message(*n))
             .collect(),
     })
@@ -305,17 +308,17 @@ pub fn save(conn: &mut Connection, p: &Pending, now_ms: i64) -> rusqlite::Result
 pub fn add(tx: &Connection, p: &Pending, imported_ms: i64, now_ms: i64) -> rusqlite::Result<()> {
     let import = &p.import;
     // The reminders of the export that was the newest: the same upgrade keeps its reminder.
-    let reminders: Vec<(i64, bool, Option<i64>, i64)> = tx
+    let reminders: Vec<(Option<i64>, bool, Option<i64>, i64, Option<String>)> = tx
         .prepare(
-            "SELECT data_id, builder, from_level, ends_ms FROM timers
-             WHERE reminder AND data_id IS NOT NULL AND ends_ms > ?2 AND import_id =
+            "SELECT data_id, builder, from_level, ends_ms, label FROM timers
+             WHERE reminder AND ends_ms > ?2 AND import_id =
                 (SELECT id FROM imports WHERE tag = ?1 ORDER BY payload_ms DESC, id DESC LIMIT 1)",
         )?
-        .query_map(params![import.tag, now_ms], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+        .query_map(params![import.tag, now_ms], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?
         .collect::<rusqlite::Result<_>>()?;
     tx.execute(
         "INSERT INTO imports (tag, payload_ms, imported_ms, raw_json, hash, parser_version, warnings, town_hall,
-            builder_hall, experience, trophies, potions) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+            builder_hall, experience, trophies, potions, clock_ready_ms) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
         params![
             import.tag,
             import.payload_ms,
@@ -328,7 +331,8 @@ pub fn add(tx: &Connection, p: &Pending, imported_ms: i64, now_ms: i64) -> rusql
             import.builder_hall,
             import.experience,
             import.trophies,
-            (!import.potions.is_empty()).then(|| serde_json::to_string(&import.potions).expect("plain data"))
+            (!import.potions.is_empty()).then(|| serde_json::to_string(&import.potions).expect("plain data")),
+            import.clock_ready_ms
         ],
     )?;
     let id = tx.last_insert_rowid();
@@ -338,8 +342,8 @@ pub fn add(tx: &Connection, p: &Pending, imported_ms: i64, now_ms: i64) -> rusql
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
         )?;
         let mut timer = tx.prepare(
-            "INSERT INTO timers (tag, import_id, entity_id, data_id, kind, builder, from_level, payload_ms, seconds, ends_ms)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            "INSERT INTO timers (tag, import_id, entity_id, data_id, kind, builder, from_level, payload_ms, seconds, ends_ms, label)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
         )?;
         let mut timers = Vec::new();
         for e in &import.entities {
@@ -350,14 +354,16 @@ pub fn add(tx: &Connection, p: &Pending, imported_ms: i64, now_ms: i64) -> rusql
                 timer.execute(params![
                     import.tag,
                     id,
-                    tx.last_insert_rowid(),
-                    e.data_id,
+                    // A part is no upgrade of its building, whose row goes on as if nothing ran.
+                    e.part.is_none().then(|| tx.last_insert_rowid()),
+                    e.part.is_none().then_some(e.data_id),
                     e.kind,
                     e.builder,
-                    e.level,
+                    e.part.map_or(e.level, |p| p.level),
                     import.payload_ms,
                     seconds,
-                    ends_ms
+                    ends_ms,
+                    e.part.map(|p| p.name)
                 ])?;
                 timers.push((ends_ms, e));
             }
@@ -375,7 +381,7 @@ pub fn add(tx: &Connection, p: &Pending, imported_ms: i64, now_ms: i64) -> rusql
         let mut remind = tx.prepare(
             "UPDATE timers SET reminder = 1 WHERE id = (
                 SELECT id FROM timers
-                WHERE import_id = ?1 AND data_id = ?2 AND builder = ?3 AND from_level IS ?4 AND NOT reminder AND ends_ms > 0
+                WHERE import_id = ?1 AND data_id IS ?2 AND label IS ?6 AND builder = ?3 AND from_level IS ?4 AND NOT reminder AND ends_ms > 0
                 ORDER BY abs(ends_ms - ?5), id LIMIT 1)",
         )?;
         // An older export says nothing about what runs now.
@@ -388,18 +394,18 @@ pub fn add(tx: &Connection, p: &Pending, imported_ms: i64, now_ms: i64) -> rusql
             return Ok(());
         }
         timers.sort_by_key(|(ends, _)| (ends.is_none(), *ends));
-        for (ends, e) in timers {
+        for (ends, e) in timers.into_iter().filter(|(_, e)| e.part.is_none()) {
             if let Some(level) = e.level {
                 let reminder: Option<bool> = replaced
                     .query_row(params![import.tag, e.data_id, e.builder, level + 1, ends], |r| r.get(0))
                     .optional()?;
                 if reminder == Some(true) {
-                    remind.execute(params![id, e.data_id, e.builder, level, ends])?;
+                    remind.execute(params![id, e.data_id, e.builder, level, ends, None::<String>])?;
                 }
             }
         }
-        for (data_id, builder, level, ends) in reminders {
-            remind.execute(params![id, data_id, builder, level, ends])?;
+        for (data_id, builder, level, ends, label) in reminders {
+            remind.execute(params![id, data_id, builder, level, ends, label])?;
         }
     }
     Ok(())

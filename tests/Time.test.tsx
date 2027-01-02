@@ -169,7 +169,7 @@ test("the word about blocked notifications goes once Android allows them", async
     nsh: { "Notifications.requestPermission": () => (allowed ? "granted" : "denied") },
     "nsh-alarms": { "Alarms.notificationsEnabled": () => allowed, "Alarms.sync": () => {} },
   });
-  const blocked = "Notifications are off. Allow them in Android settings to get reminders.";
+  const blocked = "Notifications are off.";
   await app.press("label:Timers page");
   await app.press("text:Cannon");
   await app.press("text:Remind me when it’s done");
@@ -189,15 +189,13 @@ test("a running potion shows on Timers and in the sheet, and brings the end forw
   await app.press("label:Timers page");
   await app.waitFor("Builder Potion");
   expect(app.shows("Builders are 10 times faster")).toBe(true);
-  expect(app.shows("The times below count it already. The game shows longer ones while a potion runs.")).toBe(true);
   await app.press("text:Cannon");
-  await app.waitFor("The Builder Potion saves 1h 48m here. The game shows a longer time while it runs.");
+  await app.waitFor("The Builder Potion saves 1h 48m.");
   await app.back();
   await app.clock!.runFor(11.2 * 60_000);
   expect(app.shows("Next to finish")).toBe(false);
   expect(app.shows("Ready")).toBe(true);
-  // It still runs, but there is nothing left for it to count in.
-  expect([app.shows("Builder Potion"), app.shows("The times below count it already. The game shows longer ones while a potion runs.")]).toEqual([true, false]);
+  expect(app.shows("Builder Potion")).toBe(true);
   await app.clock!.runFor(9 * 60_000);
   expect(app.shows("Builder Potion")).toBe(false);
 });
@@ -207,7 +205,7 @@ test("a timer started in the app counts the potion, and says so", async () => {
   const app = await start();
   await app.press("label:Upgrades page");
   await app.press("label:Start timer for Cannon");
-  await app.waitFor("Enter the time that the game shows. The potion that runs is counted already.");
+  await app.waitFor("Enter the time that the game shows.");
 });
 
 test("the bar of an upgrade shows the work that is done, not the time", () => {
@@ -228,4 +226,41 @@ test("a tap on a timer of the Overview opens it there", async () => {
   await app.press("label:/^Archer Queen, level 3 to 4/");
   await app.waitFor("Remind me when it’s done");
   expect(app.shows("role:header[Timers]")).toBe(false);
+});
+
+test("a timer without a level is read out without gaps", async () => {
+  await save({ buildings: [{ data: 1000001, lvl: 14 }, { data: 1000097, types: [{ data: 103000000, modules: [{ data: 102000000, lvl: 3, timer: 7200 }] }] }] });
+  const app = await start();
+  expect(app.shows("label:/^Next to finish: Crafted defense, [^,.]+ left$/")).toBe(true);
+});
+
+test("an event gets its reminder in its sheet, and stands in the Home Village only", async () => {
+  await save({ buildings: [{ data: 1000001, lvl: 14 }], buildings2: [{ data: 1000034, lvl: 9 }] });
+  const plans: string[] = [];
+  const app = await start({
+    nsh: { "Notifications.requestPermission": () => "granted" },
+    "nsh-alarms": { "Alarms.notificationsEnabled": true, "Alarms.sync": (plan: string) => void plans.push(plan) },
+  });
+  const titles = () => (plans.length ? JSON.parse(plans.at(-1)!) : []).map((a: { title: string }) => a.title);
+  await app.press("label:Timers page");
+  for (const event of ["Raid Weekend", "Clan Games", "Clan War League sign-up", "Season end"]) expect(app.shows(event)).toBe(true);
+  await app.scroll("timers", 3000);
+  await app.press("Clan Games");
+  await app.press("text:Remind me");
+  await app.waitUntil(() => titles().includes("Clan Games have started"));
+  await app.press("text:Remind me");
+  await app.waitUntil(() => titles().length === 0);
+  await app.back();
+  await app.press("label:Builder Base");
+  await app.waitUntil(() => !app.shows("Events"));
+});
+
+test("the Clock Tower says when it can be used again", async () => {
+  await save({ boosts: { clocktower_cooldown: 7260 }, buildings: [{ data: 1000001, lvl: 14 }], buildings2: [{ data: 1000034, lvl: 9 }] });
+  const app = await start();
+  await app.press("label:Timers page");
+  expect(app.shows("Clock Tower")).toBe(false);
+  await app.press("label:Builder Base");
+  await app.waitFor("Clock Tower");
+  expect(app.shows("2h")).toBe(true);
 });

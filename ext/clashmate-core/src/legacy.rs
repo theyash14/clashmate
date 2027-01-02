@@ -6,8 +6,8 @@
 //! rows the file does not have yet, and the copy is opened. Everything is written in one
 //! transaction with the mark that it was done, so a crash leaves nothing or all of it.
 //!
-//! The old files stay, so that going back to the Kotlin app finds its data. What the player deletes
-//! here is deleted there too (`forget`), and nothing else of them ever changes.
+//! The old files stay until the app is started again after the move, and then go (`clean`). What the
+//! player deletes before that is deleted there too (`forget`).
 
 use std::{
     collections::HashMap,
@@ -262,6 +262,17 @@ pub fn forget(dir: &str, what: Forget) -> Result<(), String> {
         remove(&pointer, |p| fs::remove_file(p))?;
     }
     Ok(())
+}
+
+/// Deletes the old files when everything in them was moved. Until then it changes nothing.
+pub fn clean(dir: &str) -> Result<(), String> {
+    let Some(root) = root(dir) else { return Ok(()) };
+    if !db::with(dir, |o| done(&o.conn))? {
+        return Ok(());
+    }
+    // The appearance and the switches, before the database, for the same reason.
+    remove(&root.join("files/datastore/app_preferences.preferences_pb"), |p| fs::remove_file(p))?;
+    forget(dir, Forget::Everything)
 }
 
 fn remove(path: &Path, how: impl FnOnce(&Path) -> std::io::Result<()>) -> Result<(), String> {

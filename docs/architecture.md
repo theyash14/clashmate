@@ -18,7 +18,8 @@ src/                         the screens, their rows and sheets, and access to d
   clock.ts                   the time each second, and reading again when a timer or boost ends
   FirstRunScreen.tsx         the first start: the welcome, how to copy the export, and the reminders after the first import
   FocusCard.tsx              the one large card of a page
-  PotionStrip.tsx            the potions that run, on Timers; the Overview's row for a new season
+  PotionStrip.tsx            the potions that run and the Clock Tower, on Timers; the Overview's row about the Gold Pass
+  EventsPart.tsx             the game's regular events, on Timers
   SheetHead.tsx              the top of an upgrade's or timer's sheet and of an import: name, level, picture and facts
   ProgressChart.tsx          the progress of the Overview: its ring, the rows that name the parts, and what a picked part still needs
   LevelsLine.tsx             the line of History: the levels gained since the first import, and what a finger on it reads
@@ -36,7 +37,8 @@ ext/clashmate-core/          Rust: data and rules
   src/boosts.rs, potions.rs  the Gold Pass's boosts; the potions that run and when an upgrade is over with them
   src/village.rs             joins an import to the game data: rows, limits, locks, queues; overview.rs has the progress
   src/history.rs             imports, the upgrades between them, and the levels gained
-  src/reminders.rs           which timers get a notification
+  src/reminders.rs           which timers get a notification, and when the Clock Tower has one
+  src/events.rs              when the game's regular events are, and their notifications
   src/db.rs, legacy.rs       the database and its versions; the move from the Kotlin app
 modules/nsh-alarms/          Rust and Java around Android's AlarmManager
 modules/nsh-save/            Android's dialog to save a file, in Rust alone
