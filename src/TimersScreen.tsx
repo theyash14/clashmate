@@ -291,7 +291,7 @@ function Part(props: { title: string; timers: Timer[]; now: number; onOpen: (tim
         <Each of={props.timers} key={(t) => t.id}>
           {(t, i) => (
             <View style={divider(i() > 0)}>
-              <TimerRow timer={t()} now={props.now} onOpen={() => props.onOpen(t())} />
+              <TimerRow timer={t()} now={props.now} bar onOpen={() => props.onOpen(t())} />
             </View>
           )}
         </Each>

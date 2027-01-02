@@ -216,3 +216,16 @@ test("the bar of an upgrade shows the work that is done, not the time", () => {
   expect(progress({ ...item, endsAt: 4600, faster: [{ until: 1200, extra: 9 }] }, 1000)).toBe(25);
   expect(progress({ ...item, faster: [] }, 1000)).toBe(90);
 });
+
+test("a tap on a timer of the Overview opens it there", async () => {
+  await save({ buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3, timer: 7200 }], heroes: [{ data: 28000001, lvl: 3, timer: 9000 }] });
+  const app = await start();
+  await app.press("label:/^Next to finish/");
+  await app.waitFor("Remind me when it’s done");
+  expect(app.shows("Level 3 → 4") || app.shows("3 → 4")).toBe(true);
+  await app.back();
+  await app.waitUntil(() => !app.shows("Remind me when it’s done"));
+  await app.press("label:/^Archer Queen, level 3 to 4/");
+  await app.waitFor("Remind me when it’s done");
+  expect(app.shows("role:header[Timers]")).toBe(false);
+});
