@@ -118,7 +118,8 @@ version has to share its source under the same license.
 
 The license does not cover:
 
-- the name ClashMate and its logo: give your own version another name and icon
+- the name ClashMate and its logo: give your own version another name and icon. The logo's lettering is drawn after the font
+  [Wendy One](https://fonts.google.com/specimen/Wendy+One) by Alejandro Inler, which is under the SIL Open Font License
 - the game's art, names and data, which belong to Supercell; they show in the screenshots here, and the app downloads its pictures,
   apart from the two in `assets/art`
 - the [Geist](assets/fonts/GEIST-OFL.txt) font, under the SIL Open Font License, and other people's code, whose files name its license
