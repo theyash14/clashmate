@@ -26,8 +26,8 @@ copied into a player's rows but looked up by ID.
 A level without a picture gets that of the level before it. ClashKing's server has none for Blacksmith level 11 and the
 Blizzard Axe, so the app brings both (`assets/art`, `OWN_ART` in `src/data.ts`, `own_art` in `catalog.rs`). They were taken
 from the game's files of version 19.32.20 with the extractor that ClashKing's own pictures come from. The app also brings
-ClashKing's Electro Titan without its smoke, which is a grey box on a light page. In its Healer, Beta Minion and Poison
-Lizard the glow was drawn for a dark page; the app's copies have it in its full colour and as clear as it was dark, so it
+ClashKing's Electro Titan without its smoke, which is a grey box on a light page. In its Healer, Healer Squad, Beta
+Minion, Super Dragon, Phoenix and Poison Lizard the glow was drawn for a dark page; the app's copies have it in its full colour and as clear as it was dark, so it
 looks the same there and light on a light page.
 
 ## Potions

@@ -6,7 +6,10 @@ import blacksmith11 from "../assets/art/blacksmith_11.webp";
 import blizzardAxe from "../assets/art/blizzard_axe.webp";
 import electroTitan from "../assets/art/electro_titan.webp";
 import healer from "../assets/art/healer.webp";
+import healerSquad from "../assets/art/healer_squad.webp";
+import phoenix from "../assets/art/phoenix.webp";
 import poisonLizard from "../assets/art/poison_lizard.webp";
+import superDragon from "../assets/art/super_dragon.webp";
 
 /** The app's private directory, where Rust keeps the SQLite files. */
 export const dataDir = process.dataDir ?? "";
@@ -417,10 +420,13 @@ const ASSETS = "https://assets.clashk.ing/";
 const OWN_ART: Record<string, string> = {
   "buildings/home-village/blacksmith/level_11.webp": blacksmith11.url,
   "equipment/blizzard_axe.webp": blizzardAxe.url,
+  "pets/phoenix/portrait.webp": phoenix.url,
   "pets/poison_lizard/portrait.webp": poisonLizard.url,
   "troops/beta_minion/portrait.webp": betaMinion.url,
   "troops/electro_titan/portrait.webp": electroTitan.url,
   "troops/healer/portrait.webp": healer.url,
+  "troops/healer_squad/portrait.webp": healerSquad.url,
+  "troops/super_dragon/portrait.webp": superDragon.url,
 };
 export const artUrl = (path: string) => OWN_ART[path] ?? ASSETS + path;
 
