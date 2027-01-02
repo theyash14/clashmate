@@ -33,7 +33,7 @@ export interface Upgrade {
   resource: string | null;
   resourceArt: string | null;
   seconds: number | null;
-  /** `queued` waits for a busy Laboratory or Pet House; `ready` is a hero whose timer is over. */
+  /** `queued` waits for a busy Laboratory or Pet House; the timer of `ready` is over, and the import still has the old level. */
   state: "ready" | "running" | "available" | "queued" | "locked" | "helper" | "max";
   /** What keeps it from being upgraded, or that it is done. */
   reason: string | null;

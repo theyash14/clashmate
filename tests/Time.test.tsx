@@ -53,6 +53,16 @@ test("a timer that ends before the player's eyes turns green in its place, then 
   expect([app.shows("Finished"), large(), app.count("text:Ready")]).toEqual([false, false, 2]);
 });
 
+test("a finished upgrade is ready on its own page too, and is not offered again", async () => {
+  await save({ timestamp: now() - 3600, buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3, timer: 1800 }] });
+  const app = await start();
+  await app.press("label:Upgrades page");
+  await app.waitFor("Ready");
+  expect(app.shows("label:Start timer for Cannon")).toBe(false);
+  await app.press("Cannon");
+  expect(app.shows("Start timer")).toBe(false);
+});
+
 test("with the permission, a timer's reminder is scheduled and taken back", async () => {
   await save({ buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3, timer: 90000 }] });
   expect(Reminders.setSwitch(dir, "builder_free", false)).toBe("");

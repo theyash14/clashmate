@@ -6,7 +6,9 @@ A timer ends at the export's time plus its seconds. This was checked with two ex
 copies are test fixtures. Timers come from the newest import of a profile, or are started in the app. One whose level the
 official data already has, after a book or gems, goes, and its reminder with it.
 
-A finished timer shows as Ready until the next import.
+A finished timer shows as Ready until the next import, in Timers and as the state of its upgrade, which isn't offered again
+meanwhile. One started in the app goes then too, as an export from after its end says what became of the upgrade. It stays in the
+database, because the history takes its time from it.
 
 ## Which notification comes
 

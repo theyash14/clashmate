@@ -112,7 +112,7 @@ pub struct Village {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum State {
-    /// Its timer is over, and the export still has the old level; heroes only.
+    /// Its timer is over, and the export still has the old level.
     Ready,
     Running,
     Available,
@@ -706,7 +706,9 @@ impl Village {
             let item = items.iter().find(|i| i.exported.is_some() && Some(i.data_id) == t.data_id);
             item.zip(t.target()).is_some_and(|(item, target)| item.level >= target)
         };
-        timers.retain(|t| t.ends_ms <= now || !there(t));
+        // An export that is newer than the end of a timer started here has what became of it; the history still uses the timer.
+        let exported_ms = info.exported_at * 1000;
+        timers.retain(|t| (t.imported || t.ends_ms > exported_ms) && (t.ends_ms <= now || !there(t)));
 
         let resources = conn
             .prepare("SELECT catalog_id, asset_path FROM catalog_items WHERE type = 'resource' AND asset_path IS NOT NULL")?
@@ -770,12 +772,14 @@ impl Village {
         Some(format!("Needs {name} level {needed}"))
     }
 
-    /// The running timers of each item: imported ones at their own record, others at one copy of
-    /// the level they were started from.
-    fn running(&self, now_ms: i64) -> HashMap<usize, Vec<&Timer>> {
+    /// The timers of each item: imported ones at their own record, others at one copy of the level they were started from.
+    /// The running ones come first, then those that are over while the item still has the old level, the last to end first.
+    fn placed(&self, now_ms: i64) -> HashMap<usize, Vec<&Timer>> {
         let mut taken: HashMap<usize, Vec<&Timer>> = HashMap::new();
         let live = || self.timers.iter().filter(|t| t.ends_ms > now_ms);
-        for timer in live().filter(|t| t.imported).chain(live().filter(|t| !t.imported)) {
+        let over = || self.timers.iter().rev().filter(|t| t.ends_ms <= now_ms);
+        let running = live().filter(|t| t.imported).chain(live().filter(|t| !t.imported));
+        for timer in running.chain(over().filter(|t| t.imported)).chain(over().filter(|t| !t.imported)) {
             let own = timer.item.and_then(|id| self.items.iter().position(|i| i.id == id));
             let at = own.or_else(|| {
                 let room = |at: usize| self.items[at].count > taken.get(&at).map_or(0, Vec::len) as i64;
@@ -785,8 +789,12 @@ impl Village {
                         && room(at)
                 })
             });
-            if let Some(at) = at {
-                taken.entry(at).or_default().push(timer);
+            let Some(at) = at else { continue };
+            let here = taken.entry(at).or_default();
+            // One that is over is done with once the level is there, or when its copy is being upgraded again.
+            let waits = timer.target().is_some_and(|to| to > self.items[at].level) && (here.len() as i64) < self.items[at].count;
+            if timer.ends_ms > now_ms || waits {
+                here.push(timer);
             }
         }
         taken
@@ -810,7 +818,7 @@ impl Village {
     /// Every row of one village, in no order.
     fn rows(&self, builder: bool, now_ms: i64) -> Vec<Row> {
         let hall = self.hall(builder);
-        let running = self.running(now_ms);
+        let placed = self.placed(now_ms);
         let numbers = self.numbers();
         let boosts = self.boosts.now(now_ms);
         let busy: HashSet<Queue> =
@@ -821,7 +829,7 @@ impl Village {
             let levels = self.levels(item);
             let hall_max = self.hall_max(item, hall);
             let next = levels.iter().find(|l| l.level > item.level);
-            let timers = running.get(&at).map_or(&[][..], Vec::as_slice);
+            let timers = placed.get(&at).map_or(&[][..], Vec::as_slice);
             let (first, copies) = numbers[at];
             let named = |offset: Option<i64>| match offset {
                 Some(offset) if copies > 1 => (format!("{} #{}", item.name, first + offset), first + offset),
@@ -869,7 +877,7 @@ impl Village {
                 out.push(Row {
                     seconds: level.and_then(|l| l.seconds).map(|s| self.whole(timer, item, s)),
                     next: Some(target),
-                    state: State::Running,
+                    state: if timer.ends_ms > now_ms { State::Running } else { State::Ready },
                     ends_at: Some(ends_at(timer)),
                     imported: timer.imported,
                     timer: Some(timer.id),
@@ -965,39 +973,11 @@ impl Village {
     pub fn heroes(&self, builder: bool, by: &Arrange, now_ms: i64) -> Heroes {
         let part = |tab| {
             let rows = self.rows(builder, now_ms).into_iter().filter(|r| r.tab == tab);
-            let mut rows: Vec<Row> = rows.map(|r| self.shown(r, now_ms)).filter(|r| by.shows(r)).collect();
+            let mut rows: Vec<Row> = rows.filter(|r| by.shows(r)).collect();
             by.sort(&mut rows, now_ms);
             rows
         };
         Heroes { heroes: part(HEROES), equipment: if builder { Vec::new() } else { part(EQUIPMENT) } }
-    }
-
-    /// The row of a hero, "ready" while a timer that is over is ahead of the export.
-    fn shown(&self, row: Row, now_ms: i64) -> Row {
-        if row.tab != HEROES {
-            return row;
-        }
-        let item = &self.items[row.item];
-        let timer = self
-            .timers
-            .iter()
-            .filter(|t| t.ends_ms <= now_ms && (t.item == Some(item.id) || t.data_id == Some(item.data_id)))
-            .filter(|t| t.target().is_some_and(|to| to > item.level))
-            .max_by_key(|t| t.ends_ms);
-        let Some(timer) = timer.filter(|_| row.state != State::Running) else { return row };
-        Row {
-            id: format!("{}t{}", item.id, timer.id),
-            next: timer.target(),
-            state: State::Ready,
-            reason: None,
-            note: Some("Import again to see the new level."),
-            can_start: false,
-            ends_at: Some(ends_at(timer)),
-            imported: timer.imported,
-            timer: Some(timer.id),
-            reminder: timer.reminder,
-            ..row
-        }
     }
 
     fn ores(&self, item: &Item, level: &Level) -> Vec<Ore> {
@@ -1011,7 +991,7 @@ impl Village {
     }
 
     fn find(&self, id: &str, now_ms: i64) -> Option<Row> {
-        [false, true].into_iter().flat_map(|b| self.rows(b, now_ms)).map(|r| self.shown(r, now_ms)).find(|r| r.id == id)
+        [false, true].into_iter().flat_map(|b| self.rows(b, now_ms)).find(|r| r.id == id)
     }
 
     /// The next levels of a row, up to the hall's maximum.
@@ -1041,8 +1021,7 @@ impl Village {
     /// The upgrades a timer can be started for by hand, by name: also those behind a busy
     /// Laboratory and copies that share a row, as the game may be ahead of the last import.
     pub fn choices(&self, builder: bool, now_ms: i64) -> Vec<Row> {
-        let rows = self.rows(builder, now_ms).into_iter().map(|r| self.shown(r, now_ms));
-        let mut rows: Vec<Row> = rows.filter(Row::can_time).collect();
+        let mut rows: Vec<Row> = self.rows(builder, now_ms).into_iter().filter(Row::can_time).collect();
         rows.sort_by(|a, b| (&a.order, a.level).cmp(&(&b.order, b.level)));
         rows
     }

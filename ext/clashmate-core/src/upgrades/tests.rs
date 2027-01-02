@@ -418,12 +418,12 @@ fn a_busy_laboratory_queues_the_other_troops_and_finished_timers_do_not() {
     let archer = |rows: Vec<Value>| rows.into_iter().find(|r| r["name"] == "Archer").unwrap();
     let queued = archer(dir.rows(false, "army", ""));
     assert_eq!((&queued["state"], &queued["canStart"], &queued["cost"]), (&json!("queued"), &json!(false), &json!(20)));
-    // An hour old with 60 seconds left then: it is over, and the troop is as the export says.
+    // An hour old with 60 seconds left then: it is over, so the Laboratory is free, and the troop waits for the next import.
     let mut later = export(army(60));
     later["timestamp"] = json!(db::now() - 3000);
     dir.import(&later);
     assert_eq!(archer(dir.rows(false, "army", ""))["state"], "available");
-    assert_eq!(dir.rows(false, "army", "barbarian")[0]["state"], "available");
+    assert_eq!(dir.rows(false, "army", "barbarian")[0]["state"], "ready");
 }
 
 #[test]
@@ -591,6 +591,52 @@ fn the_newest_export_shows_and_replaces_a_timer_started_here() {
     let village: Value = serde_json::from_str(&PlayerData::village(dir.d())).unwrap();
     assert_eq!((&village["name"], &village["townHall"]), (&json!("Test Chief"), &json!(14)));
     assert_eq!(dir.rows(false, "defenses", "")[0]["level"], 2);
+}
+
+#[test]
+fn a_finished_upgrade_is_not_offered_again_and_goes_with_the_next_import() {
+    let dir = Dir::new("finished");
+    dir.catalog(CATALOG, "\"one\"").unwrap();
+    // Exported `hours` ago: one cannon that may have a timer, and two others.
+    let import = |hours: i64, cannon: Value, others: i64| {
+        let mut e = export(json!({ "buildings": [{ "data": 1000001, "lvl": 14 }, cannon, { "data": 1000008, "lvl": 1, "cnt": others }] }));
+        e["timestamp"] = json!(db::now() - hours * 3600);
+        dir.import(&e);
+    };
+    let rows = || brief(&dir.rows(false, "defenses", ""));
+    let overview = || -> Value { serde_json::from_str(&Overview::get(dir.d(), false)).unwrap() };
+    let over = || {
+        db::with(&dir.d(), |o| {
+            o.change(|c| c.execute("UPDATE timers SET ends_ms = ?1 WHERE import_id IS NULL", [db::now_ms() - 1000]))
+        })
+        .unwrap();
+    };
+    // The timer came with the export and is over.
+    import(9, json!({ "data": 1000008, "lvl": 2, "timer": 3600 }), 1);
+    assert_eq!(rows(), ["Cannon #1 2>3/4 x1 ready -", "Cannon #2 1>2/4 x1 available -"]);
+    let ready = dir.rows(false, "defenses", "")[0].clone();
+    assert_eq!((&ready["canStart"], dir.start(ready["id"].as_str().unwrap())), (&json!(false), Value::Null));
+    let next = overview()["categories"][0]["next"].clone();
+    assert_eq!(next.as_array().unwrap().iter().map(|r| r["level"].as_i64().unwrap()).collect::<Vec<_>>(), [1]);
+
+    // One started here: it stays paid once it is over, and the other cannon can still start.
+    import(8, json!({ "data": 1000008, "lvl": 4 }), 1);
+    let left = || overview()["categories"][0]["costs"].clone();
+    let before = left();
+    dir.start(dir.rows(false, "defenses", "")[0]["id"].as_str().unwrap());
+    let paid = left();
+    assert_ne!(before, paid);
+    over();
+    assert_eq!((left(), &rows()[0]), (paid, &"Cannon #2 1>2/4 x1 ready -".to_owned()));
+    assert_eq!(overview()["timers"].as_array().unwrap().len(), 1);
+
+    // An export from after its end says what became of it, also when another cannon has the old level.
+    import(0, json!({ "data": 1000008, "lvl": 2 }), 1);
+    assert_eq!(rows(), ["Cannon #1 2>3/4 x1 available -", "Cannon #2 1>2/4 x1 available -"]);
+    assert_eq!(overview()["timers"], json!([]));
+    // The history keeps its time.
+    let history = db::read(&dir.d(), history::list).unwrap();
+    assert!(serde_json::to_value(&history).unwrap().as_array().unwrap().iter().any(|e| e["name"] == "Cannon" && e["timed"] == true));
 }
 
 #[test]
@@ -838,10 +884,10 @@ fn the_overview_counts_builders_timers_and_the_levels_of_this_hall() {
         category["next"] = next.collect();
         category
     };
-    // The shortest upgrades that aren't running, each item once; the running ones are paid.
+    // The shortest upgrades that aren't running, each item once. One cannon runs, one is over and one is at its maximum.
     assert_eq!(
         category(0),
-        json!({ "id": "defenses", "current": 8, "maximum": 12, "percent": 66, "running": 1, "daysLeft": 1, "costs": [cost("Gold", "gold", 700)], "next": ["Cannon #3 1>2"], "locks": [] })
+        json!({ "id": "defenses", "current": 8, "maximum": 12, "percent": 66, "running": 1, "daysLeft": 1, "costs": [cost("Gold", "gold", 700)], "next": [], "locks": [] })
     );
     // They wait for the Laboratory, which the Barbarian keeps busy.
     assert_eq!(
@@ -1003,7 +1049,7 @@ fn heroes_have_their_states_and_equipment_its_ores() {
     // A timer started here runs, ends, and can be removed then.
     assert!(dir.start(&id(0)).is_string());
     assert_eq!(heroes()[0], "Archer Queen 3>4/4 x1 running -");
-    db::with(&dir.d(), |o| o.change(|c| c.execute("UPDATE timers SET ends_ms = 1000 WHERE import_id IS NULL", []))).unwrap();
+    db::with(&dir.d(), |o| o.change(|c| c.execute("UPDATE timers SET ends_ms = ?1 WHERE import_id IS NULL", [db::now_ms() - 1000]))).unwrap();
     assert_eq!(heroes()[0], "Archer Queen 3>4/4 x1 ready -");
     assert_eq!(Upgrades::stop(dir.d(), id(0)), "");
     assert_eq!(heroes()[0], "Archer Queen 3>4/4 x1 available -");

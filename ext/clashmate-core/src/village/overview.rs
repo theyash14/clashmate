@@ -205,7 +205,7 @@ impl Village {
         });
         let timers: Vec<_> = timers.collect();
         let upgrades = self.upgrades(false, now_ms);
-        let next = self.shortest(upgrades.iter().filter(|r| r.uses_builder && !self.done(r, now_ms))).map(|r| WidgetUpgrade {
+        let next = self.shortest(upgrades.iter().filter(|r| r.uses_builder)).map(|r| WidgetUpgrade {
             title: self.items[r.item].name.clone(),
             from: r.level,
             to: r.next,
@@ -215,16 +215,9 @@ impl Village {
         Ok(WidgetPlan { builders, next: next.collect(), timers })
     }
 
-    /// Whether timers that are over were this upgrade of all copies the row stands for: the export still has the old level.
-    fn done(&self, row: &Row, now_ms: i64) -> bool {
-        let item = &self.items[row.item];
-        let over = self.timers.iter().filter(|t| t.ends_ms <= now_ms && (t.item == Some(item.id) || t.data_id == Some(item.data_id)));
-        over.filter(|t| t.target().is_some() && t.target() == row.next).count() as i64 >= row.copies
-    }
-
     /// The upgrades that could start now or after the one before them, the shortest first.
     fn upgrades(&self, builder: bool, now_ms: i64) -> Vec<Row> {
-        let mut rows: Vec<_> = self.rows(builder, now_ms).into_iter().map(|r| self.shown(r, now_ms)).filter(Row::can_time).collect();
+        let mut rows: Vec<_> = self.rows(builder, now_ms).into_iter().filter(Row::can_time).collect();
         rows.sort_by(|a, b| (a.seconds, &a.order).cmp(&(b.seconds, &b.order)));
         rows
     }
@@ -315,13 +308,13 @@ impl Village {
     }
 
     fn shown_timers(&self, timers: Vec<&super::Timer>, builder: bool, now_ms: i64) -> Vec<TimerRow> {
-        let running = self.running(now_ms);
+        let placed = self.placed(now_ms);
         let numbers = self.numbers();
         timers
             .into_iter()
             .map(|t| {
-                // The copy it runs on; a finished one only knows its own record, or its kind of item.
-                let copy = running
+                // The copy it is for; one that is done with only knows its own record, or its kind of item.
+                let copy = placed
                     .iter()
                     .find_map(|(&at, list)| list.iter().position(|r| r.id == t.id).map(|n| (at, n as i64)))
                     .or_else(|| Some((self.items.iter().position(|i| Some(i.id) == t.item)?, 0)))
@@ -364,7 +357,7 @@ impl Village {
             current: of.current,
             maximum: of.maximum,
             percent: of.current * 100 / of.maximum,
-            running: self.running(now_ms).iter().filter(|(at, _)| of.items.contains(at)).map(|(_, timers)| timers.len()).sum(),
+            running: self.placed(now_ms).iter().filter(|(at, _)| of.items.contains(at)).flat_map(|(_, timers)| timers).filter(|t| t.ends_ms > now_ms).count(),
             days_left: (id == "defenses").then(|| days(of.seconds)).flatten(),
             next,
             locks,
@@ -390,21 +383,13 @@ impl Village {
     pub(super) fn costs_left(&self, items: BTreeSet<usize>, builder: bool, now_ms: i64) -> Vec<CostLeft> {
         const ORDER: [&str; 5] = ["gold", "elixir", "dark_elixir", "builder_gold", "builder_elixir"];
         let hall = self.halls[usize::from(builder)].or(self.hall(builder));
-        let running = self.running(now_ms);
+        let placed = self.placed(now_ms);
         let mut sums = [0; ORDER.len()];
         for at in items {
             let item = &self.items[at];
             let Some(cap) = self.hall_max(item, hall) else { continue };
             // An upgrade is paid when it starts, also one that finished after the export.
-            let over = self.timers.iter().filter(|t| t.ends_ms <= now_ms && t.item == Some(item.id));
-            let paid: Vec<i64> = running
-                .get(&at)
-                .into_iter()
-                .flatten()
-                .copied()
-                .chain(over)
-                .map(|t| t.target.unwrap_or(item.level + 1))
-                .collect();
+            let paid: Vec<i64> = placed.get(&at).into_iter().flatten().map(|t| t.target().unwrap_or(item.level + 1)).collect();
             for level in self.levels(item).iter().filter(|l| l.level > item.level && l.level <= cap) {
                 let (Some(cost), Some(resource)) = (level.cost, &level.resource) else { continue };
                 let copies = item.count - paid.iter().filter(|&&to| to == level.level).count() as i64;
