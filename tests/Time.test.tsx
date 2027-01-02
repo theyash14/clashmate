@@ -230,6 +230,12 @@ test("a tap on a timer of the Overview opens it there", async () => {
   expect(app.shows("role:header[Timers]")).toBe(false);
 });
 
+test("a timer without a level is read out without gaps", async () => {
+  await save({ buildings: [{ data: 1000001, lvl: 14 }, { data: 1000097, types: [{ data: 103000000, modules: [{ data: 102000000, lvl: 3, timer: 7200 }] }] }] });
+  const app = await start();
+  expect(app.shows("label:/^Next to finish: Crafted defense, [^,.]+ left$/")).toBe(true);
+});
+
 test("an event gets its reminder in its sheet, and stands in the Home Village only", async () => {
   await save({ buildings: [{ data: 1000001, lvl: 14 }], buildings2: [{ data: 1000034, lvl: 9 }] });
   const plans: string[] = [];
