@@ -45,8 +45,7 @@ test("switches tabs", async () => {
 
 test("searches every tab, and back closes the search", async () => {
   const app = await upgrades();
-  await app.press("label:More options");
-  await app.press("Search upgrades");
+  await app.press("label:Search upgrades");
   await app.type("id:search", "CANNON");
   expect(app.shows("Results")).toBe(true);
   expect(app.shows("Cannon #1")).toBe(true);
@@ -59,8 +58,7 @@ test("searches every tab, and back closes the search", async () => {
 
 test("starts and removes a timer", async () => {
   const app = await upgrades();
-  await app.press("label:More options");
-  await app.press("Search upgrades");
+  await app.press("label:Search upgrades");
   await app.type("id:search", "Cannon #1");
   await app.press("Cannon #1");
   expect(app.shows("The last level for this hall")).toBe(true);
@@ -226,7 +224,7 @@ test("sorts, filters, shows the queues and walls, and takes a started timer back
   await app.press("Army");
   await app.press("label:Start timer for Laboratory");
   expect(app.shows("All 5 builders are busy in ClashMate. If one finished in the game, import new data first. You can still start this timer.")).toBe(true);
-  await app.press("Import player data");
+  await app.press("text:Import player data");
   await app.waitFor("Paste from clipboard");
 });
 
@@ -320,10 +318,13 @@ test("the Gold Pass lowers what the next upgrades cost, for one player", async (
   // The Laboratory has a boost of its own.
   await app.press("Army");
   expect(app.shows("Builder Boost: next upgrades 20% off")).toBe(false);
-  await app.press("label:More options");
+  await app.press("label:Overview page");
+  await app.press("label:Settings");
   await app.press("Gold Pass");
   await app.press("label:Research Boost, 10%");
   await app.back();
+  await app.back();
+  await app.press("label:Upgrades page");
   await app.waitFor("Research Boost: next upgrades 10% off");
   await app.press("Research Boost: next upgrades 10% off");
   await app.press("label:Research Boost, Off");
@@ -335,8 +336,7 @@ test("one tap on a tab ends a search while the keyboard is up", async () => {
   await save({ buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3 }, { data: 1000010, lvl: 1, cnt: 5 }] });
   const app = await openApp({ platform: "android", network: online, keyboardHeight: 300 });
   await app.press("label:Upgrades page");
-  await app.press("label:More options");
-  await app.press("Search upgrades");
+  await app.press("label:Search upgrades");
   await app.type("id:search", "cannon");
   await app.press("text:Walls");
   expect(app.shows("id:search")).toBe(false);

@@ -141,6 +141,9 @@ export function OverviewScreen(props: {
         </PressRow>
         <View style={{ flex: 1 }} />
         <UpdateButton onPress={() => updating.set(true)} />
+        <If when={village()}>
+          <IconButton icon={ClipboardPaste} label="Import player data" onPress={props.onImport} />
+        </If>
         <IconButton icon={History} label="History" onPress={props.onHistory} />
         <IconButton icon={SettingsIcon} label="Settings" onPress={props.onSettings} />
       </View>

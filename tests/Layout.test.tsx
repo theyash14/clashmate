@@ -153,9 +153,9 @@ test("the Overview has two columns once there is room, and a page keeps its widt
   expect(beside(wide)).toBe(true);
   await wide.press("label:Timers page");
   const title = wide.layout("role:header[Timers]")!;
-  const more = wide.layout("label:More options")!;
+  const last = wide.layout("label:Import player data")!;
   // 592 in the middle of what the rail leaves; the button's own margin stands out.
-  expect([title.x, more.x + more.width]).toEqual([80 + 1020 / 2 - 296, 80 + 1020 / 2 + 296 + 12]);
+  expect([title.x, last.x + last.width]).toEqual([80 + 1020 / 2 - 296, 80 + 1020 / 2 + 296 + 12]);
 });
 
 test("sheets stay in the middle of a wide window", async () => {

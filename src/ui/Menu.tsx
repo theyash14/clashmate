@@ -4,7 +4,7 @@ import { EllipsisVertical } from "nsh-icon-lucide";
 import { Icon } from "./Icon";
 import { colors, radius, type } from "./theme";
 
-/** What a top bar, or a row, has no room for. */
+/** What a row has no room for. The pages' top bars have buttons instead. */
 export function MoreMenu(props: { label?: string; end?: boolean; items: { icon: string; label: string; danger?: boolean; onSelect: () => void }[] }) {
   return (
     <Menu

@@ -1,5 +1,5 @@
 import { cleanup, computed, effect, linkedSignal, safeArea, Scroll, signal, Text, View, type ScrollRef } from "nsh";
-import { Bell, ClipboardPaste, Plus, SlidersHorizontal, TimerOff } from "nsh-icon-lucide";
+import { ClipboardPaste, Plus, SlidersHorizontal, TimerOff } from "nsh-icon-lucide";
 import { arrangeTimers, FilterSheet, setTimerArrangement, TIMER_CHOICES, timerArrangement, untouched } from "./arrange";
 import { BuilderStrip, Outdated } from "./BuilderStrip";
 import { createClock, ended } from "./clock";
@@ -13,7 +13,6 @@ import { StartTimerSheet, TimerSheet } from "./TimerSheets";
 import { Action, IconButton, ListRow, PressRow, TextAction } from "./ui/Button";
 import { Artwork, Icon } from "./ui/Icon";
 import { largeText, low, pageBottom, pageGutter } from "./ui/layout";
-import { MoreMenu } from "./ui/Menu";
 import { createFade, smoothly } from "./ui/motion";
 import { VillageSwitch } from "./ui/Segments";
 import { colors, divider, finishing, radius, type } from "./ui/theme";
@@ -24,7 +23,7 @@ import { Progress, TimeText } from "./UpgradeRow";
 const HOLD = 1500;
 
 /** The timers of one village: what is ready, then the next to finish, large, and the rest by the day they end. */
-export function TimersScreen(props: { onImport: () => void; onReminders: () => void }) {
+export function TimersScreen(props: { onImport: () => void }) {
   const data = computed(() => overview(inBuilderBase()));
   const timers = computed(() => data()?.timers ?? []);
   /** Closed again on another page or profile. */
@@ -75,21 +74,19 @@ export function TimersScreen(props: { onImport: () => void; onReminders: () => v
     <View style={{ flex: 1, paddingTop: safeArea().top }}>
       <View style={{ minHeight: 64, flexDirection: "row", alignItems: "center", paddingLeft: pageGutter(640), paddingRight: pageGutter(640) - 12 }}>
         <Text role="header" style={[type.headlineSmall, { flex: 1, color: colors().textHigh }]}>Timers</Text>
+        {/* Without a timer the page has its own buttons for both. */}
         <If when={timers().length > 0}>
+          <If when={village()?.catalogReady}>
+            <IconButton icon={Plus} label="Start a timer" onPress={() => starting.set(true)} />
+          </If>
           <IconButton
             icon={SlidersHorizontal}
             label="Sort and filter"
             active={!untouched(timerArrangement(), TIMER_CHOICES)}
             onPress={() => arranging.set(true)}
           />
+          <IconButton icon={ClipboardPaste} label="Import player data" onPress={props.onImport} />
         </If>
-        <MoreMenu
-          items={[
-            ...(village()?.catalogReady ? [{ icon: Plus, label: "Start a timer", onSelect: () => starting.set(true) }] : []),
-            { icon: ClipboardPaste, label: "Import player data", onSelect: props.onImport },
-            { icon: Bell, label: "Notifications", onSelect: props.onReminders },
-          ]}
-        />
       </View>
       <Scroll ref={(node) => (scroll = node)} testID="timers" style={{ flex: 1 }} contentStyle={{ paddingHorizontal: pageGutter(640), paddingBottom: 24 + pageBottom(), gap: 12 }}>
         <If when={data()}>

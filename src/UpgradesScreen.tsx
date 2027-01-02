@@ -1,6 +1,6 @@
 import { computed, effect, List, safeArea, Scroll, signal, Text, View, type ListRef } from "nsh";
 import { BackHandler } from "nsh/mobile";
-import { Bell, ChevronRight, ClipboardPaste, FlaskConical, Info, PawPrint, Search, SlidersHorizontal, Ticket, X } from "nsh-icon-lucide";
+import { ChevronRight, ClipboardPaste, FlaskConical, Info, PawPrint, Search, SlidersHorizontal, Ticket, X } from "nsh-icon-lucide";
 import { arrangement, FilterSheet, setArrangement, untouched, UPGRADE_CHOICES } from "./arrange";
 import { Outdated, plural, QueueStrip } from "./BuilderStrip";
 import { catalogPhase, syncCatalog } from "./catalog";
@@ -15,7 +15,6 @@ import { CollapsingHeader, createCollapse } from "./ui/CollapsingHeader";
 import { Icon, prefetchArtwork } from "./ui/Icon";
 import { SearchInput } from "./ui/Input";
 import { largeText, pageBottom, pageGutter } from "./ui/layout";
-import { MoreMenu } from "./ui/Menu";
 import { createFade } from "./ui/motion";
 import { Note } from "./ui/Note";
 import { ScrollTabs } from "./ui/ScrollTabs";
@@ -54,7 +53,6 @@ export function UpgradesScreen(props: {
   /** `false` while another page shows in its place. */
   shown: boolean;
   onImport: () => void;
-  onReminders: () => void;
 }) {
   const searching = signal(false);
   const query = signal("");
@@ -162,6 +160,7 @@ export function UpgradesScreen(props: {
           when={searching()}
           else={
             <>
+              <IconButton icon={Search} label="Search upgrades" onPress={() => searching.set(true)} />
               <If when={village()}>
                 <IconButton
                   icon={SlidersHorizontal}
@@ -169,15 +168,8 @@ export function UpgradesScreen(props: {
                   active={!untouched(arrangement(), UPGRADE_CHOICES)}
                   onPress={() => arranging.set(true)}
                 />
+                <IconButton icon={ClipboardPaste} label="Import player data" onPress={props.onImport} />
               </If>
-              <MoreMenu
-                items={[
-                  { icon: Search, label: "Search upgrades", onSelect: () => searching.set(true) },
-                  { icon: ClipboardPaste, label: "Import player data", onSelect: props.onImport },
-                  ...(village() ? [{ icon: Ticket, label: "Gold Pass", onSelect: () => passing.set(true) }] : []),
-                  { icon: Bell, label: "Notifications", onSelect: props.onReminders },
-                ]}
-              />
             </>
           }
         >

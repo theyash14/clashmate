@@ -18,7 +18,6 @@ import { UpgradesScreen } from "./UpgradesScreen";
 export function HomeScreen(props: {
   top: boolean;
   onImport: () => void;
-  onReminders: () => void;
   onHistory: () => void;
   onSettings: () => void;
 }) {
@@ -65,18 +64,17 @@ export function HomeScreen(props: {
             <UpgradesScreen
               shown={props.top && page() === "upgrades"}
               onImport={props.onImport}
-              onReminders={props.onReminders}
             />
           </PageView>
         </If>
         <If when={heroes()}>
           <PageView id="heroes" still={first === "heroes"}>
-            <HeroesScreen onImport={props.onImport} onReminders={props.onReminders} />
+            <HeroesScreen onImport={props.onImport} />
           </PageView>
         </If>
         <If when={timers()}>
           <PageView id="timers" still={first === "timers"}>
-            <TimersScreen onImport={props.onImport} onReminders={props.onReminders} />
+            <TimersScreen onImport={props.onImport} />
           </PageView>
         </If>
         <Snackbar />

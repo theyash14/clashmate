@@ -121,14 +121,7 @@ test("reviews, saves and shows an import with its hall, locks and timers", async
   expect(app.shows("Double Cannon")).toBe(true);
   expect(app.shows("Cannon #1")).toBe(false);
 
-  await app.press("label:More options");
-  await app.press("Notifications");
-  await app.waitFor("Timer finished");
-  expect(app.shows("Turn on notifications")).toBe(true);
-  await app.back();
-
-  await app.press("label:More options");
-  await app.press("Import player data");
+  await app.press("label:Import player data");
   await app.press("Paste from clipboard");
   await app.waitFor("You already imported this copy for #P0Y8.");
   expect(app.shows("Add profile")).toBe(false);
@@ -298,8 +291,7 @@ test("shows timers with their sheet, and starts one with the time left", async (
   expect(app.shows("Remind me when it’s done")).toBe(false);
   await app.back();
 
-  await app.press("label:More options");
-  await app.press("Start a timer");
+  await app.press("label:Start a timer");
   await app.press("text:Archer Queen >> nth=0");
   await app.waitFor("Archer Queen · 2 → 3. Change the time left if the upgrade began earlier in the game.");
   // The whole upgrade is two hours; 90 is more minutes than there are.
@@ -361,7 +353,7 @@ test("profiles are listed, switched and deleted after a question", async () => {
   // A row's options lead to the import and to deleting; Cancel keeps the profile.
   await app.press("label:Profiles, Vega");
   await app.press("label:Options for Vega");
-  await app.press("Import player data");
+  await app.press("text:Import player data");
   await app.waitFor("Paste from clipboard");
   await app.back();
   await app.press("label:Profiles, Vega");
@@ -499,15 +491,10 @@ test("settings keep the appearance, retry the game data and show every license",
   await again.press("System");
   expect(Settings.theme(dir)).toBe("system");
 
-  // The same switches as behind the bell.
   await again.press("label:Builder free");
   expect(Reminders.switches(dir)).toContain('"builderFree":false');
   await again.back();
   await again.press("label:Upgrades page");
-  await again.press("label:More options");
-  await again.press("Notifications");
-  expect(again.accessibility("label:Builder free")?.checked).toBe("false");
-  await again.back();
   await again.press("label:Overview page");
   await again.press("label:Settings");
   await again.waitFor("Appearance");

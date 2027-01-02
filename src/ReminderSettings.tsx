@@ -3,12 +3,11 @@ import { allowed, allowNotifications, exactAllowed, openExactSettings, setSwitch
 import { Group, SettingRow, SwitchRow } from "./ui/Settings";
 
 /**
- * What the app notifies about, for all timers: a part of the settings, and what the bell opens. What Android
- * has to allow shows only while it is missing; without notifications nothing else counts.
+ * What the app notifies about, for all timers: a part of the settings. What Android has to allow shows only while it is missing; without notifications nothing else counts.
  */
-export function ReminderSettings(props: { title?: string }) {
+export function ReminderSettings() {
   return (
-    <Group title={props.title}>
+    <Group title="Notifications">
       <If when={!allowed()}>
         <SettingRow
           icon={Bell}

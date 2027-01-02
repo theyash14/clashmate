@@ -9,7 +9,7 @@ const KEPT = 30 * 60 * 1000;
 const PAGES = ["overview", "upgrades", "heroes", "timers"] as const;
 const TABS: Tab[] = ["defenses", "resources", "army", "traps", "walls"];
 /** The pages above those that open again. An import does not: its text is private and is not kept. */
-const ABOVE = ["history", "settings", "reminders"] as const;
+const ABOVE = ["history", "settings"] as const;
 
 export type Page = (typeof PAGES)[number];
 export type Above = (typeof ABOVE)[number];

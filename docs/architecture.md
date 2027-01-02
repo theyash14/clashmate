@@ -52,7 +52,7 @@ A screen calls a function in `src/data.ts`, which calls Rust and gets JSON text 
 whatever changes data calls `changed()`, and every screen that has read it reads again. NSH components run once, and only
 what reads a signal in JSX or a closure is updated.
 
-History, Settings, licenses, import and the reminders page open above the navigation bar's pages, on the stack in
+History, Settings, licenses and import open above the navigation bar's pages, on the stack in
 `App.tsx`. After Android closed the app, it opens where it was for half an hour. An open sheet, a search or an import does
 not come back; the text of an import is private and is not kept for that.
 
