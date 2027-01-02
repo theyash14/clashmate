@@ -41,6 +41,10 @@
       "background": {
         "light": "#F4F4F5",
         "dark": "#0B0B0C"
+      },
+      "image": {
+        "light": "assets/brand/splash-light.png",
+        "dark": "assets/brand/splash-dark.png"
       }
     }
   },
