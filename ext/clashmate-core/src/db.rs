@@ -12,7 +12,7 @@ use rusqlite::Connection;
 
 use crate::{catalog, village::Village};
 
-const SCHEMA_VERSION: i64 = 6;
+const SCHEMA_VERSION: i64 = 7;
 
 pub fn text(error: impl std::fmt::Display) -> String {
     error.to_string()
@@ -193,6 +193,10 @@ fn upgrade(conn: &mut Connection, version: i64) -> rusqlite::Result<()> {
             "ALTER TABLE imports ADD COLUMN potions TEXT;
              ALTER TABLE profiles ADD COLUMN season_seen_ms INTEGER;",
         )?;
+    }
+    if version < 7 {
+        // When the Clock Tower can be used again, by the export.
+        tx.execute_batch("ALTER TABLE imports ADD COLUMN clock_ready_ms INTEGER;")?;
     }
     tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
     tx.commit()

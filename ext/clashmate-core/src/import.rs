@@ -20,6 +20,8 @@ const SUSPICIOUS_AGE_MS: i64 = 365 * 5 * DAY_MS;
 
 pub const TOWN_HALL: i64 = 1_000_001;
 pub const BUILDER_HALL: i64 = 1_000_034;
+/// The last level of the Town Hall's weapon.
+const WEAPON_DONE: i64 = 5;
 
 /// Section, item type, and whether it is in the Builder Base.
 const SECTIONS: [(&str, &str, bool); 15] = [
@@ -121,6 +123,15 @@ pub struct Entity {
     pub name: Option<String>,
     pub attributes: Option<String>,
     pub timer: Option<Timer>,
+    /// What the timer upgrades, when that is not the item itself.
+    pub part: Option<Part>,
+}
+
+/// A part of a building with levels of its own, which the game data doesn't have.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Part {
+    pub name: &'static str,
+    pub level: Option<i64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -139,6 +150,8 @@ pub struct Import {
     pub entities: Vec<Entity>,
     /// What made upgrades faster when the game made the export.
     pub potions: Vec<Potion>,
+    /// When the Clock Tower can be used again.
+    pub clock_ready_ms: Option<i64>,
     pub warnings: BTreeMap<Warning, usize>,
     pub town_hall: Option<i64>,
     pub builder_hall: Option<i64>,
@@ -194,7 +207,17 @@ fn entity(object: &Map<String, Value>, kind: &'static str, builder: bool, payloa
     let data_id = whole(object.get("data"))?.filter(|id| *id > 0).ok_or(())?;
     let level = int(object.get("lvl"))?;
     let count = int(object.get("cnt"))?.unwrap_or(1);
-    let seconds = whole(object.get("timer"))?;
+    let own = whole(object.get("timer"))?.filter(|s| *s > 0);
+    let part = match own {
+        // The hall waits for its weapon's last level, so until then the time is the weapon's.
+        Some(_) if data_id == TOWN_HALL => {
+            let weapon = int(object.get("weapon"))?.filter(|w| (0..WEAPON_DONE).contains(w));
+            weapon.map(|level| Part { name: "Town Hall weapon", level: Some(level) })
+        }
+        Some(_) => None,
+        None => inner_timer(object).map(|_| Part { name: "Crafted defense", level: None }),
+    };
+    let seconds = own.or_else(|| inner_timer(object));
     let name = text(object.get("name"))?;
     if level.is_some_and(|l| l < 0) || count <= 0 {
         return Err(());
@@ -209,10 +232,18 @@ fn entity(object: &Map<String, Value>, kind: &'static str, builder: bool, payloa
         source_path: String::new(),
         name,
         attributes: (!attributes.is_empty()).then(|| Value::Object(attributes).to_string()),
-        timer: seconds.filter(|s| *s > 0).map(|seconds| Timer {
+        part,
+        timer: seconds.map(|seconds| Timer {
             seconds,
             ends_ms: seconds.checked_mul(1000).and_then(|ms| potions::finish(potions, kind, builder, payload_ms, ms)),
         }),
+    })
+}
+
+/// The timer of a part inside a record, as the modules of a crafted defense are. Only one is upgraded at a time.
+fn inner_timer(object: &Map<String, Value>) -> Option<i64> {
+    object.values().filter_map(Value::as_array).flatten().filter_map(Value::as_object).find_map(|part| {
+        whole(part.get("timer")).ok().flatten().filter(|s| *s > 0).or_else(|| inner_timer(part))
     })
 }
 
@@ -292,6 +323,7 @@ pub fn parse(raw: &str, known: &HashSet<i64>, now_ms: i64) -> Result<Import, Fat
         experience: field("experienceLevel"),
         trophies: field("trophies"),
         entities,
+        clock_ready_ms: potions::clock_ready(root.get("boosts"), payload_ms),
         potions,
         warnings,
     })

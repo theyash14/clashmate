@@ -9,7 +9,7 @@ import { hasBuilderBase, inBuilderBase, showBuilderBase, spot } from "./place";
 import { failureText, officialState, refreshOfficial } from "./player";
 import { DeleteProfileDialog, ProfilesSheet } from "./ProfileSheets";
 import { CATEGORIES, type Picked, ProgressChart } from "./ProgressChart";
-import { NewSeason } from "./PotionStrip";
+import { GoldPassHint } from "./PotionStrip";
 import { createSheet } from "./sheet";
 import { TimerRow } from "./TimerRow";
 import { removed } from "./timers";
@@ -170,7 +170,7 @@ export function OverviewScreen(props: {
         >
           <View ref={(node) => (top = node)} style={{ position: "absolute", top: 0, left: 0, width: 1, height: 1 }} />
           <If when={village()} else={<Welcome onImport={props.onImport} />}>
-            <If when={goldPass().ask}><NewSeason /></If>
+            <If when={goldPass().ask || goldPass().guess}><GoldPassHint /></If>
             <Outdated now={now()} />
             <If when={hasBuilderBase()}>
               <VillageSwitch builderBase={inBuilderBase()} onChange={(on) => showBuilderBase(on)} />

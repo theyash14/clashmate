@@ -28,6 +28,8 @@ function applyTheme() {
 /** The data of the Kotlin app comes first: nothing may show or change before it is here. */
 function App() {
   const moving = signal(Move.needed(dataDir) === "yes");
+  // The start after the move: until then the old files are the way back.
+  if (!untracked(moving)) Move.clean(dataDir);
   applyTheme();
   const done = () => {
     applyTheme();

@@ -97,7 +97,7 @@ export function RemindersStep(props: { onDone: () => void }) {
     asking.set(true);
     try {
       // They can be off from before all data was deleted.
-      if (await setSwitch("timer_finished", true)) await setSwitch("builder_free", true);
+      if (await setSwitch("timer_finished", true)) for (const key of ["builder_free", "lab_free", "clock_tower"] as const) await setSwitch(key, true);
     } finally {
       props.onDone();
     }

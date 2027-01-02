@@ -389,6 +389,22 @@ fn deleting_everything_removes_the_old_files() {
 }
 
 #[test]
+fn the_old_files_go_once_they_were_moved() {
+    let old = Old::new("clean", 10);
+    // Before the move nothing may be lost.
+    assert_eq!(clean(&old.d()), Ok(()));
+    assert_eq!(left(&old, "profiles"), 2);
+    run(&old.d(), NOW).unwrap();
+    let Old { dir, conn } = old;
+    drop(conn);
+    let old = Old { dir, conn: Connection::open_in_memory().unwrap() };
+    assert_eq!((clean(&old.d()), clean(&old.d())), (Ok(()), Ok(())));
+    assert_eq!(fs::read_dir(old.dir.0.join("databases")).unwrap().count(), 0);
+    assert_eq!(fs::read_dir(old.dir.0.join("files/datastore")).unwrap().count(), 0);
+    assert_eq!((needed(&old.d()), old.rows("count(*)", "profiles")), (Ok(false), vec![json!([2])]));
+}
+
+#[test]
 fn a_deleted_import_leaves_the_old_files_too() {
     let old = Old::new("forget-import", 10);
     run(&old.d(), NOW).unwrap();

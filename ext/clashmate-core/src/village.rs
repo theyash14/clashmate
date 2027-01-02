@@ -111,6 +111,8 @@ pub struct Village {
     boosts: Boosts,
     /// Those of the newest export, also when they are over.
     potions: Vec<Potion>,
+    /// When the Clock Tower can be used again, by the newest export.
+    clock_ready_ms: Option<i64>,
     /// The artwork of a resource by its slug.
     resources: HashMap<String, String>,
 }
@@ -727,9 +729,10 @@ impl Village {
 
         let halls = official.map_or([None; 2], |s| s.halls);
         let boosts = Boosts::of(conn, &info.tag)?.unwrap_or_default();
-        let potions: Option<String> = conn.query_row("SELECT potions FROM imports WHERE id = ?1", [import], |r| r.get(0))?;
+        let (potions, clock_ready_ms): (Option<String>, _) =
+            conn.query_row("SELECT potions, clock_ready_ms FROM imports WHERE id = ?1", [import], |r| Ok((r.get(0)?, r.get(1)?)))?;
         let potions = potions.and_then(|json| serde_json::from_str(&json).ok()).unwrap_or_default();
-        Ok(Some(Village { info, items, levels, ores, timers, halls, boosts, potions, resources }))
+        Ok(Some(Village { info, items, levels, ores, timers, halls, boosts, potions, clock_ready_ms, resources }))
     }
 
     /// How long the upgrade of a timer takes in all.
@@ -831,6 +834,11 @@ impl Village {
         taken
     }
 
+    /// Whether what an item is upgraded to lies beyond its last level: a supercharge, whose own levels the game data lacks.
+    fn supercharges(&self, item: &Item) -> bool {
+        item.kind == "building" && self.levels(item).iter().map(|l| l.level).max().is_some_and(|last| item.level >= last)
+    }
+
     /// The number of each item's first copy, and how many copies there are: highest level first.
     fn numbers(&self) -> Vec<(i64, i64)> {
         let mut order: Vec<usize> = (0..self.items.len()).collect();
@@ -909,7 +917,8 @@ impl Village {
                 let level = levels.iter().find(|l| l.level == target);
                 out.push(Row {
                     seconds: level.and_then(|l| l.seconds).map(|s| self.whole(timer, item, s)),
-                    next: Some(target),
+                    // A level the game data doesn't know is a supercharge.
+                    next: level.map(|l| l.level).or((!self.supercharges(item)).then_some(target)),
                     state: if timer.ends_ms > now_ms { State::Running } else { State::Ready },
                     ends_at: Some(ends_at(timer)),
                     faster: self.faster(timer),

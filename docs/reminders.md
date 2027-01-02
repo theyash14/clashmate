@@ -18,10 +18,15 @@ database, because the history takes its time from it.
 |---|---|
 | The timer's own reminder is on, and "Timer finished" too | "Upgrade complete" |
 | Otherwise, when "Builder free" is on and the upgrade takes a builder | "A builder is free" |
+| Otherwise, when "Laboratory or Pet House free" is on and the upgrade is one of theirs | "The Laboratory is free", or the Star Laboratory or Pet House |
 | Otherwise | none |
 
-A timer's own reminder is off until the player turns it on, when starting the timer or later. Laboratory and Pet House upgrades take no builder, so they need
-it. Both switches in Settings are on from the start, but nothing shows until Android allows notifications. The app asks for that
+Two more don't come from a timer. "Clock Tower ready" is for the moment that the newest export gives ([data.md](data.md#potions)). Each
+event of the game has its own reminder in its sheet, off until the player turns it on ([data.md](data.md#events)); the plan has
+the next two of each, as the app may not be opened in between. Their IDs are far above those of the timers.
+
+A timer's own reminder is off until the player turns it on, when starting the timer or later. The switches in Settings are on from
+the start, but nothing shows until Android allows notifications. The app asks for that
 when a reminder is turned on. Until then the settings show "Turn on notifications" first, and the switches wait, shown as off.
 
 A press on a notification opens the app with the link `clashmate://timers/<timer>`, which shows Timers in that timer's

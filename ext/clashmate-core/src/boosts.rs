@@ -104,6 +104,57 @@ pub fn seen(conn: &Connection, tag: &str, now_ms: i64) -> rusqlite::Result<usize
     conn.execute("UPDATE profiles SET season_seen_ms = ?2 WHERE tag = ?1", params![tag, season_end(now_ms)])
 }
 
+/// The most that helpers take off an upgrade between two imports: more must come from a boost.
+const HELPERS: i64 = 12 * HOUR;
+
+/// The boosts for builders and for research that the two newest imports point to: what began between them has less time
+/// left than it would without. `None` unless this season's imports are clear about it, or once the player has said no.
+pub fn guess(conn: &Connection, tag: &str, now_ms: i64) -> rusqlite::Result<Option<(i64, i64)>> {
+    let until = season_end(now_ms);
+    let imports: Vec<(i64, i64, bool)> = conn
+        .prepare(
+            "SELECT i.id, i.payload_ms, i.potions IS NOT NULL FROM imports i JOIN profiles p USING (tag)
+             WHERE tag = ?1 AND coalesce(p.season_seen_ms, 0) < ?2 ORDER BY i.payload_ms DESC, i.id DESC LIMIT 2",
+        )?
+        .query_map(params![tag, until], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    let &[(new, at, drunk), (old, before, drunk_before)] = &imports[..] else { return Ok(None) };
+    let window = (at - before) / 1000;
+    // An upgrade of another season has that one's boost, and a potion takes off more than any. After a day one can have come and gone.
+    if drunk || drunk_before || window > DAY || season_end(before) != until {
+        return Ok(None);
+    }
+    let mut query = conn.prepare(
+        "SELECT t.kind, t.seconds, l.seconds FROM timers t
+         JOIN catalog_levels l ON l.data_id = t.data_id AND l.level = t.from_level + 1
+         WHERE t.import_id = ?1 AND NOT t.builder AND t.seconds > 0 AND l.seconds > 0 AND NOT EXISTS (
+            SELECT 1 FROM timers o WHERE o.import_id = ?2 AND o.data_id = t.data_id AND o.from_level = t.from_level)",
+    )?;
+    let begun = query.query_map([new, old], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?)))?;
+    // For builders and for research: `None` while nothing says, else the boost, 0 when the signs disagree.
+    let mut found: [Option<i64>; 2] = [None; 2];
+    for upgrade in begun {
+        let (kind, left, full) = upgrade?;
+        let time = |step: i64| Boosts { builder: step, research: step, until_ms: until }.seconds(full, &kind, false);
+        // Equipment and helpers have no boost.
+        if time(20) == full {
+            continue;
+        }
+        // It began after the older import, so it took no longer than this.
+        let most = left + window + 60;
+        let fits: Vec<i64> = STEPS.into_iter().filter(|&s| (left..=most).contains(&time(s))).collect();
+        let sign = match fits[..] {
+            [0] => 0,
+            [step] if full - most >= HELPERS => step,
+            _ => continue,
+        };
+        let part = &mut found[usize::from(queue(&kind, false).is_some())];
+        *part = Some(if part.is_none_or(|known| known == sign) { sign } else { 0 });
+    }
+    let [builder, research] = found.map(Option::unwrap_or_default);
+    Ok((builder + research > 0).then_some((builder, research)))
+}
+
 /// When the season that runs at `now_ms` ends: on the first of a month at 8:00 UTC.
 pub fn season_end(now_ms: i64) -> i64 {
     let (year, month) = month_of((now_ms - 8 * HOUR * 1000).div_euclid(DAY * 1000));
@@ -112,7 +163,7 @@ pub fn season_end(now_ms: i64) -> i64 {
 }
 
 /// Days from 1970 to the first of a month, after Howard Hinnant's `days_from_civil` (public domain).
-fn first_of(year: i64, month: i64) -> i64 {
+pub fn first_of(year: i64, month: i64) -> i64 {
     // A year from March on, so that the day of a leap year is its last.
     let y = if month <= 2 { year - 1 } else { year };
     let era = y.div_euclid(400);
@@ -122,7 +173,7 @@ fn first_of(year: i64, month: i64) -> i64 {
 }
 
 /// The year and month of a day since 1970.
-fn month_of(day: i64) -> (i64, i64) {
+pub fn month_of(day: i64) -> (i64, i64) {
     // Near enough to be the right month or the one before.
     let months = day * 400 * 12 / 146_097 - 1;
     let of = |n: i64| (1970 + n.div_euclid(12), n.rem_euclid(12) + 1);

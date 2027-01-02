@@ -58,12 +58,6 @@ Releases made on GitHub, 1.0.1 included, have no symbols, so their crash logs sh
 Versions built on this PC with `tools/release.ps1` have a `-symbols.so` beside the APK, the library with those names. Copy
 the one of the crashed version to a folder as `libnsh.so`, and run `ndk-stack -sym <folder> -dump <crash log>` from the NDK.
 
-## The spare Kotlin app
-
-`release/clashmate-back-0.6.1.apk` is the signed Kotlin app 0.6.0 with build 900. `adb install -r` puts it over this app in
-place while the phone has a lower build. It shows the data as it was at the switch, without anything imported since.
-After that, this app needs a build above 900 to come back. The file can be deleted from January 2027 on.
-
 ## Keep safe
 
 Without the key, no update can ever be installed over the app. Keep copies in a private place outside this PC, never in Git

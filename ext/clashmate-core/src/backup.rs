@@ -19,7 +19,10 @@ const FORMAT: i64 = 1;
 const APP: &str = "ClashMate";
 /// What a backup starts with, whole or cut off.
 const START: &str = r#"{"app":"ClashMate","#;
-const SETTINGS: [&str; 3] = ["theme", "timer_finished", "builder_free"];
+const SETTINGS: [&str; 9] = [
+    "theme", "timer_finished", "builder_free", "lab_free", "clock_tower", "event_raid_weekend", "event_clan_games",
+    "event_war_league", "event_season",
+];
 
 const FOREIGN: &str = "This file isn’t a ClashMate backup.";
 const NEWER: &str = "This backup is from a newer version of ClashMate. Update the app, then restore it.";

@@ -5,12 +5,20 @@ import { Alarms } from "nsh-alarms";
 import { changed, dataDir, parse, revision } from "./data";
 import { attempt } from "./ui/Snackbar";
 
-export type SwitchKey = "timer_finished" | "builder_free";
+export type SwitchKey =
+  | "timer_finished"
+  | "builder_free"
+  | "lab_free"
+  | "clock_tower"
+  | "event_raid_weekend"
+  | "event_clan_games"
+  | "event_war_league"
+  | "event_season";
 
-/** "Timer finished" and "Builder free", on until turned off. */
+/** Those for all timers and the Clock Tower, on until turned off. */
 export const switches = () => {
   revision();
-  return parse<{ timerFinished: boolean; builderFree: boolean }>(Reminders.switches(dataDir));
+  return parse<{ timerFinished: boolean; builderFree: boolean; labFree: boolean; clockTower: boolean }>(Reminders.switches(dataDir));
 };
 
 const android = { allowed: signal(Alarms.notificationsEnabled()), exact: signal(Alarms.canScheduleExact()) };

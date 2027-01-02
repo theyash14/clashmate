@@ -4,8 +4,9 @@ import { arrangeTimers, FilterSheet, setTimerArrangement, TIMER_CHOICES, timerAr
 import { BuilderStrip, Outdated } from "./BuilderStrip";
 import { createClock, ended } from "./clock";
 import { artUrl, changed, comingDay, duration, moment, overview, type Timer, village } from "./data";
+import { EventsPart } from "./EventsPart";
 import { hasBuilderBase, inBuilderBase, page, showBuilderBase, spot } from "./place";
-import { PotionStrip } from "./PotionStrip";
+import { ClockTowerStrip, PotionStrip } from "./PotionStrip";
 import { Figure } from "./SheetHead";
 import { spokenTimer, TimerRow } from "./TimerRow";
 import { removed, started } from "./timers";
@@ -98,6 +99,9 @@ export function TimersScreen(props: { onImport: () => void }) {
               <View style={{ opacity: fade }}>
                 <BuilderStrip builders={d().builders} now={now()} />
                 <PotionStrip potions={d().potions} timers={running().length > 0} now={now()} />
+                <If when={d().potions.some((p) => p.name === "Clock Tower" && p.endsAt > now()) ? null : d().clockTower}>
+                  {(clock) => <ClockTowerStrip clock={clock()} now={now()} />}
+                </If>
               </View>
             </View>
           )}
@@ -122,6 +126,9 @@ export function TimersScreen(props: { onImport: () => void }) {
             <If when={running().length > 1}>
               <Later timers={running().slice(1)} now={now()} onOpen={(t) => selectedId.set(t.id)} />
             </If>
+          </If>
+          <If when={!inBuilderBase()}>
+            <EventsPart now={now()} />
           </If>
         </View>
       </Scroll>

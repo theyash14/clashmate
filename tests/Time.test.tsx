@@ -229,3 +229,34 @@ test("a tap on a timer of the Overview opens it there", async () => {
   await app.waitFor("Remind me when it’s done");
   expect(app.shows("role:header[Timers]")).toBe(false);
 });
+
+test("an event gets its reminder in its sheet, and stands in the Home Village only", async () => {
+  await save({ buildings: [{ data: 1000001, lvl: 14 }], buildings2: [{ data: 1000034, lvl: 9 }] });
+  const plans: string[] = [];
+  const app = await start({
+    nsh: { "Notifications.requestPermission": () => "granted" },
+    "nsh-alarms": { "Alarms.notificationsEnabled": true, "Alarms.sync": (plan: string) => void plans.push(plan) },
+  });
+  const titles = () => (plans.length ? JSON.parse(plans.at(-1)!) : []).map((a: { title: string }) => a.title);
+  await app.press("label:Timers page");
+  for (const event of ["Raid Weekend", "Clan Games", "Clan War League sign-up", "Season end"]) expect(app.shows(event)).toBe(true);
+  await app.scroll("timers", 3000);
+  await app.press("Clan Games");
+  await app.press("text:Remind me");
+  await app.waitUntil(() => titles().includes("Clan Games have started"));
+  await app.press("text:Remind me");
+  await app.waitUntil(() => titles().length === 0);
+  await app.back();
+  await app.press("label:Builder Base");
+  await app.waitUntil(() => !app.shows("Events"));
+});
+
+test("the Clock Tower says when it can be used again", async () => {
+  await save({ boosts: { clocktower_cooldown: 7260 }, buildings: [{ data: 1000001, lvl: 14 }], buildings2: [{ data: 1000034, lvl: 9 }] });
+  const app = await start();
+  await app.press("label:Timers page");
+  expect(app.shows("Clock Tower")).toBe(false);
+  await app.press("label:Builder Base");
+  await app.waitFor("Clock Tower");
+  expect(app.shows("2h")).toBe(true);
+});

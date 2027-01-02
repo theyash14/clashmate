@@ -157,7 +157,7 @@ fn a_database_of_the_fourth_version_has_no_boosts_yet() {
         o.conn.execute_batch(
             "ALTER TABLE profiles DROP COLUMN builder_boost; ALTER TABLE profiles DROP COLUMN research_boost;
              ALTER TABLE profiles DROP COLUMN boosts_until_ms; ALTER TABLE profiles DROP COLUMN season_seen_ms;
-             ALTER TABLE imports DROP COLUMN potions; PRAGMA user_version = 4;",
+             ALTER TABLE imports DROP COLUMN potions; ALTER TABLE imports DROP COLUMN clock_ready_ms; PRAGMA user_version = 4;",
         )
     })
     .unwrap();
@@ -165,7 +165,7 @@ fn a_database_of_the_fourth_version_has_no_boosts_yet() {
     std::fs::create_dir_all(&old.0).unwrap();
     rusqlite::Connection::open(&file).unwrap().execute("VACUUM INTO ?1", [old.0.join("upgrades.sqlite").display().to_string()]).unwrap();
     assert_eq!(old.content(), before);
-    assert_eq!((old.count("pragma_user_version WHERE user_version = 6"), old.boosts()), (1, (0, 0)));
+    assert_eq!((old.count("pragma_user_version WHERE user_version = 7"), old.boosts()), (1, (0, 0)));
 }
 
 #[test]
@@ -175,7 +175,7 @@ fn a_database_of_the_fifth_version_keeps_its_timers_and_boosts() {
     // Back to how 1.9 left it.
     db::with(&dir.d(), |o| {
         o.conn.execute_batch(
-            "ALTER TABLE profiles DROP COLUMN season_seen_ms; ALTER TABLE imports DROP COLUMN potions; PRAGMA user_version = 5;",
+            "ALTER TABLE profiles DROP COLUMN season_seen_ms; ALTER TABLE imports DROP COLUMN potions; ALTER TABLE imports DROP COLUMN clock_ready_ms; PRAGMA user_version = 5;",
         )
     })
     .unwrap();
@@ -183,7 +183,7 @@ fn a_database_of_the_fifth_version_keeps_its_timers_and_boosts() {
     std::fs::create_dir_all(&old.0).unwrap();
     let file = rusqlite::Connection::open(dir.0.join("upgrades.sqlite")).unwrap();
     file.execute("VACUUM INTO ?1", [old.0.join("upgrades.sqlite").display().to_string()]).unwrap();
-    assert_eq!((old.content(), old.count("pragma_user_version WHERE user_version = 6"), old.boosts()), (before, 1, (20, 15)));
+    assert_eq!((old.content(), old.count("pragma_user_version WHERE user_version = 7"), old.boosts()), (before, 1, (20, 15)));
     assert_eq!(old.overview(false)["potions"], json!([]));
 }
 
@@ -891,9 +891,10 @@ fn a_reminder_is_off_until_turned_on_and_each_deadline_has_one_alert() {
                       { "data": 1000008, "lvl": 3, "timer": 1800 }],
         "units": [{ "data": 4000000, "lvl": 2, "timer": 7200 }],
     })));
-    // Without a reminder only builders are announced; a troop has none. The late one may be on its way.
+    // Without a reminder it says who is free. The late one may be on its way.
     let builder = |m: i64| format!("{m}: A builder is free, Cannon is finished.");
-    assert_eq!(plan(&dir), [builder(-30), builder(120)]);
+    let laboratory = || "60: The Laboratory is free, Barbarian is finished.".to_owned();
+    assert_eq!(plan(&dir), [builder(-30), laboratory(), builder(120)]);
     let timer = |name: &str| {
         let row = dir.rows(false, "", name).into_iter().find(|r| r["state"] == "running").unwrap();
         assert_eq!(row["reminder"], false);
@@ -908,12 +909,101 @@ fn a_reminder_is_off_until_turned_on_and_each_deadline_has_one_alert() {
         "60: Upgrade complete, Barbarian is ready.".into(),
         "120: Upgrade complete, Cannon is ready.".into()
     ]);
-    // "Timer finished" off: the troop is silent, and the cannon still frees a builder.
+    // "Timer finished" off: both still free somebody.
     assert_eq!(Reminders::set_switch(dir.d(), "timer_finished".into(), false), "");
+    assert_eq!(plan(&dir), [builder(-30), laboratory(), builder(120)]);
+    assert_eq!(Reminders::set_switch(dir.d(), "lab_free".into(), false), "");
     assert_eq!(plan(&dir), [builder(-30), builder(120)]);
     assert_eq!(Reminders::set_switch(dir.d(), "builder_free".into(), false), "");
     assert_eq!(plan(&dir), [""; 0]);
-    assert_eq!(Reminders::switches(dir.d()), r#"{"timerFinished":false,"builderFree":false}"#);
+    assert_eq!(Reminders::switches(dir.d()), r#"{"timerFinished":false,"builderFree":false,"labFree":false,"clockTower":true}"#);
+}
+
+#[test]
+fn the_clock_tower_says_when_it_is_ready() {
+    let dir = Dir::new("clock");
+    dir.catalog(CATALOG, "e").unwrap();
+    let village = |ago: i64, boosts: Value| json!({
+        "tag": "#P0Y8", "timestamp": db::now() - ago, "boosts": boosts, "buildings2": [{ "data": 1000034, "lvl": 9 }],
+    });
+    dir.import(&village(3600, json!({ "clocktower_cooldown": 7200 })));
+    assert_eq!(plan(&dir), ["60: The Clock Tower is ready, You can use it again in the Builder Base."]);
+    assert!(dir.overview(true)["clockTower"]["readyAt"].as_i64().unwrap() - db::now() > 3500);
+    assert_eq!(dir.overview(false)["clockTower"], Value::Null);
+    // A press leads to the Builder Base of that player.
+    let id = serde_json::from_str::<Value>(&Reminders::plan(dir.d())).unwrap()[0]["id"].as_u64().unwrap() as u32;
+    assert_eq!(Reminders::place(dir.d(), id), r##"{"tag":"#P0Y8","builder":true}"##);
+    assert_eq!(Reminders::set_switch(dir.d(), "clock_tower".into(), false), "");
+    assert_eq!(plan(&dir), [""; 0]);
+    assert_eq!(Reminders::set_switch(dir.d(), "clock_tower".into(), true), "");
+    // Only the newest import counts.
+    dir.import(&village(60, json!({ "clocktower_cooldown": 0 })));
+    assert_eq!((plan(&dir), &dir.overview(true)["clockTower"]), (vec![], &Value::Null));
+}
+
+#[test]
+fn a_timer_of_a_part_is_not_one_of_its_building() {
+    let dir = Dir::new("parts");
+    dir.catalog(CATALOG, "e").unwrap();
+    let village = |ago: i64| json!({
+        "tag": "#P0Y8", "timestamp": db::now() - ago,
+        "buildings": [{ "data": 1000001, "lvl": 14, "weapon": 2, "timer": 90_000 - ago }, { "data": 1000008, "lvl": 5, "timer": 80_000 - ago },
+                      { "data": 1000097, "types": [{ "data": 103000000, "modules": [{ "data": 102000000, "lvl": 3, "timer": 70_000 - ago }] }] }],
+    });
+    dir.import(&village(600));
+    let timers = || {
+        let shown = dir.overview(false);
+        assert_eq!(shown["builders"]["busy"], 3);
+        let of = |t: &Value| format!("{} {}>{}", t["title"].as_str().unwrap(), t["from"], t["to"]);
+        shown["timers"].as_array().unwrap().iter().map(of).collect::<Vec<_>>()
+    };
+    assert_eq!(timers(), ["Crafted defense null>null", "Cannon supercharge null>null", "Town Hall weapon 2>3"]);
+    let hall = dir.rows(false, "resources", "town hall").remove(0);
+    assert_ne!(hall["state"], "running");
+    assert_eq!(dir.rows(false, "defenses", "cannon")[0]["next"], Value::Null);
+    // Its reminder goes along into the next import.
+    let id = dir.overview(false)["timers"][2]["id"].as_u64().unwrap() as u32;
+    assert_eq!(Reminders::set(dir.d(), id, true), "");
+    dir.import(&village(60));
+    let on: Vec<_> = dir.overview(false)["timers"].as_array().unwrap().iter().map(|t| t["reminder"] == true).collect();
+    assert_eq!((timers().len(), on), (3, vec![false, false, true]));
+}
+
+#[test]
+fn two_imports_show_a_boost_that_is_not_set() {
+    let guess = |name: &str, seconds: i64, left: i64, more: Value, hours: i64| {
+        let dir = Dir::new(name);
+        dir.catalog(CATALOG, "e").unwrap();
+        db::with(&dir.d(), |o| o.change(|c| c.execute("UPDATE catalog_levels SET seconds = ?1", [seconds]))).unwrap();
+        let village = |ago: i64, timer: Value| {
+            let mut cannon = json!({ "data": 1000008, "lvl": 2 });
+            cannon.as_object_mut().unwrap().extend(timer.as_object().unwrap().clone());
+            let mut village = json!({ "tag": "#P0Y8", "timestamp": db::now() - ago, "buildings": [{ "data": 1000001, "lvl": 14 }, cannon] });
+            village.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+            village
+        };
+        dir.import(&village(60 + hours * 3600, json!({})));
+        dir.import(&village(60, json!({ "timer": left })));
+        let of = || serde_json::from_str::<Value>(&GoldPass::get(dir.d())).unwrap()["guess"].clone();
+        let found = of();
+        if !found.is_null() {
+            assert_eq!((GoldPass::skip(dir.d()), of()), (String::new(), Value::Null));
+        }
+        found
+    };
+    let day = 86_400;
+    // In the first hours of a season the older import is from the one before, which says nothing.
+    if season_end(db::now_ms() - 30 * 3_600_000) != season_end(db::now_ms()) {
+        return;
+    }
+    // Ten days that began within two hours: eight of them are left with 20 %, 8.5 with 15 %.
+    assert_eq!(guess("guess-20", 10 * day, 8 * day - 3600, json!({}), 2), json!({ "builder": 20, "research": 0 }));
+    assert_eq!(guess("guess-15", 10 * day, 8 * day + day / 2 - 3600, json!({}), 2), json!({ "builder": 15, "research": 0 }));
+    // The whole time, one that helpers can have made shorter, a potion, and imports that lie too far apart.
+    assert_eq!(guess("guess-full", 10 * day, 10 * day - 3600, json!({}), 2), Value::Null);
+    assert_eq!(guess("guess-short", 2 * day, 2 * day * 8 / 10 - 1800, json!({}), 2), Value::Null);
+    assert_eq!(guess("guess-potion", 10 * day, 8 * day - 3600, json!({ "boosts": { "builder_boost": 600 } }), 2), Value::Null);
+    assert_eq!(guess("guess-far", 10 * day, 8 * day - 3600, json!({}), 26), Value::Null);
 }
 
 #[test]

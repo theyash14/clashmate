@@ -32,7 +32,8 @@ export function empty() {
   done(Settings.setPlace(dir, ""));
   done(Settings.setTheme(dir, "system"));
   done(Settings.setBackedUp(dir, 0));
-  for (const [key, on] of [["timer_finished", true], ["builder_free", true]] as const) done(Reminders.setSwitch(dir, key, on));
+  for (const key of ["timer_finished", "builder_free", "lab_free", "clock_tower"]) done(Reminders.setSwitch(dir, key, true));
+  for (const key of ["raid_weekend", "clan_games", "war_league", "season"]) done(Reminders.setSwitch(dir, `event_${key}`, false));
 }
 
 /** The same, with the game data (of `body`, else the fixture) downloaded just now. */
