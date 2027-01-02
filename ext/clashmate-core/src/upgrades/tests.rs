@@ -309,6 +309,8 @@ fn a_boost_lowers_the_next_upgrades_until_the_season_ends() {
     let short = row("Archer Queen").2;
     assert_ne!(Upgrades::start(dir.d(), id, short as u32), "null");
     assert_eq!((timer("Barbarian King"), timer("Archer Queen")), (2400, short));
+    // The season has to end after the upgrade began, and both can be in the same millisecond.
+    std::thread::sleep(std::time::Duration::from_millis(5));
     db::write(&dir.d(), |c| c.execute("UPDATE profiles SET boosts_until_ms = ?1", [db::now_ms() - 1])).unwrap();
     db::with(&dir.d(), |o| o.change(|_| Ok(()))).unwrap();
     assert_eq!((dir.boosts(), row("Archer").1), ((0, 0), archer.1));
