@@ -160,3 +160,23 @@ test("after the next to finish, the timers stand under the day they end", async 
   expect(app.shows("In progress")).toBe(true);
   expect(app.shows("After that")).toBe(false);
 });
+
+test("the word about blocked notifications goes once Android allows them", async () => {
+  await save({ buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3, timer: 90000 }] });
+  let allowed = false;
+  const app = await start({
+    nsh: { "Notifications.requestPermission": () => (allowed ? "granted" : "denied") },
+    "nsh-alarms": { "Alarms.notificationsEnabled": () => allowed, "Alarms.sync": () => {} },
+  });
+  const blocked = "Notifications are off. Allow them in Android settings to get reminders.";
+  await app.press("label:Timers page");
+  await app.press("text:Cannon");
+  await app.press("text:Remind me when it’s done");
+  expect(app.shows(blocked)).toBe(true);
+  // As after a visit to Android's settings.
+  await app.setLifecycle("background");
+  allowed = true;
+  await app.setLifecycle("active");
+  expect(app.shows(blocked)).toBe(false);
+  expect(app.shows("text:Remind me when it’s done")).toBe(true);
+});
