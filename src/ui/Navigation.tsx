@@ -3,7 +3,7 @@ import { Tab, Tabs } from "nsh/base";
 import { settled } from "./Bar";
 import { Icon } from "./Icon";
 import { BAR, barBottom, barSide, RAIL, railed } from "./layout";
-import { colors, radius, sliding, type } from "./theme";
+import { colors, PRESSED, pressing, radius, sliding, type } from "./theme";
 
 /** The labels fit side by side up to this text size, as in Android's own bars; a screen reader has them in full. */
 const BAR_TEXT = 1.3;
@@ -110,8 +110,10 @@ function Destination(props: { icon: string; title: string; selected: boolean; on
       accessibilityLabel={`${props.title} page`}
       selected={props.selected}
       onPress={props.onPress}
-      android={{ ripple: { color: railed() ? colors().surface3 : colors().glassSelected, borderless: true, radius: 36 } }}
-      style={{ flex: railed() ? undefined : 1, minHeight: 56, alignItems: "center", gap: 4 }}
+      // Over the glass, Android's ripple can stay after the finger is gone.
+      android={{ ripple: railed() ? { color: colors().surface3, borderless: true, radius: 36 } : undefined }}
+      activeStyle={railed() ? undefined : PRESSED}
+      style={[{ flex: railed() ? undefined : 1, minHeight: 56, alignItems: "center", gap: 4 }, pressing()]}
     >
       <View style={{ width: 56, height: 32, alignItems: "center", justifyContent: "center" }}>
         <Icon icon={props.icon} tone={props.selected ? "onAccentContainer" : railed() ? "low" : "glass"} />
