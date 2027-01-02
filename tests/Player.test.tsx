@@ -199,3 +199,24 @@ test("a profile that is deleted and imported again gets its stats again", async 
   await app.waitFor("Night Owls");
   expect(asked(app)).toBe(2);
 });
+
+test("offline, a change of profile does not repeat what was said", async () => {
+  await save({ tag: "#2PP", timestamp: now() - 3600, buildings: [{ data: 1000001, lvl: 14 }] });
+  const app = await openApp({ ...android, network: offline, clock: { time: Date.now() } });
+  const said = async () => {
+    await app.clock!.runFor(1000);
+    const shown = app.shows("Couldn’t refresh official stats");
+    await app.clock!.runFor(10_000);
+    return shown;
+  };
+  const show = async (from: string, to: string) => {
+    await app.press(`label:Profiles, ${from}`);
+    await app.press(`label:${to}, ${to}. Updated 1 hour ago`);
+    return said();
+  };
+  // Once for each profile, as each was asked for once.
+  expect(await said()).toBe(true);
+  expect(await show("#2PP", "#P0Y8")).toBe(true);
+  expect(await show("#P0Y8", "#2PP")).toBe(false);
+  expect(await show("#2PP", "#P0Y8")).toBe(false);
+});

@@ -31,11 +31,11 @@ export function HomeScreen(props: {
   const timers = computed(() => visited.add(page()).has("timers"));
   loadArtworkAhead();
   // Each failure is said once, on the page that shows the stats.
-  let said: Failure | null = null;
+  const said = new WeakSet<Failure>();
   effect(() => {
     const { failure } = officialState();
-    if (!failure || failure === said || !props.top || page() !== "overview") return;
-    said = failure;
+    if (!failure || said.has(failure) || !props.top || page() !== "overview") return;
+    said.add(failure);
     const tag = untracked(village)?.tag;
     if (tag) queueMicrotask(() => say({ text: "Couldn’t refresh official stats", action: { label: "Retry", run: () => void refreshOfficial(tag) } }, true));
   });
