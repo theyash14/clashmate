@@ -7,7 +7,10 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 
 use super::{CostLeft, Progress, Queue, Row, State, Timer, Village, ends_at, queue, resource_key, resource_name, seconds, tab, worker};
-use crate::reminders::uses_builder;
+use crate::{
+    potions::{self, Faster, Saved, Shown},
+    reminders::uses_builder,
+};
 
 const DAY: i64 = 86_400;
 /// How many upgrades the Overview names for a category, and the widget at most.
@@ -26,6 +29,8 @@ pub struct Overview {
     hall: Option<i64>,
     builders: Builders,
     timers: Vec<TimerRow>,
+    /// The potions that run.
+    potions: Vec<Shown>,
     /// Of all categories together; `None` without any.
     percent: Option<i64>,
     categories: Vec<Category>,
@@ -57,6 +62,9 @@ pub struct TimerRow {
     ends_at: i64,
     /// How long the whole upgrade takes, when the game data has its level.
     seconds: Option<i64>,
+    /// The potions that make it faster.
+    faster: Vec<Faster>,
+    saved: Option<Saved>,
     hall_max: Option<i64>,
     art: Option<String>,
     /// It came with the import, which alone changes or removes it.
@@ -178,6 +186,7 @@ impl Village {
             hall: official.or(if builder { self.info.builder_hall } else { self.info.town_hall }).or(hall),
             builders: self.builders(conn, builder, now_ms)?,
             timers: self.timer_rows(builder, now_ms),
+            potions: potions::shown(&self.potions, builder, now_ms),
             percent: (maximum > 0).then(|| current * 100 / maximum),
             categories,
             stats: self.stats(conn, builder)?,
@@ -339,6 +348,8 @@ impl Village {
                     to,
                     ends_at: ends_at(t),
                     seconds: item.and_then(|i| Some(self.whole(t, i, self.levels(i).iter().find(|l| Some(l.level) == to)?.seconds?))),
+                    faster: self.faster(t),
+                    saved: self.saved(t, now_ms),
                     hall_max: item.and_then(|i| self.hall_max(i, self.hall(builder))),
                     imported: t.imported,
                     reminder: t.reminder,

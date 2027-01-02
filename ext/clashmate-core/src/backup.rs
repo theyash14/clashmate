@@ -337,10 +337,11 @@ fn add_timers(tx: &Connection, p: &Profile) -> rusqlite::Result<()> {
             t.seconds, t.ends_ms, t.rule_version, t.status, t.reminder, t.created_ms, t.updated_ms
         ])?;
     }
+    // Before 1.10.0 a timer ended at its normal time, also while a potion ran.
     let mut remind = tx.prepare(
         "UPDATE timers SET reminder = 1 WHERE id = (
             SELECT id FROM timers
-            WHERE data_id = ?2 AND builder = ?3 AND from_level IS ?4 AND ends_ms = ?5 AND NOT reminder AND import_id =
+            WHERE data_id = ?2 AND builder = ?3 AND from_level IS ?4 AND (ends_ms = ?5 OR payload_ms + seconds * 1000 = ?5) AND NOT reminder AND import_id =
                 (SELECT id FROM imports WHERE tag = ?1 ORDER BY payload_ms DESC, id DESC LIMIT 1)
             ORDER BY id LIMIT 1)",
     )?;

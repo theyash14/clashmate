@@ -13,7 +13,6 @@ import { MoveScreen } from "./src/MoveScreen";
 import { follow, keepPlace, reopen, showPage } from "./src/place";
 import { keepOfficial } from "./src/player";
 import { keepReminders } from "./src/reminders";
-import { ReminderScreen } from "./src/ReminderScreen";
 import { RestoreScreen } from "./src/RestoreScreen";
 import { SettingsScreen } from "./src/SettingsScreen";
 import { colors } from "./src/ui/theme";
@@ -44,7 +43,7 @@ function App() {
   );
 }
 
-type Route = "home" | "import" | "first-import" | "restore" | "first-restore" | "reminders" | "history" | "settings" | "licenses";
+type Route = "home" | "import" | "first-import" | "restore" | "first-restore" | "history" | "settings" | "licenses";
 
 function Main() {
   const above = untracked(profiles).length > 0 ? reopen() : null;
@@ -87,8 +86,6 @@ function Main() {
             <ImportScreen first={route === "first-import"} onBack={() => stack.pop()} onDone={restart} />
           ) : route === "restore" || route === "first-restore" ? (
             <RestoreScreen first={route === "first-restore"} onBack={() => stack.pop()} onDone={restart} />
-          ) : route === "reminders" ? (
-            <ReminderScreen onBack={() => stack.pop()} />
           ) : route === "settings" ? (
             <SettingsScreen
               onBack={() => stack.pop()}
@@ -118,7 +115,6 @@ function Main() {
               <HomeScreen
                 top={stack.routes().length === 1}
                 onImport={() => stack.push("import")}
-                onReminders={() => stack.push("reminders")}
                 onHistory={() => stack.push("history")}
                 onSettings={() => stack.push("settings")}
               />

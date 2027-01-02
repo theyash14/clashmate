@@ -113,6 +113,21 @@ test("pulling the Overview down asks for the stats again", async () => {
   await app.waitUntil(() => asked(app) === 2 && app.shows("Refresh"));
 });
 
+test("the mark of a pull goes with its profile", async () => {
+  await save({ tag: "#2PP", timestamp: now() - 3600, buildings: [{ data: 1000001, lvl: 14 }] });
+  let delay = 0;
+  const network = { ...game, [PLAYER]: { error: "offline" }, [PLAYER.replace("%23P0Y8", "%232PP")]: () => ({ status: 200, body: player({ tag: "#2PP" }), delay }) };
+  const app = await openApp({ ...android, network });
+  await app.waitFor("Night Owls");
+  expect(app.count("id:pulled")).toBe(0);
+  delay = 20_000;
+  await app.drag("id:overview", { x: 0, y: 400 });
+  expect(app.count("id:pulled")).toBe(1);
+  await app.press("label:Profiles, Vega");
+  await app.press("label:#P0Y8, #P0Y8. Updated 1 hour ago");
+  await app.waitUntil(() => app.shows("label:Profiles, #P0Y8") && !app.count("id:pulled"), { timeout: 5000 });
+});
+
 test("the profile has the icon of its league, and none before the official data", async () => {
   const icon = () => JSON.parse(PlayerData.village(dir)).leagueIcon;
   expect(icon()).toBe(null);

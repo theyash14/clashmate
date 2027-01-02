@@ -1,6 +1,6 @@
 import { computed, Image, Text, View, type JSX } from "nsh";
 import { artUrl, figureUrl } from "./data";
-import { artworkLoaded, createArtwork, Icon, imageOff, ResourceIcon, sharpSize } from "./ui/Icon";
+import { artGround, artworkLoaded, createArtwork, Icon, imageOff, ResourceIcon, sharpSize } from "./ui/Icon";
 import { narrow } from "./ui/layout";
 import { colors, radius, type } from "./ui/theme";
 
@@ -70,7 +70,7 @@ export function Figure(props: { art: string | null; placeholder?: string | null;
           // Until its size is known, so that it does not shrink before the player's eyes.
           opacity: sharp() === null ? 0 : 1,
           borderRadius: radius.xl,
-          backgroundColor: art() ? "transparent" : colors().surface3,
+          backgroundColor: art() ? artGround(art()!) : colors().surface3,
           objectFit: art() ? "contain" : "none",
           tintColor: art() ? undefined : colors().textLow,
         }}

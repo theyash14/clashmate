@@ -1,7 +1,7 @@
 import { computed, signal, Text, View } from "nsh";
 import { AppSettings, Haptics } from "nsh/mobile";
 import { Bell, BellOff, Info, Timer as TimerIcon } from "nsh-icon-lucide";
-import { artUrl, duration, moment, type Overview, spokenDuration, type Timer, timerChoices, type Upgrade } from "./data";
+import { artUrl, duration, finishes, moment, type Overview, spokenDuration, type Timer, timerChoices, type Upgrade } from "./data";
 import { allowed, permitted, setReminder, switches } from "./reminders";
 import { Fact, Facts, levelsLeft, SheetHead } from "./SheetHead";
 import { Action, PressRow, TextAction } from "./ui/Button";
@@ -73,6 +73,9 @@ export function TimerDetails(props: { timer: Timer; now: number; onRemove: () =>
         }
       >
         <Note icon={Info} text="Import again to see the new level." />
+      </If>
+      <If when={!over() && props.timer.faster.some((f) => f.until > props.now) ? props.timer.saved : null}>
+        {(saved) => <Note icon={Info} text={`The ${saved().by} saves ${duration(saved().seconds)} here. The game shows a longer time while it runs.`} />}
       </If>
       <If
         when={props.timer.imported}
@@ -222,7 +225,11 @@ export function StartTime(props: {
   const minutes = signal(Math.floor(whole / 60) % 60);
   const remind = signal(false);
   const left = computed(() => days() * DAY + hours() * 3600 + minutes() * 60);
-  const at = computed(() => moment(props.now + left()));
+  const minute = computed(() => Math.floor(props.now / 60));
+  /** Read again each minute, as a potion has less of it left then. */
+  const end = computed(() => (minute(), finishes(props.item.id, left())) ?? props.now + left());
+  const sooner = computed(() => end() < props.now + left() - 60);
+  const at = computed(() => moment(sooner() ? end() : props.now + left()));
   const busy = computed(() => {
     const b = props.builders;
     return props.item.usesBuilder && b !== null && b.total !== null && b.busy >= b.total ? b.total : null;
@@ -247,6 +254,9 @@ export function StartTime(props: {
         <Text style={[type.bodyMedium, { flexGrow: 1, flexShrink: 0, color: colors().textMedium }]}>Finishes</Text>
         <Text style={[type.numeralBody, { flexShrink: 1, textAlign: "right", color: colors().textHigh }]}>{`${at().weekday}, ${at().day} · ${at().time}`}</Text>
       </View>
+      <If when={sooner()}>
+        <Note icon={Info} text="Enter the time that the game shows. The potion that runs is counted already." />
+      </If>
       <Reminder
         on={remind()}
         onChange={async (on) => {

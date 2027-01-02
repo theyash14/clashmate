@@ -26,7 +26,30 @@ copied into a player's rows but looked up by ID.
 A level without a picture gets that of the level before it. ClashKing's server has none for Blacksmith level 11 and the
 Blizzard Axe, so the app brings both (`assets/art`, `OWN_ART` in `src/data.ts`, `own_art` in `catalog.rs`). They were taken
 from the game's files of version 19.32.20 with the extractor that ClashKing's own pictures come from. The app also brings
-ClashKing's Electro Titan without its smoke, which is a grey box on a light page.
+ClashKing's Electro Titan without its smoke, which is a grey box on a light page. In eleven more of its pictures, such as
+Healer and Phoenix, the glow was drawn for a dark page; the app's copies have it in its full colour and as clear as it was
+dark, so it looks the same there and light on a light page.
+
+## Potions
+
+The export's `boosts` says how many seconds a potion, a magic snack or the Clock Tower still runs (`potions.rs`). Its timers
+are at the normal speed, so an upgrade is over earlier than they say. The app works that out once, at the import, and stores
+only the true end; the potions are kept with the import, to show them and to draw how far an upgrade is.
+
+| Field | What runs | Does faster | Times |
+|---|---|---|---|
+| `builder_boost` | Builder Potion | the Home Village's builders | 10 |
+| `builder_consumable` | Builder Bite | the same | 2 |
+| `lab_boost` | Research Potion | Laboratory | 24 |
+| `lab_consumable` | Study Soup | Laboratory and Pet House | 4 |
+| `pet_boost` | Pet Potion | Pet House | 24 |
+| `clocktower_boost` | Clock Tower | the whole Builder Base | 10 |
+
+- Two at once add up: a potion of 10 and a snack of 2 make 11. Helpers are never faster.
+- The speeds come from ClashKing's game data, the meaning of the fields from other open trackers. That heroes and guardians
+  count as the builders' work is an assumption.
+- A timer started in the app counts the potion too: the player enters the time that the game shows.
+- A potion taken after the import is not known before the next one.
 
 ## Gold Pass
 
@@ -40,6 +63,8 @@ month at 8:00 UTC. `boosts.rs` has the rules:
   This is from the Clash of Clans Wiki, not from Supercell. The wiki doesn't mention traps, guardians or the Star Laboratory.
 - An upgrade that begins with a boost keeps its time after the season. A running one counts as boosted when it can have
   begun before the end of the season with no more than its boosted time.
+- Once a season has ended that had boosts, the Overview asks for those of the new one, until they are set or the player says
+  "Not this season" (`season_seen_ms` of the profile).
 - What all levels of a tab or a part of the ring still cost stays at the full price, as that takes longer than a season.
 
 ## Official data

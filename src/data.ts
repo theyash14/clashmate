@@ -1,9 +1,20 @@
 import { computed, signal } from "nsh";
 import { GoldPass, History, Licenses, Overview as Overviews, PlayerData, Profiles, Reminders, Settings, Upgrades } from "clashmate-core";
 import process from "process";
+import betaMinion from "../assets/art/beta_minion.webp";
 import blacksmith11 from "../assets/art/blacksmith_11.webp";
 import blizzardAxe from "../assets/art/blizzard_axe.webp";
+import dragonRider from "../assets/art/dragon_rider.webp";
+import dragonsSquad from "../assets/art/dragons_squad.webp";
+import druid from "../assets/art/druid.webp";
 import electroTitan from "../assets/art/electro_titan.webp";
+import healer from "../assets/art/healer.webp";
+import healerSquad from "../assets/art/healer_squad.webp";
+import pekkaTitanSquad from "../assets/art/pekka_titan_squad.webp";
+import phoenix from "../assets/art/phoenix.webp";
+import poisonLizard from "../assets/art/poison_lizard.webp";
+import superDragon from "../assets/art/super_dragon.webp";
+import unicorn from "../assets/art/unicorn.webp";
 
 /** The app's private directory, where Rust keeps the SQLite files. */
 export const dataDir = process.dataDir ?? "";
@@ -47,6 +58,10 @@ export interface Upgrade {
   worker: Worker | null;
   /** When its timer ends, in Unix seconds; `null` without one. */
   endsAt: number | null;
+  /** The potions that make it faster: so many seconds of it are done in each second until then, besides the one. */
+  faster: Faster[];
+  /** What the potions that run take off it, `null` without one. */
+  saved: { by: string; seconds: number } | null;
   /** Its timer came with the import. */
   imported: boolean;
   /** Its timer, `null` without one. */
@@ -228,11 +243,30 @@ export interface Timer {
   endsAt: number;
   /** How long the whole upgrade takes, `null` when the game data does not say. */
   seconds: number | null;
+  /** The potions that make it faster: so many seconds of it are done in each second until then, besides the one. */
+  faster: Faster[];
+  /** What the potions that run take off it, `null` without one. */
+  saved: { by: string; seconds: number } | null;
   hallMax: number | null;
   art: string | null;
   /** It came with the import, which alone changes or removes it. */
   imported: boolean;
   reminder: boolean;
+}
+
+export interface Faster {
+  until: number;
+  extra: number;
+}
+
+/** A potion, a magic snack or the Clock Tower while it runs. */
+export interface Potion {
+  name: string;
+  /** "Builders are 10 times faster". */
+  what: string;
+  art: string;
+  /** Unix seconds. */
+  endsAt: number;
 }
 
 export interface Overview {
@@ -242,6 +276,7 @@ export interface Overview {
   builders: { busy: number; total: number | null; ask: boolean; nextFree: number | null };
   /** The finished ones first, then the soonest. */
   timers: Timer[];
+  potions: Potion[];
   /** Of all categories together. */
   percent: number | null;
   categories: {
@@ -294,16 +329,18 @@ export const village = computed(() => {
   return parse<Village | null>(PlayerData.village(dataDir));
 });
 
-/** The boosts of the Gold Pass of the player shown: percent off, 0 without one, and when the season ends. */
+/** The boosts of the Gold Pass of the player shown: percent off, 0 without one, when the season ends, and whether to ask for those of a new season. */
 export const goldPass = computed(() => {
   version();
-  return parse<{ builder: number; research: number; until: number }>(GoldPass.get(dataDir));
+  return parse<{ builder: number; research: number; until: number; ask: boolean }>(GoldPass.get(dataDir));
 });
 export const setGoldPass = (builder: number, research: number) => check(GoldPass.set(dataDir, builder, research));
-/** Whether boosts ended between two moments, so that the costs have to be read again. */
-export function boostsEnded(before: number, now: number): boolean {
-  const { builder, research, until } = goldPass();
-  return builder + research > 0 && until > before && until <= now;
+/** Not before the next season again. */
+export const skipSeason = () => check(GoldPass.skip(dataDir));
+/** Whether a season ended between two moments: then the boosts and its end have to be read again. */
+export function seasonEnded(before: number, now: number): boolean {
+  const { until } = goldPass();
+  return until > before && until <= now;
 }
 
 /** The first added on top. */
@@ -371,6 +408,8 @@ export function startTimer(id: string, seconds: number, remind: boolean) {
   changed();
   return started;
 }
+/** When an upgrade is over that has these seconds left in the game, in Unix seconds: a potion that runs brings it forward. */
+export const finishes = (id: string, left: number) => parse<number | null>(Upgrades.finishes(dataDir, id, left));
 export const removeTimer = (id: string) => check(Upgrades.stop(dataDir, id));
 
 /** Reads an export without saving it; rejects with what is wrong with it. Never log the text: it is private. */
@@ -382,11 +421,22 @@ export async function saveImport(token: number) {
 export const discardImport = () => PlayerData.discard();
 
 const ASSETS = "https://assets.clashk.ing/";
-/** Pictures that server lacks, taken from the game's own files, and its Electro Titan without the smoke, which is a grey box on a light page. */
+/** Pictures that server lacks, taken from the game's own files, and those whose smoke or glow is grey on a light page, without it or in its colour. */
 const OWN_ART: Record<string, string> = {
   "buildings/home-village/blacksmith/level_11.webp": blacksmith11.url,
   "equipment/blizzard_axe.webp": blizzardAxe.url,
+  "pets/phoenix/portrait.webp": phoenix.url,
+  "pets/poison_lizard/portrait.webp": poisonLizard.url,
+  "pets/unicorn/portrait.webp": unicorn.url,
+  "troops/beta_minion/portrait.webp": betaMinion.url,
+  "troops/dragon_rider/portrait.webp": dragonRider.url,
+  "troops/dragons_squad/portrait.webp": dragonsSquad.url,
+  "troops/druid/portrait.webp": druid.url,
   "troops/electro_titan/portrait.webp": electroTitan.url,
+  "troops/healer/portrait.webp": healer.url,
+  "troops/healer_squad/portrait.webp": healerSquad.url,
+  "troops/pekka_titan_squad/portrait.webp": pekkaTitanSquad.url,
+  "troops/super_dragon/portrait.webp": superDragon.url,
 };
 export const artUrl = (path: string) => OWN_ART[path] ?? ASSETS + path;
 

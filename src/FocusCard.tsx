@@ -1,4 +1,5 @@
 import { Text, View } from "nsh";
+import type { Faster } from "./data";
 import { Figure } from "./SheetHead";
 import { PressCard } from "./ui/Button";
 import { colors, finishing, type } from "./ui/theme";
@@ -17,6 +18,7 @@ export function FocusCard(props: {
   /** For the bar; without `seconds` there is none. */
   endsAt: number;
   seconds: number | null;
+  faster: Faster[];
   now: number;
   accessibilityLabel: string;
   onPress: () => void;
@@ -35,7 +37,7 @@ export function FocusCard(props: {
         <Figure art={props.art} size={112} />
       </View>
       <If when={!props.ready && props.seconds}>
-        <Progress item={{ endsAt: props.endsAt, seconds: props.seconds }} now={props.now} height={6} />
+        <Progress item={{ endsAt: props.endsAt, seconds: props.seconds, faster: props.faster }} now={props.now} height={6} />
       </If>
     </PressCard>
   );

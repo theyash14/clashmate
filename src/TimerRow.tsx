@@ -12,8 +12,8 @@ export function spokenTimer({ title, from, to, endsAt }: Timer, now: number): st
   return `${title}${levels}, ${endsAt > now ? `${spokenDuration(endsAt - now)} left` : "ready"}`;
 }
 
-/** One timer of a card; with `onOpen` it also shows how far the upgrade is. */
-export function TimerRow(props: { timer: Timer; now: number; onOpen?: () => void }) {
+/** One timer of a card; with `bar` it also shows how far the upgrade is. */
+export function TimerRow(props: { timer: Timer; now: number; bar?: boolean; onOpen: () => void }) {
   const running = computed(() => props.timer.endsAt > props.now);
   return (
     <ListRow
@@ -33,7 +33,7 @@ export function TimerRow(props: { timer: Timer; now: number; onOpen?: () => void
           </View>
           <TimeText endsAt={props.timer.endsAt} now={props.now} />
         </View>
-        <If when={props.onOpen && running() && props.timer.seconds}>
+        <If when={props.bar && running() && props.timer.seconds}>
           <View testID="timer-bar">
             <Progress item={props.timer} now={props.now} />
           </View>

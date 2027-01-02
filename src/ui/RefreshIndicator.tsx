@@ -29,7 +29,7 @@ export function RefreshIndicator(props: { pull: AnimatedValue; refreshing: boole
         }}
       >
         <View style={{ transform: [{ rotate: props.pull.interpolate({ inputRange: [0, PULL], outputRange: ["-180deg", "0deg"] }) }] }}>
-          <View class={props.refreshing && !reduceMotion() ? "animate-spin" : ""}>
+          <View testID={props.refreshing ? "pulled" : undefined} class={props.refreshing && !reduceMotion() ? "animate-spin" : ""}>
             <Icon icon={RefreshCw} tone="accent" size={20} />
           </View>
         </View>

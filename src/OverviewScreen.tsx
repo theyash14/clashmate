@@ -1,16 +1,19 @@
-import { batch, cleanup, computed, createAnimatedValue, effect, Image, reduceMotion, safeArea, Scroll, signal, Text, View, type ScrollRef, type ViewRef } from "nsh";
+import { batch, cleanup, computed, createAnimatedValue, effect, Image, linkedSignal, reduceMotion, safeArea, Scroll, signal, Text, View, type ScrollRef, type ViewRef } from "nsh";
 import { ChevronDown, ClipboardPaste, History, Info, Settings as SettingsIcon } from "nsh-icon-lucide";
 import { BuilderStrip, Outdated } from "./BuilderStrip";
 import { catalogPhase, syncCatalog } from "./catalog";
 import { createTimerClock } from "./clock";
-import { amount, artUrl, dayTitle, duration, moment, overview, type Overview, type Profile, spokenDuration, type Tab, updated, village } from "./data";
+import { amount, artUrl, dayTitle, duration, goldPass, moment, overview, type Overview, type Profile, spokenDuration, type Tab, updated, village } from "./data";
 import { FocusCard } from "./FocusCard";
-import { hasBuilderBase, inBuilderBase, showBuilderBase } from "./place";
+import { hasBuilderBase, inBuilderBase, showBuilderBase, spot } from "./place";
 import { failureText, officialState, refreshOfficial } from "./player";
 import { DeleteProfileDialog, ProfilesSheet } from "./ProfileSheets";
 import { CATEGORIES, type Picked, ProgressChart } from "./ProgressChart";
+import { NewSeason } from "./PotionStrip";
 import { createSheet } from "./sheet";
 import { TimerRow } from "./TimerRow";
+import { removed } from "./timers";
+import { TimerSheet } from "./TimerSheets";
 import { Action, IconButton, PressRow, TextAction } from "./ui/Button";
 import { Artwork, artworkLoaded, createArtwork, Icon, ResourceIcon, sharpSize } from "./ui/Icon";
 import { largeText, pageBottom, pageGutter, twoColumns } from "./ui/layout";
@@ -103,16 +106,27 @@ export function OverviewScreen(props: {
   });
 
   const pull = createAnimatedValue(0);
-  /** Only a pull shows its mark: the refresh when the app opens stays quiet. */
-  const pulled = signal(false);
+  const player = computed(() => village()?.tag);
+  /** Only a pull shows its mark: the refresh when the app opens stays quiet. It goes with its profile. */
+  const pulled = linkedSignal(() => (player(), false));
   const refresh = () => {
     const tag = village()?.tag;
     if (!tag) return;
     pulled.set(true);
-    void refreshOfficial(tag).then(() => pulled.set(false));
+    void refreshOfficial(tag).then(() => {
+      if (village()?.tag === tag) pulled.set(false);
+    });
   };
 
   const { now } = createTimerClock(() => data()?.timers ?? []);
+
+  /** The timer whose sheet is open; closed again on another page or profile. */
+  const timerId = linkedSignal<number | null>(() => (spot(), null));
+  const openTimer = (of: Overview["timers"][number]) => timerId.set(of.id);
+  const timer = computed(() => data()?.timers.find((t) => t.id === timerId()) ?? null);
+  // A removed timer stays in its sheet while that closes.
+  let last: Overview["timers"][number] | null = null;
+  const shownTimer = computed(() => (last = timer() ?? last));
 
   const hallName = computed(() => (data()?.hall ? `${inBuilderBase() ? "Builder" : "Town"} Hall ${data()?.hall}` : ""));
 
@@ -137,6 +151,9 @@ export function OverviewScreen(props: {
         </PressRow>
         <View style={{ flex: 1 }} />
         <UpdateButton onPress={() => updating.set(true)} />
+        <If when={village()}>
+          <IconButton icon={ClipboardPaste} label="Import player data" onPress={props.onImport} />
+        </If>
         <IconButton icon={History} label="History" onPress={props.onHistory} />
         <IconButton icon={SettingsIcon} label="Settings" onPress={props.onSettings} />
       </View>
@@ -153,6 +170,7 @@ export function OverviewScreen(props: {
         >
           <View ref={(node) => (top = node)} style={{ position: "absolute", top: 0, left: 0, width: 1, height: 1 }} />
           <If when={village()} else={<Welcome onImport={props.onImport} />}>
+            <If when={goldPass().ask}><NewSeason /></If>
             <Outdated now={now()} />
             <If when={hasBuilderBase()}>
               <VillageSwitch builderBase={inBuilderBase()} onChange={(on) => showBuilderBase(on)} />
@@ -164,9 +182,9 @@ export function OverviewScreen(props: {
                   {(d) => (
                     <View style={{ gap: 12 }}>
                       <BuilderStrip builders={d().builders} now={now()} below={d().timers[0]?.endsAt ?? null} />
-                      <If when={d().timers[0]}>{(timer) => <Next timer={timer()} now={now()} onOpen={props.onTimers} />}</If>
+                      <If when={d().timers[0]}>{(timer) => <Next timer={timer()} now={now()} onOpen={() => openTimer(timer())} />}</If>
                       <If when={d().timers.length > 1}>
-                        <Timers timers={d().timers} now={now()} onAll={props.onTimers} />
+                        <Timers timers={d().timers} now={now()} onOpen={openTimer} onAll={props.onTimers} />
                       </If>
                     </View>
                   )}
@@ -212,6 +230,17 @@ export function OverviewScreen(props: {
         <RefreshIndicator pull={pull} refreshing={pulled()} />
       </View>
       <sheet.Sheet />
+      <TimerSheet
+        open={timer() !== null}
+        timer={shownTimer()}
+        now={now()}
+        onClose={() => timerId.set(null)}
+        onRemove={() => {
+          const id = timerId();
+          timerId.set(null);
+          if (id !== null) removed(`t${id}`);
+        }}
+      />
       <ProfilesSheet
         open={switching()}
         now={now()}
@@ -307,6 +336,7 @@ function Next(props: { timer: Overview["timers"][number]; now: number; onOpen: (
       art={props.timer.art}
       endsAt={props.timer.endsAt}
       seconds={props.timer.seconds}
+      faster={props.timer.faster}
       now={props.now}
       accessibilityLabel={`${ready() ? "Finished" : "Next to finish"}: ${props.timer.title}, ${step()}. ${ready() ? "Ready" : `${spokenDuration(props.timer.endsAt - props.now)} left`}`}
       onPress={props.onOpen}
@@ -315,7 +345,7 @@ function Next(props: { timer: Overview["timers"][number]; now: number; onOpen: (
 }
 
 /** The timers after the first: what has finished too, then what still runs. */
-function Timers(props: { timers: Overview["timers"]; now: number; onAll: () => void }) {
+function Timers(props: { timers: Overview["timers"]; now: number; onOpen: (timer: Overview["timers"][number]) => void; onAll: () => void }) {
   const finished = (t: Overview["timers"][number]) => t.endsAt <= props.now;
   const parts = computed(() => {
     const rest = props.timers.slice(1);
@@ -343,7 +373,7 @@ function Timers(props: { timers: Overview["timers"]; now: number; onAll: () => v
           <Each of={p().timers} key={(t) => t.id}>
             {(t, i) => (
               <View style={{ borderTopWidth: i() > 0 ? 1 : 0, borderColor: colors().outlineSubtle }}>
-                <TimerRow timer={t()} now={props.now} />
+                <TimerRow timer={t()} now={props.now} onOpen={() => props.onOpen(t())} />
               </View>
             )}
           </Each>

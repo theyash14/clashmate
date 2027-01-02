@@ -1,6 +1,6 @@
 import { computed, Image, Text, View, type JSX } from "nsh";
 import { ChevronRight, FlaskConical, Hammer, Lock, Sparkles, Timer } from "nsh-icon-lucide";
-import { amount, artUrl, type CostLeft, duration, spokenDuration, type Upgrade } from "./data";
+import { amount, artUrl, type CostLeft, duration, type Faster, spokenDuration, type Upgrade } from "./data";
 import { Bar } from "./ui/Bar";
 import { PressRow } from "./ui/Button";
 import { Artwork, createArtwork, iconImage, ResourceIcon } from "./ui/Icon";
@@ -249,16 +249,25 @@ export function TimeText(props: { endsAt: number; now: number }) {
   );
 }
 
+/** What the bar of an upgrade needs. */
+export interface Timed {
+  endsAt: number | null;
+  seconds: number | null;
+  faster: Faster[];
+}
+
 /** How much of an upgrade is done, in percent with one decimal. */
-export function progress(item: { endsAt: number | null; seconds: number | null }, now: number): number {
-  const { endsAt, seconds } = item;
+export function progress(item: Timed, now: number): number {
+  const { endsAt, seconds, faster } = item;
   if (endsAt === null) return 0;
   if (endsAt <= now) return 100;
-  return seconds ? Math.round(Math.min(1, Math.max(0, 1 - (endsAt - now) / seconds)) * 1000) / 10 : 0;
+  // At the normal speed: a potion does more of it in the same time.
+  const left = faster.reduce((sum, f) => sum + f.extra * Math.max(0, Math.min(f.until, endsAt) - now), endsAt - now);
+  return seconds ? Math.round(Math.min(1, Math.max(0, 1 - left / seconds)) * 1000) / 10 : 0;
 }
 
 /** How far the running upgrade is, green once it is over. */
-export function Progress(props: { item: { endsAt: number | null; seconds: number | null }; now: number; height?: number }) {
+export function Progress(props: { item: Timed; now: number; height?: number }) {
   const over = computed(() => props.item.endsAt !== null && props.item.endsAt <= props.now);
   const percent = computed(() => progress(props.item, props.now));
   return (

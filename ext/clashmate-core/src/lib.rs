@@ -11,6 +11,7 @@ mod import;
 mod legacy;
 mod official;
 mod player;
+mod potions;
 mod reminders;
 mod upgrades;
 mod village;

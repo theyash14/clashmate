@@ -315,7 +315,7 @@ pub fn add(tx: &Connection, p: &Pending, imported_ms: i64, now_ms: i64) -> rusql
         .collect::<rusqlite::Result<_>>()?;
     tx.execute(
         "INSERT INTO imports (tag, payload_ms, imported_ms, raw_json, hash, parser_version, warnings, town_hall,
-            builder_hall, experience, trophies) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+            builder_hall, experience, trophies, potions) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
         params![
             import.tag,
             import.payload_ms,
@@ -327,7 +327,8 @@ pub fn add(tx: &Connection, p: &Pending, imported_ms: i64, now_ms: i64) -> rusql
             import.town_hall,
             import.builder_hall,
             import.experience,
-            import.trophies
+            import.trophies,
+            (!import.potions.is_empty()).then(|| serde_json::to_string(&import.potions).expect("plain data"))
         ],
     )?;
     let id = tx.last_insert_rowid();

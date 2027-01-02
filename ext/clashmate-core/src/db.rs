@@ -12,7 +12,7 @@ use rusqlite::Connection;
 
 use crate::{catalog, village::Village};
 
-const SCHEMA_VERSION: i64 = 5;
+const SCHEMA_VERSION: i64 = 6;
 
 pub fn text(error: impl std::fmt::Display) -> String {
     error.to_string()
@@ -185,6 +185,13 @@ fn upgrade(conn: &mut Connection, version: i64) -> rusqlite::Result<()> {
             "ALTER TABLE profiles ADD COLUMN builder_boost INTEGER NOT NULL DEFAULT 0;
              ALTER TABLE profiles ADD COLUMN research_boost INTEGER NOT NULL DEFAULT 0;
              ALTER TABLE profiles ADD COLUMN boosts_until_ms INTEGER;",
+        )?;
+    }
+    if version < 6 {
+        // The potions that ran at an export, as JSON (see potions.rs), and the season whose start the player has seen.
+        tx.execute_batch(
+            "ALTER TABLE imports ADD COLUMN potions TEXT;
+             ALTER TABLE profiles ADD COLUMN season_seen_ms INTEGER;",
         )?;
     }
     tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;

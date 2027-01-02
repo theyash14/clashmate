@@ -2,6 +2,7 @@
 // each test starts at the present and moves little.
 import { beforeEach, expect, test } from "nsh/test";
 import { moment } from "../src/data";
+import { progress } from "../src/UpgradeRow";
 import { dir, fresh, now, offline, save, openApp } from "./testing";
 import { Reminders } from "clashmate-core";
 
@@ -179,4 +180,52 @@ test("the word about blocked notifications goes once Android allows them", async
   await app.setLifecycle("active");
   expect(app.shows(blocked)).toBe(false);
   expect(app.shows("text:Remind me when it’s done")).toBe(true);
+});
+
+test("a running potion shows on Timers and in the sheet, and brings the end forward", async () => {
+  // A minute of the potion's twenty is over: two hours of work take twelve minutes in all.
+  await save({ boosts: { builder_boost: 1200 }, buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3, timer: 7200 }] });
+  const app = await start();
+  await app.press("label:Timers page");
+  await app.waitFor("Builder Potion");
+  expect(app.shows("Builders are 10 times faster")).toBe(true);
+  expect(app.shows("The times below count it already. The game shows longer ones while a potion runs.")).toBe(true);
+  await app.press("text:Cannon");
+  await app.waitFor("The Builder Potion saves 1h 48m here. The game shows a longer time while it runs.");
+  await app.back();
+  await app.clock!.runFor(11.2 * 60_000);
+  expect(app.shows("Next to finish")).toBe(false);
+  expect(app.shows("Ready")).toBe(true);
+  // It still runs, but there is nothing left for it to count in.
+  expect([app.shows("Builder Potion"), app.shows("The times below count it already. The game shows longer ones while a potion runs.")]).toEqual([true, false]);
+  await app.clock!.runFor(9 * 60_000);
+  expect(app.shows("Builder Potion")).toBe(false);
+});
+
+test("a timer started in the app counts the potion, and says so", async () => {
+  await save({ boosts: { builder_boost: 3600 }, buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3 }] });
+  const app = await start();
+  await app.press("label:Upgrades page");
+  await app.press("label:Start timer for Cannon");
+  await app.waitFor("Enter the time that the game shows. The potion that runs is counted already.");
+});
+
+test("the bar of an upgrade shows the work that is done, not the time", () => {
+  const item = { endsAt: 1720, seconds: 7200, faster: [{ until: 2200, extra: 9 }] };
+  expect([progress(item, 1000), progress(item, 1360), progress(item, 1720)]).toEqual([0, 50, 100]);
+  expect(progress({ ...item, endsAt: 4600, faster: [{ until: 1200, extra: 9 }] }, 1000)).toBe(25);
+  expect(progress({ ...item, faster: [] }, 1000)).toBe(90);
+});
+
+test("a tap on a timer of the Overview opens it there", async () => {
+  await save({ buildings: [{ data: 1000001, lvl: 14 }, { data: 1000008, lvl: 3, timer: 7200 }], heroes: [{ data: 28000001, lvl: 3, timer: 9000 }] });
+  const app = await start();
+  await app.press("label:/^Next to finish/");
+  await app.waitFor("Remind me when it’s done");
+  expect(app.shows("Level 3 → 4") || app.shows("3 → 4")).toBe(true);
+  await app.back();
+  await app.waitUntil(() => !app.shows("Remind me when it’s done"));
+  await app.press("label:/^Archer Queen, level 3 to 4/");
+  await app.waitFor("Remind me when it’s done");
+  expect(app.shows("role:header[Timers]")).toBe(false);
 });

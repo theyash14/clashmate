@@ -2,7 +2,7 @@
 
 ## Timers
 
-A timer ends at the export's time plus its seconds. This was checked with two exports taken a day apart; their redacted
+A timer ends at the export's time plus its seconds, or earlier while a potion runs ([data.md](data.md#potions)). This was checked with two exports taken a day apart; their redacted
 copies are test fixtures. Timers come from the newest import of a profile, or are started in the app. One whose level the
 official data already has, after a book or gems, goes, and its reminder with it.
 

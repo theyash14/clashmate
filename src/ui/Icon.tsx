@@ -77,6 +77,9 @@ export function sharpSize(url: string, size: number): number | null {
   return side === undefined ? null : Math.min(size, (side * ENLARGED) / pixelRatio());
 }
 
+/** What lies under artwork without a well: nothing, but a dark ground for a spell on a light page. */
+export const artGround = (url: string) => (url.includes("/spells/") ? colors().artGround : "transparent");
+
 /**
  * Remote artwork, or an icon in a well in its place: one view, whatever it shows. With `bare` the artwork has no
  * well. Artwork that is too small for `size` stands smaller in the middle of its place.
@@ -94,7 +97,7 @@ export function Artwork(props: { url: string | null; placeholder?: string | null
         width: props.size,
         height: props.size,
         borderRadius: props.corner,
-        backgroundColor: props.bare && url() ? "transparent" : colors().surface3,
+        backgroundColor: props.bare && url() ? artGround(url()!) : colors().surface3,
         objectFit: url() ? "contain" : "none",
         tintColor: url() ? undefined : colors().textLow,
         // Hidden until its size is known, so that it does not shrink before the player's eyes.

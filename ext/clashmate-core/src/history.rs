@@ -80,13 +80,26 @@ fn owned(conn: &Connection, import: i64) -> rusqlite::Result<BTreeMap<Key, Copie
 }
 
 /// The copies that gained levels, from and to. Copies are paired lowest to lowest; new ones, the
-/// lowest, are left out: building something is not an upgrade.
+/// lowest, are left out: building something is not an upgrade. With fewer than before, some were merged into another
+/// building. The export doesn't say which, so those stay that explain the levels with the fewest upgrades.
 fn raised(before: &Copies, after: &Copies) -> Vec<(i64, i64)> {
     let levels = |copies: &Copies| -> Vec<i64> {
         copies.iter().filter_map(|(l, n)| l.map(|l| (l, (*n).max(0) as usize))).flat_map(|(l, n)| vec![l; n]).collect()
     };
     let (before, after) = (levels(before), levels(after));
-    let new = after.len().saturating_sub(before.len());
+    if after.len() < before.len() {
+        let mut left = before;
+        let mut steps = Vec::new();
+        // The highest first, each from the highest that it can have been.
+        for to in after.into_iter().rev() {
+            let Some(at) = left.iter().rposition(|from| *from <= to) else { break };
+            steps.push((left.remove(at), to));
+        }
+        steps.retain(|(from, to)| from < to);
+        steps.reverse();
+        return steps;
+    }
+    let new = after.len() - before.len();
     before.iter().zip(&after[new..]).filter(|(from, to)| from < to).map(|(from, to)| (*from, *to)).collect()
 }
 
@@ -381,4 +394,27 @@ pub fn delete(conn: &Connection, import: i64) -> rusqlite::Result<usize> {
     let deleted = conn.execute(&format!("DELETE {OLDER}"), [import])?;
     crate::player::empty_log(conn);
     Ok(deleted)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn steps(before: &[(i64, i64)], after: &[(i64, i64)]) -> Vec<(i64, i64)> {
+        let copies = |of: &[(i64, i64)]| of.iter().map(|&(level, count)| (Some(level), count)).collect();
+        raised(&copies(before), &copies(after))
+    }
+
+    #[test]
+    fn merged_copies_are_no_upgrades() {
+        // Two of level 20 became another building: the other two stayed as they were.
+        assert_eq!(steps(&[(20, 2), (21, 2)], &[(21, 2)]), []);
+        assert_eq!(steps(&[(19, 1), (20, 2), (21, 2)], &[(20, 1), (21, 2)]), []);
+        // One of the others was upgraded too.
+        assert_eq!(steps(&[(20, 4)], &[(20, 1), (21, 1)]), [(20, 21)]);
+        assert_eq!(steps(&[(14, 1), (21, 2)], &[(15, 1), (21, 1)]), [(14, 15)]);
+        // As many as before, and a new one.
+        assert_eq!(steps(&[(20, 2), (21, 1)], &[(20, 1), (21, 2)]), [(20, 21)]);
+        assert_eq!(steps(&[(20, 2)], &[(1, 1), (20, 1), (21, 1)]), [(20, 21)]);
+    }
 }

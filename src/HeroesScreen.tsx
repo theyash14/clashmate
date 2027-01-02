@@ -1,5 +1,5 @@
 import { computed, effect, signal, Image, List, safeArea, Text, View, type ListRef } from "nsh";
-import { Bell, ChevronRight, ClipboardPaste, Crown, Info, SlidersHorizontal } from "nsh-icon-lucide";
+import { ChevronRight, ClipboardPaste, Crown, Info, SlidersHorizontal } from "nsh-icon-lucide";
 import { arrangement, FilterSheet, setArrangement, untouched, UPGRADE_CHOICES } from "./arrange";
 import { plural } from "./BuilderStrip";
 import { catalogPhase, syncCatalog } from "./catalog";
@@ -10,14 +10,13 @@ import { Bar } from "./ui/Bar";
 import { Action, IconButton, PressRow } from "./ui/Button";
 import { Artwork, createArtwork, Icon, imageOff } from "./ui/Icon";
 import { heroColumns, largeText, pageBottom, pageGutter } from "./ui/layout";
-import { MoreMenu } from "./ui/Menu";
 import { createFade } from "./ui/motion";
 import { VillageSwitch } from "./ui/Segments";
 import { colors, divider, radius, type } from "./ui/theme";
 import { Levels, Ores, Pair, Progress } from "./UpgradeRow";
 
 /** The heroes of one village as cards, two to four in a row, then the Home Village's equipment. */
-export function HeroesScreen(props: { onImport: () => void; onReminders: () => void }) {
+export function HeroesScreen(props: { onImport: () => void }) {
   const data = computed(() => listHeroes(inBuilderBase(), arrangement()));
   const sheet = createSheet(() => [...data().heroes, ...data().equipment], { builderBase: inBuilderBase, onImport: () => props.onImport() });
   const arranging = signal(false);
@@ -48,13 +47,8 @@ export function HeroesScreen(props: { onImport: () => void; onReminders: () => v
             active={!untouched(arrangement(), UPGRADE_CHOICES)}
             onPress={() => arranging.set(true)}
           />
+          <IconButton icon={ClipboardPaste} label="Import player data" onPress={props.onImport} />
         </If>
-        <MoreMenu
-          items={[
-            { icon: ClipboardPaste, label: "Import player data", onSelect: props.onImport },
-            { icon: Bell, label: "Notifications", onSelect: props.onReminders },
-          ]}
-        />
       </View>
       <List
         ref={(node) => (list = node)}

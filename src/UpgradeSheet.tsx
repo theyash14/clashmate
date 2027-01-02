@@ -64,6 +64,8 @@ const running = (u: Upgrade): RunningTimer => ({
   to: u.next,
   endsAt: u.endsAt ?? 0,
   seconds: u.seconds,
+  faster: u.faster,
+  saved: u.saved,
   hallMax: u.hallMax,
   art: u.art,
   imported: u.imported,

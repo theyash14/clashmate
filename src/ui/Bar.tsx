@@ -21,7 +21,8 @@ export function Bar(props: { percent: number; color: string; height: number; mov
     <View style={{ height: props.height, borderRadius: radius.full, overflow: "hidden", backgroundColor: colors().surface3 }}>
       <View
         style={[
-          { height: props.height, borderRadius: radius.full, backgroundColor: props.color, translate: `${props.percent - 100}% 0` },
+          // From outside: as long as the view has no size, its percentage counts as 0, and the bar would be full.
+          { position: "absolute", left: "-100%", width: "100%", height: props.height, borderRadius: radius.full, backgroundColor: props.color, translate: `${props.percent}% 0` },
           props.moves && ready() ? motion("transform", props.moves === true ? 180 : props.moves) : undefined,
         ]}
       />

@@ -7,7 +7,7 @@ use serde::Serialize;
 
 use crate::{
     backup,
-    boosts::{Boosts, season_end},
+    boosts::{self, Boosts, season_end},
     catalog, db, history,
     import::{self, Fatal},
     legacy::{self, Forget},
@@ -423,13 +423,18 @@ pub struct GoldPass;
 
 #[module]
 impl GoldPass {
-    /// `{builder, research, until}`: percent, 0 without a boost, and when the season ends, in Unix seconds.
+    /// `{builder, research, until, ask}`: percent, 0 without a boost, when the season ends, in Unix seconds, and whether
+    /// the player had boosts in the last season and may set them again.
     pub fn get(dir: String) -> String {
         let now = db::now_ms();
         json(db::with(&dir, |o| {
             let tag: Option<String> = o.village()?.map(|v| v.info.tag.clone());
-            let boosts = tag.map(|tag| Boosts::of(&o.conn, &tag)).transpose()?.flatten().unwrap_or_default().now(now);
-            Ok(serde_json::json!({ "builder": boosts.builder, "research": boosts.research, "until": season_end(now) / 1000 }).to_string())
+            let (set, ask) = match &tag {
+                Some(tag) => (Boosts::of(&o.conn, tag)?.unwrap_or_default().now(now), boosts::ask(&o.conn, tag, now)?),
+                None => Default::default(),
+            };
+            let until = season_end(now) / 1000;
+            Ok(serde_json::json!({ "builder": set.builder, "research": set.research, "until": until, "ask": ask }).to_string())
         }))
     }
 
@@ -442,6 +447,14 @@ impl GoldPass {
         one(db::with(&dir, |o| {
             let Some(tag) = o.village()?.map(|v| v.info.tag.clone()) else { return Ok(0) };
             o.change(|c| boosts.save(c, &tag))
+        }))
+    }
+
+    /// Doesn't ask again before the next season; "" on success, else the error.
+    pub fn skip(dir: String) -> String {
+        one(db::with(&dir, |o| {
+            let Some(tag) = o.village()?.map(|v| v.info.tag.clone()) else { return Ok(0) };
+            o.change(|c| boosts::seen(c, &tag, db::now_ms()))
         }))
     }
 }
@@ -501,7 +514,7 @@ fn save_timer(o: &mut db::Open, id: &str, left: i64, now: i64) -> rusqlite::Resu
                 timer.builder,
                 timer.from,
                 timer.target,
-                now + timer.seconds * 1000,
+                timer.ends_ms,
                 now
             ],
         )?;
@@ -531,6 +544,12 @@ impl Upgrades {
                 None => r#"{"heroes":[],"equipment":[]}"#.into(),
             })
         }))
+    }
+
+    /// When the upgrade of the row `id` is over with `left` seconds to go in the game, in Unix seconds: earlier than they
+    /// say while a potion runs. `null` when it can have no timer.
+    pub fn finishes(dir: String, id: String, left: u32) -> String {
+        json(db::with(&dir, |o| Ok(to_json(&o.village()?.and_then(|v| v.finishes(&id, left.into(), db::now_ms()))))))
     }
 
     /// The levels that follow in the row `id`, as a JSON array.

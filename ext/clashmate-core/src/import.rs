@@ -6,6 +6,8 @@ use std::collections::{BTreeMap, HashSet};
 
 use serde_json::{Map, Value};
 
+use crate::potions::{self, Potion};
+
 const MAX_BYTES: usize = 5 * 1024 * 1024;
 /// A timestamp from here on is in milliseconds.
 const MILLIS_THRESHOLD: i64 = 100_000_000_000;
@@ -38,12 +40,12 @@ const SECTIONS: [(&str, &str, bool); 15] = [
     ("heroes2", "hero", true),
 ];
 /// In real exports, and not used: they give no warning.
-const IGNORED: [&str; 12] = [
+const IGNORED: [&str; 11] = [
     "decos", "decos2", "obstacles2", "house_parts", "skins", "skins2", "building_variants", "building_variants2",
-    "sceneries", "sceneries2", "emotes", "boosts",
+    "sceneries", "sceneries2", "emotes",
 ];
-const TOP_LEVEL: [&str; 7] =
-    ["tag", "timestamp", "name", "townHallLevel", "builderHallLevel", "experienceLevel", "trophies"];
+const TOP_LEVEL: [&str; 8] =
+    ["tag", "timestamp", "name", "townHallLevel", "builderHallLevel", "experienceLevel", "trophies", "boosts"];
 const ENTRY_KEYS: [&str; 7] = ["data", "lvl", "cnt", "timer", "name", "gear_up", "weapon"];
 
 /// Why an export cannot be imported.
@@ -123,8 +125,9 @@ pub struct Entity {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Timer {
+    /// At the normal speed.
     pub seconds: i64,
-    /// The payload's timestamp plus the seconds, the rule ClashMate verified.
+    /// The payload's timestamp plus the seconds, the rule ClashMate verified, or earlier while a potion runs.
     pub ends_ms: Option<i64>,
 }
 
@@ -134,6 +137,8 @@ pub struct Import {
     pub name: Option<String>,
     pub payload_ms: i64,
     pub entities: Vec<Entity>,
+    /// What made upgrades faster when the game made the export.
+    pub potions: Vec<Potion>,
     pub warnings: BTreeMap<Warning, usize>,
     pub town_hall: Option<i64>,
     pub builder_hall: Option<i64>,
@@ -185,7 +190,7 @@ fn without(object: &Map<String, Value>, leave_out: &[&str]) -> Map<String, Value
     object.iter().filter(|(k, _)| !leave_out.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect()
 }
 
-fn entity(object: &Map<String, Value>, kind: &'static str, builder: bool, payload_ms: i64) -> Result<Entity, ()> {
+fn entity(object: &Map<String, Value>, kind: &'static str, builder: bool, payload_ms: i64, potions: &[Potion]) -> Result<Entity, ()> {
     let data_id = whole(object.get("data"))?.filter(|id| *id > 0).ok_or(())?;
     let level = int(object.get("lvl"))?;
     let count = int(object.get("cnt"))?.unwrap_or(1);
@@ -206,7 +211,7 @@ fn entity(object: &Map<String, Value>, kind: &'static str, builder: bool, payloa
         attributes: (!attributes.is_empty()).then(|| Value::Object(attributes).to_string()),
         timer: seconds.filter(|s| *s > 0).map(|seconds| Timer {
             seconds,
-            ends_ms: seconds.checked_mul(1000).and_then(|ms| payload_ms.checked_add(ms)),
+            ends_ms: seconds.checked_mul(1000).and_then(|ms| potions::finish(potions, kind, builder, payload_ms, ms)),
         }),
     })
 }
@@ -243,12 +248,13 @@ pub fn parse(raw: &str, known: &HashSet<i64>, now_ms: i64) -> Result<Import, Fat
         return Err(Fatal::IncompatibleSection);
     }
 
+    let potions = potions::read(root.get("boosts"), payload_ms);
     let mut entities = Vec::new();
     let mut seen = HashSet::new();
     for (section, kind, builder) in SECTIONS {
         let Some(Value::Array(records)) = root.get(section) else { continue };
         for (ordinal, record) in records.iter().enumerate() {
-            let parsed = record.as_object().ok_or(()).and_then(|o| Ok((o, entity(o, kind, builder, payload_ms)?)));
+            let parsed = record.as_object().ok_or(()).and_then(|o| Ok((o, entity(o, kind, builder, payload_ms, &potions)?)));
             let Ok((object, mut parsed)) = parsed else {
                 warn(Warning::MalformedRecord);
                 continue;
@@ -286,6 +292,7 @@ pub fn parse(raw: &str, known: &HashSet<i64>, now_ms: i64) -> Result<Import, Fat
         experience: field("experienceLevel"),
         trophies: field("trophies"),
         entities,
+        potions,
         warnings,
     })
 }

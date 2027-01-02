@@ -6,7 +6,11 @@ use std::collections::{HashMap, HashSet};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 
-use crate::{boosts::Boosts, reminders::uses_builder};
+use crate::{
+    boosts::Boosts,
+    potions::{self, Faster, Potion, Saved},
+    reminders::uses_builder,
+};
 
 mod overview;
 
@@ -105,6 +109,8 @@ pub struct Village {
     halls: [Option<i64>; 2],
     /// What the player set, also when the season is over.
     boosts: Boosts,
+    /// Those of the newest export, also when they are over.
+    potions: Vec<Potion>,
     /// The artwork of a resource by its slug.
     resources: HashMap<String, String>,
 }
@@ -292,6 +298,9 @@ pub struct Row {
     /// Whose time it takes, such as "Builder" or "Lab"; `None` when it takes nobody's.
     pub worker: Option<&'static str>,
     pub ends_at: Option<i64>,
+    /// The potions that make it faster.
+    pub faster: Vec<Faster>,
+    pub saved: Option<Saved>,
     /// Its timer came with the import.
     pub imported: bool,
     /// Its timer's ID, for the reminder.
@@ -343,7 +352,7 @@ pub struct NewTimer {
     pub builder: bool,
     pub from: i64,
     pub target: i64,
-    pub seconds: i64,
+    pub ends_ms: i64,
 }
 
 impl Row {
@@ -718,13 +727,35 @@ impl Village {
 
         let halls = official.map_or([None; 2], |s| s.halls);
         let boosts = Boosts::of(conn, &info.tag)?.unwrap_or_default();
-        Ok(Some(Village { info, items, levels, ores, timers, halls, boosts, resources }))
+        let potions: Option<String> = conn.query_row("SELECT potions FROM imports WHERE id = ?1", [import], |r| r.get(0))?;
+        let potions = potions.and_then(|json| serde_json::from_str(&json).ok()).unwrap_or_default();
+        Ok(Some(Village { info, items, levels, ores, timers, halls, boosts, potions, resources }))
     }
 
     /// How long the upgrade of a timer takes in all.
     fn whole(&self, timer: &Timer, item: &Item, seconds: i64) -> i64 {
-        let since = if timer.imported { self.info.exported_at * 1000 } else { timer.created_ms.unwrap_or(timer.ends_ms) };
-        self.boosts.whole(seconds, &item.kind, item.builder, since, timer.ends_ms)
+        let (since, potions) = self.potions(timer);
+        // When it would be over at the normal speed.
+        let ends_ms = timer.ends_ms + potions::saved_ms(potions, since, timer.ends_ms);
+        self.boosts.whole(seconds, &item.kind, item.builder, since, ends_ms)
+    }
+
+    /// Since when a timer counts, and the potions that made it faster from then on. One started before the newest export
+    /// knew nothing of that one's potions.
+    fn potions<'a>(&'a self, timer: &'a Timer) -> (i64, impl Iterator<Item = Potion> + Clone + 'a) {
+        let exported = self.info.exported_at * 1000;
+        let since = if timer.imported { exported } else { timer.created_ms.unwrap_or(timer.ends_ms) };
+        let known: &[Potion] = if since >= exported { &self.potions } else { &[] };
+        (since, potions::of(known, &timer.kind, timer.builder, since))
+    }
+
+    fn faster(&self, timer: &Timer) -> Vec<Faster> {
+        potions::faster(self.potions(timer).1)
+    }
+
+    fn saved(&self, timer: &Timer, now_ms: i64) -> Option<Saved> {
+        let (since, potions) = self.potions(timer);
+        potions::saved(potions, since, timer.ends_ms, now_ms)
     }
 
     fn levels(&self, item: &Item) -> &[Level] {
@@ -858,6 +889,8 @@ impl Village {
                     uses_builder: uses_builder(&item.kind),
                     worker: worker(&item.kind, builder),
                     ends_at: None,
+                    faster: Vec::new(),
+                    saved: None,
                     imported: false,
                     timer: None,
                     reminder: false,
@@ -879,6 +912,8 @@ impl Village {
                     next: Some(target),
                     state: if timer.ends_ms > now_ms { State::Running } else { State::Ready },
                     ends_at: Some(ends_at(timer)),
+                    faster: self.faster(timer),
+                    saved: self.saved(timer, now_ms),
                     imported: timer.imported,
                     timer: Some(timer.id),
                     reminder: timer.reminder,
@@ -1026,7 +1061,12 @@ impl Village {
         rows
     }
 
-    /// The timer to save when the row's upgrade runs with the seconds that are `left` of it;
+    /// When an upgrade is over that starts now with these seconds `left`, as the game shows them, in Unix seconds.
+    pub fn finishes(&self, id: &str, left: i64, now_ms: i64) -> Option<i64> {
+        self.start(id, left, now_ms).map(|t| seconds(t.ends_ms))
+    }
+
+    /// The timer to save when the row's upgrade runs with the seconds that are `left` of it, as the game shows them;
     /// `None` when it cannot.
     pub fn start(&self, id: &str, left: i64, now_ms: i64) -> Option<NewTimer> {
         let row = self.find(id, now_ms).filter(Row::can_time)?;
@@ -1037,7 +1077,7 @@ impl Village {
             builder: item.builder,
             from: item.level,
             target: row.next?,
-            seconds: left,
+            ends_ms: potions::finish(&self.potions, &item.kind, item.builder, now_ms, left * 1000)?,
         })
     }
 }

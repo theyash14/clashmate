@@ -31,6 +31,8 @@ export const colors = computed(() => ({
   inverseText: token("inverse-text"),
   inverseAccent: token("inverse-accent"),
   scrim: token("scrim"),
+  /** Under the pictures of spells, which fade out into a dark page. */
+  artGround: token("art-ground"),
   /** The fine line inside a part of the glass ring. */
   shine: token("shine"),
   /** The glass bar: what is laid over the page behind it, thin enough to see the page and dense enough for the icons over anything. */

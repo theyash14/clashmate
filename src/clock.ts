@@ -1,5 +1,5 @@
 import { cleanup, signal } from "nsh";
-import { boostsEnded, changed } from "./data";
+import { seasonEnded, changed } from "./data";
 
 const seconds = () => Math.floor(Date.now() / 1000);
 
@@ -23,8 +23,8 @@ export function createClock(onTick?: (before: number, now: number) => void) {
 export const ended = <T extends { endsAt: number | null }>(of: T[], before: number, now: number) =>
   of.filter((t) => t.endsAt !== null && t.endsAt > before && t.endsAt <= now);
 
-/** The clock of a page with timers: one that ends frees its queue, and boosts that end change the costs, so all of it is read again. */
+/** The clock of a page with timers: one that ends frees its queue, and with the season the boosts end, which changes the costs, so all of it is read again. */
 export const createTimerClock = (timers: () => { endsAt: number | null }[]) =>
   createClock((before, now) => {
-    if (ended(timers(), before, now).length || boostsEnded(before, now)) changed();
+    if (ended(timers(), before, now).length || seasonEnded(before, now)) changed();
   });

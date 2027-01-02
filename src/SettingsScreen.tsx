@@ -90,7 +90,7 @@ export function SettingsScreen(props: { onBack: () => void; onImport: () => void
             }}
           />
         </View>
-        <ReminderSettings title="Notifications" />
+        <ReminderSettings />
         <Group title="Data">
           <SettingRow icon={ClipboardPaste} title="Import player data" onPress={props.onImport} />
           <If when={village()}>
